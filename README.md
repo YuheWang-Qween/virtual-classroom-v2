@@ -1,0 +1,86 @@
+# 虚拟课堂 · AI 教学模拟平台
+
+面向实习教师的 AI 课堂模拟应用：用户扮演实习老师，与 12 名 AI 模拟的初中生进行**语音互动授课**，系统基于课堂表现生成教学评估报告。
+
+> 昆明文理学院 · AI 教学模拟平台
+
+## 功能特性
+
+- **三阶段流程**：选择学科与教材 → 语音互动授课 → 下课生成课堂报告
+- **12 名 AI 学生**：6 男 6 女，各有独立性格、学习能力、语言风格与专属 TTS 音色，按 4×3 座次表分布
+- **多角色课堂对话**：每轮 2~4 名学生自发回复（LLM 驱动），支持点名提问、发言频率均衡控制
+- **语音闭环**：Web Audio VAD 自动断句 → ASR 识别 → LLM 生成学生回复 → 按学生音色 TTS 播报
+- **AI 助教**：左栏文本问答，可读取教材、全部课堂对话与学生画像，提供教学建议
+- **下课报告**：HTML 格式完整报告，含参与度分析、教学评价与改进建议
+- **3 套主题**：晨光校园 / 书香雅苑 / 薄暮校园，各绑定专属实景背景与配色
+
+## 技术栈
+
+- **框架**: Next.js 16 (App Router) + React 19 + TypeScript 5
+- **UI**: shadcn/ui (Radix UI) + Tailwind CSS 4
+- **AI**: `coze-coding-dev-sdk`（LLM 多角色对话 / TTS 音色合成 / ASR 语音识别）
+- **包管理**: pnpm
+
+## 快速开始
+
+```bash
+# 安装依赖（必须使用 pnpm）
+pnpm install
+
+# 开发模式（沙箱环境用 coze dev；本地等价 pnpm dev）
+pnpm dev
+
+# 类型检查 / Lint / 构建
+pnpm ts-check
+pnpm lint
+pnpm build
+```
+
+> AI 能力依赖 `coze-coding-dev-sdk` 的运行时凭据环境。在扣子编程沙箱中开箱即用；本地运行需自行配置对应环境变量。
+
+## 超星登录配置
+
+应用使用超星 OAuth 验证身份，并通过 Supabase Auth 保存登录态。学生可直接进入超星登录；教师需先输入服务端校验的教师口令，再进入超星登录。登录身份保存在可信的 `app_metadata.app_role` 中。
+
+本地开发前复制 `.env.example` 为 `.env` 并填写其中的 `CHAOXING_*`、`TEACHER_LOGIN_CODE` 和 `COZE_SUPABASE_*` 配置。教师口令未配置时按当前产品要求默认为 `123`。生产环境的 `CHAOXING_REDIRECT_URI` 必须与超星后台登记的 HTTPS 回调地址完全一致。
+
+## 目录结构
+
+```
+src/
+├── app/
+│   ├── api/
+│   │   ├── chat/route.ts        # 多学生对话（SSE 流式，JSON 多角色输出）
+│   │   ├── tts/route.ts         # TTS 合成（按学生音色，含限流重试）
+│   │   ├── asr/route.ts         # 语音识别
+│   │   ├── assistant/route.ts   # AI 助教（SSE 流式）
+│   │   └── end-class/route.ts   # 下课报告生成（SSE 流式）
+│   ├── globals.css              # 全局样式与主题变量
+│   ├── layout.tsx               # 根布局
+│   └── page.tsx                 # 主页面（选择/上课/报告 三阶段状态机）
+├── components/
+│   ├── classroom-view.tsx       # 教室视图（视频背景 + 学生标记 + 气泡 + VAD 语音）
+│   ├── teacher-panel.tsx        # 左栏（AI 助教 + 座次表 + 下课按钮）
+│   └── ui/                      # shadcn/ui 组件库
+└── lib/
+    ├── students.ts              # 12 名学生人设（性格/音色/头像/气泡色）
+    ├── subjects.ts              # 8 学科配置（含教学风格提示词）
+    ├── theme.tsx                # 3 套主题定义
+    └── types.ts                 # 共享类型
+
+public/
+├── avatars/                     # 12 名学生 3D 形象头像
+├── subjects/                    # 8 学科圆形图标
+├── classroom-video.mp4          # 教室循环背景视频
+├── bg-morning.jpg / bg-scholar.jpg / campus-bg.jpg   # 主题背景
+└── school-badge.png             # 校徽
+```
+
+## 文档
+
+- `AGENTS.md` — 工程规范、模块职责与关键注意事项
+- `DESIGN.md` — 设计规范（主题体系、Design Tokens、布局与交互约定）
+
+## 许可
+
+仅供教学模拟演示使用。

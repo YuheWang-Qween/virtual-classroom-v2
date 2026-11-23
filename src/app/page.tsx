@@ -1,0 +1,39 @@
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import LoginButton from '@/components/login-button';
+import VirtualClassroom from '@/components/virtual-classroom';
+import { getChaoxingLoginOptions } from '@/lib/chaoxing-client';
+import { getSessionUser } from '@/lib/supabase-auth';
+
+function LoginScreen() {
+  return (
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-stone-900 p-5">
+      <div
+        className="absolute inset-0 bg-cover bg-center"
+        style={{ backgroundImage: "url('/bg-morning.jpg')" }}
+      />
+      <main className="relative flex w-full max-w-md flex-col items-center rounded-3xl border border-stone-black/10 bg-white/95 px-6 py-10 text-center text-stone-800 shadow-2xl sm:px-10">
+        <img src="/school-badge.png" alt="昆明文理学院校徽" className="mb-4 size-16 drop-shadow-lg" />
+        <p className="text-sm tracking-[0.18em] text-stone-500">昆明文理学院</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-[0.22em] text-stone-900">虚拟课堂</h1>
+        <p className="mb-8 mt-3 text-sm text-stone-500">AI 教学模拟平台 · 请选择登录身份</p>
+        <LoginButton {...getChaoxingLoginOptions()} />
+      </main>
+    </div>
+  );
+}
+
+export default async function HomePage() {
+  const session = await getSessionUser(await cookies());
+  if (!session) return <LoginScreen />;
+
+  // 教师端仅提供学情查看，不进入模拟授课首页
+  if (session.user.appRole === 'teacher') redirect('/teacher');
+
+  return (
+    <>
+      {/* 会话徽章仅在学科选择页渲染（由 VirtualClassroom 内部控制），课堂/报告页不显示 */}
+      <VirtualClassroom user={session.user} />
+    </>
+  );
+}

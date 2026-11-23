@@ -1,0 +1,243 @@
+import { NextRequest } from "next/server";
+import { TTSClient, Config, HeaderUtils } from "coze-coding-dev-sdk";
+import { requireSession } from "@/lib/require-session";
+
+export const runtime = "nodejs";
+
+interface TTSRequestBody {
+  text: string;
+  speakerId?: string;       // 学生主音色ID
+  fallbackSpeakerId?: string; // 学生备用音色ID（主音色失败时使用）
+  speechRate?: number;      // 语速调节 (-50~+100)
+  loudnessRate?: number;    // 音量调节 (-50~+100)
+}
+
+// ============================================================
+// 内存缓存：避免相同参数重复调用 TTS 服务
+// key = speakerId|fallbackSpeakerId|text|speechRate|loudnessRate
+// 不同学生说同一句话会命中不同缓存（因为speakerId不同）
+// ============================================================
+const ttsCache = new Map<string, { audioUri: string; audioSize: number; timestamp: number }>();
+const CACHE_TTL_MS = 10 * 60 * 1000; // 10分钟过期
+
+function getCacheKey(speakerId: string, text: string, speechRate: number, loudnessRate: number): string {
+  return `${speakerId}|${text}|${speechRate}|${loudnessRate}`;
+}
+
+function cleanExpiredCache(): void {
+  const now = Date.now();
+  for (const [key, entry] of ttsCache) {
+    if (now - entry.timestamp > CACHE_TTL_MS) {
+      ttsCache.delete(key);
+    }
+  }
+}
+
+/**
+ * 调用TTS服务合成语音（内部函数，支持重试）
+ * 遇到"临时限流"错误时自动延迟重试（最多2次）
+ */
+async function synthesizeWithVoice(
+  client: TTSClient,
+  text: string,
+  voice: string,
+  speechRate: number,
+  loudnessRate: number,
+): Promise<{ audioUri: string; audioSize: number }> {
+  const maxRetries = 2;
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const result = await client.synthesize({
+        uid: "classroom-user",
+        text: text,
+        speaker: voice,
+        audioFormat: "ogg_opus",
+        speechRate: speechRate,
+        loudnessRate: loudnessRate,
+      });
+      return { audioUri: result.audioUri, audioSize: result.audioSize || 0 };
+    } catch (error) {
+      lastError = error;
+      const msg = error instanceof Error ? error.message : String(error);
+      const isRateLimit = msg.includes("限流") || msg.includes("频繁");
+      if (isRateLimit && attempt < maxRetries) {
+        // 限流：等待后重试（递增退避 1.2s / 2.4s）
+        console.warn(`[TTS] ⏳ 限流，${(attempt + 1) * 1.2}s后重试(${voice})...`);
+        await new Promise((resolve) => setTimeout(resolve, (attempt + 1) * 1200));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError;
+}
+
+export async function POST(request: NextRequest) {
+  const unauthorized = await requireSession(request);
+  if (unauthorized) return unauthorized;
+
+  const body: TTSRequestBody = await request.json();
+  const {
+    text,
+    speakerId,
+    fallbackSpeakerId,
+    speechRate = 0,
+    loudnessRate = 0,
+  } = body;
+
+  if (!text || !text.trim()) {
+    return new Response(JSON.stringify({ error: "文本不能为空" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  try {
+    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
+    const config = new Config();
+    const client = new TTSClient(config, customHeaders);
+
+    // ★ 确定音色优先级：主音色 > 备用音色 > 默认女声
+    const primaryVoice = speakerId || "zh_female_xiaohe_uranus_bigtts";
+    const fallbackVoice = fallbackSpeakerId || primaryVoice;
+
+    // 参数边界约束（SDK范围 -50~+100）
+    const clampedSpeechRate = Math.max(-50, Math.min(100, speechRate));
+    const clampedLoudnessRate = Math.max(-50, Math.min(100, loudnessRate));
+
+    // ★ 缓存key包含完整的音色信息，确保不同学生不同缓存
+    const cacheKey = getCacheKey(primaryVoice, text.trim(), clampedSpeechRate, clampedLoudnessRate);
+
+    // ★ 检查缓存
+    cleanExpiredCache();
+    const cached = ttsCache.get(cacheKey);
+    if (cached) {
+      console.log(
+        `[TTS] ✅ 缓存命中 | 音色:${primaryVoice} | 文本长度:${text.length} | ` +
+        `大小: ${cached.audioSize} bytes`
+      );
+      return new Response(
+        JSON.stringify({
+          success: true,
+          audioUri: cached.audioUri,
+          audioSize: cached.audioSize,
+          voice: primaryVoice,
+          speakerId: speakerId || "default",
+          fallbackSpeakerId: fallbackSpeakerId || undefined,
+          speechRate: clampedSpeechRate,
+          loudnessRate: clampedLoudnessRate,
+          cached: true,
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    console.log(
+      `[TTS] 🔃 未命中缓存，开始合成 | 主音色:${primaryVoice} | 备用:${fallbackVoice} | ` +
+      `文本长度:${text.length} | 语速:${clampedSpeechRate} | 音量:${clampedLoudnessRate}`
+    );
+
+    let audioUri: string;
+    let audioSize: number;
+    let usedVoice = primaryVoice;
+    let usedFallback = false;
+
+    try {
+      // ★ 第1次尝试：使用主音色
+      const result = await synthesizeWithVoice(client, text, primaryVoice, clampedSpeechRate, clampedLoudnessRate);
+      audioUri = result.audioUri;
+      audioSize = result.audioSize;
+      usedVoice = primaryVoice;
+      console.log(`[TTS] ✅ 主音色合成成功 | 音色:${primaryVoice} | 大小:${audioSize} bytes`);
+    } catch (primaryError) {
+      const primaryErrMsg = primaryError instanceof Error ? primaryError.message : String(primaryError);
+      console.warn(`[TTS] ⚠️ 主音色失败(${primaryVoice}): ${primaryErrMsg}，尝试备用音色...`);
+
+      if (fallbackVoice && fallbackVoice !== primaryVoice) {
+        try {
+          // ★ 第2次尝试：使用该学生自己的备用音色
+          const fallbackResult = await synthesizeWithVoice(client, text, fallbackVoice, clampedSpeechRate, clampedLoudnessRate);
+          audioUri = fallbackResult.audioUri;
+          audioSize = fallbackResult.audioSize;
+          usedVoice = fallbackVoice;
+          usedFallback = true;
+          console.log(`[TTS] ✅ 备用音色合成成功 | 音色:${fallbackVoice} | 大小:${audioSize} bytes`);
+        } catch (fallbackError) {
+          const fallbackErrMsg = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
+          console.error(`[TTS] ❌ 备用音色也失败(${fallbackVoice}): ${fallbackErrMsg}，跳过该学生`);
+          // 两个都失败 → 返回错误，前端跳过此学生
+          return new Response(
+            JSON.stringify({
+              success: false,
+              error: `主音色和备用音色均失败: ${primaryErrMsg}; ${fallbackErrMsg}`,
+              speakerId: speakerId || "default",
+              triedVoices: [primaryVoice, fallbackVoice],
+            }),
+            {
+              status: 500,
+              headers: { "Content-Type": "application/json" },
+            }
+          );
+        }
+      } else {
+        // 没有备用音色或备用=主音色，直接报错
+        console.error(`[TTS] ❌ 无可用备用音色，跳过该学生`);
+        return new Response(
+          JSON.stringify({
+            success: false,
+            error: `TTS合成失败: ${primaryErrMsg}`,
+            speakerId: speakerId || "default",
+            triedVoices: [primaryVoice],
+          }),
+          {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
+          }
+        );
+      }
+    }
+
+    // ★ 写入缓存（用实际使用的音色作为key）
+    const actualCacheKey = getCacheKey(usedVoice, text.trim(), clampedSpeechRate, clampedLoudnessRate);
+    ttsCache.set(actualCacheKey, {
+      audioUri: audioUri,
+      audioSize: audioSize,
+      timestamp: Date.now(),
+    });
+    console.log(`[TTS] 合成完成并缓存 | 音色:${usedVoice}${usedFallback ? "(备用)" : ""} | 大小:${audioSize} bytes`);
+
+    // 返回音频URL供前端使用
+    return new Response(
+      JSON.stringify({
+        success: true,
+        audioUri: audioUri,
+        audioSize: audioSize,
+        voice: usedVoice,
+        speakerId: speakerId || "default",
+        fallbackSpeakerId: fallbackSpeakerId || undefined,
+        speechRate: clampedSpeechRate,
+        loudnessRate: clampedLoudnessRate,
+        cached: false,
+        usedFallback: usedFallback,
+      }),
+      {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    console.error("[TTS] 错误:", errorMessage);
+    return new Response(
+      JSON.stringify({ error: `语音合成失败: ${errorMessage}` }),
+      {
+        status: 500,
+        headers: { "Content-Type": "application/json" },
+      }
+    );
+  }
+}
