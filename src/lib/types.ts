@@ -1,4 +1,13 @@
 // 共享类型定义，避免循环依赖
+import type { Subject } from "@/lib/subjects";
+import type {
+  BoardEntry,
+  LessonBlueprint,
+  LessonContext,
+  MentorAlert,
+  RaisedHand,
+  SentExercise,
+} from "@/lib/math/types";
 
 export interface Student {
   id: string;
@@ -46,18 +55,26 @@ export interface AssistantMessage {
   timestamp: number;
 }
 
+export type BlueprintStatus = "idle" | "loading" | "ready" | "error";
+
 export interface ClassSession {
   phase: "select" | "classroom" | "report";
-  subject: {
-    id: string;
-    name: string;
-    icon: string;
-    teachingStyle: string;
-    description?: string;
-  };
+  /** 场景对应的「学科」（中学数学试讲 / 大学专业课讲解），沿用原学情记录字段 */
+  subject: Subject;
+  /** 课程内容描述（由课时上下文生成，用于 prompt 与学情记录） */
   textbook: string;
   messages: ClassMessage[];
   assistantMessages: AssistantMessage[];
   startTime: number;
   reportHtml?: string;
+  // ---- 数学课堂 ----
+  lesson: LessonContext | null;
+  blueprint: LessonBlueprint | null;
+  blueprintStatus: BlueprintStatus;
+  board: BoardEntry[];
+  exercises: SentExercise[];
+  /** 已发出的备选题 id */
+  sentBankIds: string[];
+  hands: RaisedHand[];
+  alerts: MentorAlert[];
 }

@@ -208,7 +208,7 @@ async function main(): Promise<void> {
   const studentBId = 'cccc3333-3333-4333-8333-333333333333';
   await insertPracticeRow(admin, {
     id: rowA1, userId: student.id, displayName: '测试学生一', studentNumber: '202501001',
-    subjectId: 'chinese', subjectName: '语文', daysAgo: 2, durationSeconds: 1200,
+    subjectId: 'math-middle', subjectName: '中学数学试讲', daysAgo: 2, durationSeconds: 1200,
     analysis: { summary: '课堂节奏稳定', strengths: ['提问清晰'], weaknesses: ['板书较少'], suggestions: ['增加随堂练习'], participationScore: 86, teachingScore: 88 },
   });
   await insertPracticeRow(admin, {
@@ -218,7 +218,7 @@ async function main(): Promise<void> {
   });
   await insertPracticeRow(admin, {
     id: rowB1, userId: studentBId, displayName: '测试学生二', studentNumber: '202501002',
-    subjectId: 'english', subjectName: '英语', daysAgo: 3, durationSeconds: 1500,
+    subjectId: 'math-college', subjectName: '大学专业课讲解', daysAgo: 3, durationSeconds: 1500,
     analysis: { summary: '课堂氛围活跃', strengths: ['情境创设好'], weaknesses: ['纪律管理待加强'], suggestions: ['明确发言规则'], participationScore: 90, teachingScore: 84 },
   });
   console.log('已插入 3 条练习记录（学生一 2 条 / 学生二 1 条）');
@@ -275,7 +275,7 @@ async function main(): Promise<void> {
     const payload = JSON.parse(detailRes.body) as { record?: { report_html?: string; subject_name?: string } };
     detailOk = detailRes.status === 200
       && Boolean(payload.record?.report_html?.includes(TEST_TAG))
-      && payload.record?.subject_name === '语文';
+      && payload.record?.subject_name === '中学数学试讲';
   } catch {
     detailOk = false;
   }
@@ -302,13 +302,13 @@ async function main(): Promise<void> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      subject: { id: 'science', name: '科学', teachingStyle: '探究式' },
-      textbook: `${TEST_TAG} 观察水的三态变化`,
+      subject: { id: 'math-college', name: '大学专业课讲解', teachingStyle: '数学专业课讲解' },
+      textbook: `${TEST_TAG} 函数极限的定义`,
       messages: [
-        { role: 'teacher', content: '同学们，冰融化成水是什么变化？', timestamp: Date.now() - 300000 },
-        { role: 'assistant', content: '是物理变化！', studentId: 's1', studentName: '李思远', timestamp: Date.now() - 280000 },
-        { role: 'teacher', content: '很好，那水变成水蒸气呢？', timestamp: Date.now() - 270000 },
-        { role: 'assistant', content: '也是物理变化！', studentId: 's2', studentName: '王小雅', timestamp: Date.now() - 260000 },
+        { role: 'teacher', content: '我们先看 x 趋于 0 时 sin x / x 的极限。', timestamp: Date.now() - 300000 },
+        { role: 'assistant', content: '那这个极限的值是 1 吗？', studentId: 's1', studentName: '李思远', timestamp: Date.now() - 280000 },
+        { role: 'teacher', content: '对，可以用夹逼准则来证明。', timestamp: Date.now() - 270000 },
+        { role: 'assistant', content: '为什么不能直接代入 x 等于 0？', studentId: 's2', studentName: '王小雅', timestamp: Date.now() - 260000 },
       ],
       startTime: Date.now() - 300000,
     }),
@@ -332,7 +332,7 @@ async function main(): Promise<void> {
       '练习记录已落库且学情分析完整',
       Boolean(savedRow)
         && savedRow?.user_id === student.id
-        && savedRow?.subject_name === '科学'
+        && savedRow?.subject_name === '大学专业课讲解'
         && Array.isArray(analysis?.strengths)
         && Array.isArray(analysis?.weaknesses)
         && typeof analysis?.teachingScore === 'number',
@@ -345,7 +345,7 @@ async function main(): Promise<void> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      subject: { id: 'science', name: '科学', teachingStyle: '探究式' },
+      subject: { id: 'math-college', name: '大学专业课讲解', teachingStyle: '数学专业课讲解' },
       textbook: '教师演示课',
       messages: [],
       startTime: Date.now() - 60000,

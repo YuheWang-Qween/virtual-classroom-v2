@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Inspector } from 'react-dev-inspector';
+import 'katex/dist/katex.min.css';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
     template: '%s | 虚拟课堂',
   },
   description:
-    '唐山师范学院虚拟课堂 — AI驱动的小学课堂教学模拟系统。与12位AI模拟小学生进行语音互动授课，体验真实课堂环境。',
+    '唐山师范学院数学虚拟课堂 — 中学数学试讲与大学专业课讲解训练。面向12名AI虚拟学生语音授课，接受理解检查与多角度追问。',
   keywords: [
     '扣子编程',
     'Coze Code',

@@ -142,3 +142,12 @@
 [style*="scrollbar-width: none"]::-webkit-scrollbar {
     display: none;
 }
+
+/* 板书公式左对齐（KaTeX display 默认居中） */
+.board-math .katex-display {
+  margin: 0.15em 0;
+  text-align: left;
+}
+.board-math .katex-display > .katex {
+  text-align: left;
+}

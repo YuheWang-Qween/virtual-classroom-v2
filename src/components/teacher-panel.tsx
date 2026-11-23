@@ -17,6 +17,8 @@ import {
 import { STUDENTS, type Student } from "@/lib/students";
 import { ThemeSelector, THEME_PRESETS, FONT_OPTIONS, FONT_SIZE_OPTIONS } from "@/lib/theme";
 import type { ClassSession, AssistantMessage, ClassMessage } from "@/lib/types";
+import { HAND_KIND_LABELS, type MentorAlert, type RaisedHand } from "@/lib/math/types";
+import { MathText } from "@/components/math/math-text";
 
 interface TeacherPanelProps {
   session: ClassSession;
@@ -24,6 +26,13 @@ interface TeacherPanelProps {
   onEndClass: () => void;
   onCloseSidebar?: () => void;
   onGoHome?: () => void;
+  /** 举手 / 疑问中的虚拟学生 */
+  hands: RaisedHand[];
+  /** 带教导师提醒（只提示，不打断） */
+  alerts: MentorAlert[];
+  onDismissAlert: (id: string) => void;
+  /** 点击座次表点名 */
+  onSeatClick: (studentId: string) => void;
   /** 主题/字体/字号控制（训练页使用） */
   themeId?: string; onThemeChange?: (v: string) => void;
   fontId?: string; onFontChange?: (v: string) => void;
@@ -36,6 +45,10 @@ export function TeacherPanel({
   onEndClass,
   onCloseSidebar,
   onGoHome,
+  hands,
+  alerts,
+  onDismissAlert,
+  onSeatClick,
   themeId, onThemeChange,
   fontId, onFontChange,
   fontSizeId, onFontSizeChange,
@@ -171,7 +184,7 @@ export function TeacherPanel({
 
   return (
     <div
-      className="flex h-full flex-col backdrop-blur-sm border-r w-[320px] shrink-0"
+      className="flex h-full flex-col backdrop-blur-sm border-r w-[300px] shrink-0"
       style={{
         background: currentTheme.cardBg,
         borderRightColor: currentTheme.cardBorder,
@@ -210,57 +223,149 @@ export function TeacherPanel({
       )}
 
       {/* Header */}
-      <div className="p-4 pb-2 flex items-center justify-between">
+      <div className="px-4 pt-3 pb-1.5 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Bot className="h-5 w-5" style={{ color: currentTheme.accentColor }} />
-          <div>
-            <h2
-              className="text-base font-serif font-semibold tracking-wide"
-              style={{ color: currentTheme.titleColor }}
-            >
-              AI 教师伴侣
-            </h2>
-          </div>
+          <h2
+            className="text-base font-serif font-semibold tracking-wide"
+            style={{ color: currentTheme.titleColor }}
+          >
+            AI 带教导师
+          </h2>
         </div>
         {onCloseSidebar && (
           <button
             onClick={onCloseSidebar}
             className="lg:hidden p-2 rounded-xl transition-colors"
             style={{ color: currentTheme.mutedText }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = currentTheme.accentLight)}
-            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+            aria-label="收起左栏"
           >
             <X className="h-5 w-5" />
           </button>
         )}
       </div>
 
-      {/* ===== AI助教对话框（固定高度+滚动） ===== */}
-      <div className="flex-1 flex flex-col min-h-0 px-3 overflow-hidden">
-        <div className="flex items-center gap-1.5 mb-2 mt-1 shrink-0">
-          <MessageSquare className="h-3.5 w-3.5" style={{ color: currentTheme.accentColor, opacity: 0.7 }} />
-          <span className="text-xs font-medium" style={{ color: currentTheme.mutedText }}>AI 教师伴侣</span>
-          <span className="text-[10px] ml-auto" style={{ color: currentTheme.mutedText, opacity: 0.6 }}>强国必先强教 强教必先强师</span>
+      {/* ===== 导师提醒（醒目，只提示不打断） ===== */}
+      {alerts.length > 0 && (
+        <div className="px-3 pb-2 space-y-1.5" aria-live="polite">
+          {alerts.map((alert) => (
+            <div
+              key={alert.id}
+              role="alert"
+              data-testid="mentor-alert"
+              className="flex items-start gap-2 rounded-xl px-3 py-2 text-[12.5px] leading-snug shadow-sm"
+              style={{
+                background: alert.kind === "monologue" ? "#FEF2F2" : "#FFFBEB",
+                border: `1.5px solid ${alert.kind === "monologue" ? "#F87171" : "#FBBF24"}`,
+                color: alert.kind === "monologue" ? "#991B1B" : "#92400E",
+              }}
+            >
+              <span className="shrink-0 font-bold">{alert.kind === "monologue" ? "⏱" : "💡"}</span>
+              <span className="flex-1"><MathText text={alert.text} /></span>
+              <button
+                type="button"
+                onClick={() => onDismissAlert(alert.id)}
+                className="shrink-0 opacity-60 hover:opacity-100"
+                aria-label="知道了"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* ===== 座次表（常显，可点名，显示举手状态） ===== */}
+      <div className="px-3 pb-2">
+        <div className="flex items-center gap-1.5 mb-1.5">
+          <Users className="h-3.5 w-3.5" style={{ color: currentTheme.accentColor, opacity: 0.7 }} />
+          <span className="text-xs font-medium" style={{ color: currentTheme.mutedText }}>座次表 · 点击姓名点名</span>
+          <span className="text-[10px] ml-auto" style={{ color: currentTheme.mutedText, opacity: 0.6 }}>讲台 ↓</span>
         </div>
 
-        {/* 对话记录（固定高度，内容溢出滚动） */}
+        <div className="space-y-1">
+          {seatChart.map((row, rowIdx) => (
+            <div key={rowIdx} className="flex gap-1">
+              {row.map((seat) => {
+                const student = seat.student;
+                if (!student) {
+                  return (
+                    <div key={`${seat.row}-${seat.col}`} className="flex-1 min-w-0 flex items-center justify-center py-1.5 rounded-md bg-muted/20">
+                      <span className="text-[10px] text-muted-foreground/30">—</span>
+                    </div>
+                  );
+                }
+                const hand = hands.find((h) => h.studentId === student.id);
+                return (
+                  <button
+                    key={`${seat.row}-${seat.col}`}
+                    type="button"
+                    data-student-id={student.id}
+                    onClick={() => onSeatClick(student.id)}
+                    title={hand ? `${student.name}${HAND_KIND_LABELS[hand.kind]}，点击请他说` : `点名 ${student.name} 回答`}
+                    className="relative flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-md transition-all hover:-translate-y-0.5 hover:shadow-sm cursor-pointer"
+                    style={{
+                      backgroundColor: hand ? "#FEF3C7" : student.bubbleColor + "12",
+                      boxShadow: hand ? "0 0 0 2px #F59E0B" : undefined,
+                    }}
+                  >
+                    {hand && (
+                      <span
+                        className="absolute -top-1.5 -right-1 text-[13px] leading-none animate-bounce"
+                        aria-hidden="true"
+                      >
+                        {hand.kind === "confused" ? "❓" : "✋"}
+                      </span>
+                    )}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={student.avatar}
+                      alt=""
+                      className="w-7 h-7 rounded-full object-cover shrink-0"
+                      style={{ boxShadow: `0 0 0 1.5px ${student.bubbleColor}` }}
+                    />
+                    <span className="text-[10px] font-medium text-foreground leading-none truncate max-w-full">
+                      {student.name}
+                    </span>
+                    {hand && (
+                      <span className="text-[9px] leading-none font-semibold" style={{ color: "#B45309" }}>
+                        {HAND_KIND_LABELS[hand.kind]}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        {hands.length > 0 && (
+          <p className="text-[10px] mt-1.5" style={{ color: "#B45309" }}>
+            {hands.map((h) => STUDENTS.find((s) => s.id === h.studentId)?.name).filter(Boolean).join("、")} 想发言，点击姓名请他说
+          </p>
+        )}
+      </div>
+
+      <Separator />
+
+      {/* ===== 带教导师对话 ===== */}
+      <div className="flex-1 flex flex-col min-h-0 px-3 pt-2 overflow-hidden">
+        <div className="flex items-center gap-1.5 mb-1.5 shrink-0">
+          <MessageSquare className="h-3.5 w-3.5" style={{ color: currentTheme.accentColor, opacity: 0.7 }} />
+          <span className="text-xs font-medium" style={{ color: currentTheme.mutedText }}>向带教导师请教</span>
+        </div>
+
         <div
-          className="flex-1 min-h-0 border rounded-xl mb-2 overflow-y-auto"
+          className="flex-1 min-h-[96px] border rounded-xl mb-2 overflow-y-auto"
           style={{
             borderColor: currentTheme.cardBorder,
             background: currentTheme.inputBg,
-            minHeight: 0,
           }}
         >
           <div ref={scrollRef} className="p-3 space-y-3">
             {session.assistantMessages.length === 0 && (
-              <div className="text-center py-6">
-                <Bot className="h-8 w-8 mx-auto mb-2" style={{ color: currentTheme.mutedText, opacity: 0.3 }} />
-                <p className="text-sm" style={{ color: currentTheme.mutedText }}>
-                  我是你的AI教师伴侣
-                </p>
-                <p className="text-xs mt-1" style={{ color: currentTheme.mutedText, opacity: 0.6 }}>
-                  可以问我关于教材内容、学生情况、教学建议等问题
+              <div className="text-center py-3">
+                <p className="text-xs" style={{ color: currentTheme.mutedText }}>
+                  卡住了可以问我：这里该怎么检查理解？学生答错了怎么接？
                 </p>
               </div>
             )}
@@ -311,8 +416,8 @@ export function TeacherPanel({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="问教师伴侣任何问题..."
-            className="min-h-[44px] max-h-[100px] resize-none rounded-lg pr-4 text-sm"
+            placeholder="向带教导师提问..."
+            className="min-h-[40px] max-h-[100px] resize-none rounded-lg pr-4 text-sm"
             style={{
               background: currentTheme.inputBg,
               borderColor: currentTheme.inputBorder,
@@ -325,12 +430,13 @@ export function TeacherPanel({
             onClick={() => sendToAssistant()}
             disabled={!input.trim() || isStreaming}
             size="icon"
-            className="h-[44px] w-[44px] rounded-lg shrink-0"
+            className="h-[40px] w-[40px] rounded-lg shrink-0"
             style={{
               background: currentTheme.accentColor,
               color: currentTheme.btnText,
               opacity: (!input.trim() || isStreaming) ? 0.5 : 1,
             }}
+            aria-label="发送"
           >
             <SendIcon className="h-4 w-4" />
           </Button>
@@ -339,64 +445,8 @@ export function TeacherPanel({
 
       <Separator />
 
-      {/* ===== 座次表（紧凑版） ===== */}
-      <div className="px-3 pt-3 pb-2">
-        <div className="flex items-center gap-1.5 mb-2">
-          <Users className="h-3.5 w-3.5" style={{ color: currentTheme.accentColor, opacity: 0.7 }} />
-          <span className="text-xs font-medium" style={{ color: currentTheme.mutedText }}>座次表</span>
-          <span className="text-[10px] ml-auto" style={{ color: currentTheme.mutedText, opacity: 0.6 }}>讲台 ↓</span>
-        </div>
-
-        <div className="space-y-1">
-          {seatChart.map((row, rowIdx) => (
-            <div key={rowIdx} className="flex gap-1">
-              <span
-                className="w-5 text-[10px] flex items-center justify-center shrink-0"
-                style={{ color: currentTheme.mutedText, opacity: 0.5 }}
-              >
-                {rowIdx + 1}
-              </span>
-              {row.map((seat) => (
-                <div
-                  key={`${seat.row}-${seat.col}`}
-                  className="flex-1 min-w-0"
-                  title={
-                    seat.student
-                      ? `${seat.student.name} (${seat.student.gender === "male" ? "男" : "女"}生)\n${seat.student.personality}`
-                      : "空位"
-                  }
-                >
-                  {seat.student ? (
-                    <div
-                      className="flex flex-col items-center justify-center gap-1 px-1 py-1.5 rounded-md cursor-default transition-colors hover:bg-muted/50"
-                      style={{ backgroundColor: seat.student.bubbleColor + "12" }}
-                    >
-                      <img
-                        src={seat.student.avatar}
-                        alt={seat.student.name}
-                        className="w-7 h-7 rounded-full object-cover shrink-0"
-                        style={{ boxShadow: `0 0 0 1.5px ${seat.student.bubbleColor}` }}
-                      />
-                      <span className="text-[10px] font-medium text-foreground leading-none truncate max-w-full">
-                        {seat.student.name}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center py-1.5 rounded-md bg-muted/20">
-                      <span className="text-[10px] text-muted-foreground/30">—</span>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <Separator />
-
       {/* ===== 下课按钮 ===== */}
-      <div className="p-3 pb-4">
+      <div className="p-3 pb-3">
         <Button
           onClick={onEndClass}
           variant="outline"
@@ -411,7 +461,7 @@ export function TeacherPanel({
           下课 · 生成课堂报告
         </Button>
         <p className="text-[10px] text-muted-foreground/50 text-center mt-1.5">
-          将生成包含上课记录、概括和教学评价的HTML报告
+          生成课堂报告：知识点覆盖、目标落实与教学评价
         </p>
       </div>
     </div>

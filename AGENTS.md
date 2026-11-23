@@ -2,7 +2,7 @@
 
 ## 项目概览
 
-"虚拟课堂"是一个AI驱动的小学课堂教学模拟网页应用。用户扮演实习老师，与12个AI模拟的小学生（6男6女）进行语音互动授课。
+"虚拟课堂"已改造为**数学虚拟课堂智能体**：讲授者（师范生 / 数学专业学生）面向 12 名 AI 虚拟学生（6男6女）语音授课。分两种训练场景——**中学数学试讲**（按人教版教材选课时，检查教学组织与育人目标）与**大学专业课讲解**（自拟知识点，应对多角度追问）。需求来源：《数学虚拟课堂智能体_新增功能清单》（23 项）。
 
 ### 版本技术栈
 
@@ -44,7 +44,7 @@
 │   │   ├── practice-analysis.ts  # LLM结构化学情分析 + 练习记录落库
 │   │   ├── practice-query.ts     # 练习记录查询/聚合/按学生分组 (service_role)
 │   │   ├── practice-types.ts     # 学情模块类型定义
-│   │   └── subjects.ts           # 学科配置数据 (8学科)
+│   │   └── subjects.ts           # 学科类型（仅数学：中学试讲 / 大学讲解两种场景）
 │   └── storage/database/shared/schema.ts  # Drizzle表定义 (practice_sessions)
 ```
 
@@ -55,7 +55,7 @@
 2. **课堂界面** (`phase: "classroom"`): 纯语音互动授课
 3. **报告界面** (`phase: "report"`): 下课后的HTML格式课堂报告
 
-### 12个小学生人设 (students.ts)
+### 12名虚拟学生人设 (students.ts)
 - 6男6女，每人独立的名字、性格、学习能力、语言特点、音色、气泡颜色、3D头像
 - 女生音色（实测可用）：小荷/可爱女生/Vivi/雪艾有声书/调皮公主/知性灿灿 (6种)
 - 男生音色（实测可用）：天才同桌/小天/爽朗少年/儒雅/大毅/云舟 (6种)
@@ -69,7 +69,6 @@
 - 支持老师指定某学生回复（"XXX你来回答"）
 - 学生发言频率均衡控制
 - 每个学生回复30-60字，符合其性格和语言特点
-- **回复语言按学科切换**：subjects.ts 中 `replyLanguage: "en"` 的学科（英语），学生听懂英语并用英文回答（3-10个英文单词的小学生水平短句，中英文提问均如此）；其余学科用中文（12-15字）
 
 ### AI助教 (assistant/route.ts)
 - 左栏文本输入，SSE流式回复
@@ -82,6 +81,25 @@
 - **图表可视化**：`src/lib/report-charts.ts` 从真实课堂数据确定性计算并生成完整可视化区块——KPI 指标卡（学生发言/参与学生/时长/消息总数）、五维雷达图+进度条明细（参与广度/互动频次/发言均衡/师生互动/时长饱和，含综合得分）、全班发言排行（含 0 次沉默学生）、师生互动环形图、活跃度折线图；提示词要求 LLM 在"参与度分析"末尾输出 `<!--CHART:VISUAL-->` 占位符，生成后注入（无占位符则插到 `</body>` 前，任一图表缺失也兜底插入）；iframe 渲染与下载报告均带图
 - 统计：总发言数、参与学生数、上课时长
 - **学生身份**下课会自动落库：先流式推送报告（`type:done`），再异步生成结构化学情分析并写 practice_sessions 表，最后推送 `type:saved` 事件通知前端保存结果；教师演示课不入库
+
+## 数学课堂模块（src/lib/math/ + src/components/math/）
+
+| 功能清单编号 | 实现位置 |
+|---|---|
+| 1 两种场景 | `lib/math/scenes.ts`（学生身份、互动规则按场景分开） |
+| 2/4 教材课时与课标 | `lib/math/curriculum.ts`（人教版目录；八下/九上/九下暂为 2013 旧版目录并在界面标注，待替换；课标适用学段待核对） |
+| 3 大学两种入口 | `components/math/lesson-setup.tsx`（内置目录待任课教师提供教材后导入，目前仅「自拟知识点」可用） |
+| 5/17 育人目标、选题用意必填 | `lib/math/text-check.ts`（只拦无意义占位，判断标准待细化） |
+| 6 三栏界面 | `virtual-classroom.tsx`：左 `teacher-panel.tsx`、中 `classroom-view.tsx`、右 `board-panel.tsx` + `exercise-panel.tsx` |
+| 7/8 同步板书与公式 | `api/board` 把每句讲授整理成文字 + LaTeX 推导步，KaTeX 渲染（`components/math/math-text.tsx`）；口述公式准确率待单独验收 |
+| 9 独讲提醒 | `lib/math/mentor-config.ts`（默认 90 秒，试用后调整）+ chat 返回的 mentor 提示；只提示不打断 |
+| 10/11 举手与点击点名 | `api/chat` 返回 `hand_raise`；座次表点举手学生→说出疑问，点未举手学生→`trigger: call_on` |
+| 12/13/19/20/21 理解检查与追问 | `api/chat` 三种触发：`lecture`（默认安静，讲完片段才举手）/`call_on`/`exercise`；场景规则见 `getSceneInteractionRules` |
+| 14/15/16 发题 | `api/lesson-plan` 生成要点与备选题（AI 生成，需质量验收）；自备题粘贴；`api/recognize-question` 图片题识别（待单独验收） |
+| 18/22/23 复盘 | `api/end-class` 报告增加知识点覆盖与遗漏、育人目标落实、选题匹配观察（大学场景为追问应对情况） |
+
+- 学生不再对每句话抢答：讲授中默认不插话，有疑问举手等待点名
+- 本地无 Coze 凭证时所有 AI 接口不可用，只能验证界面；AI 行为需部署到 Coze 后实测
 
 ## 学情数据模块 (practice)
 
@@ -135,12 +153,10 @@ pnpm ts-check     # TypeScript类型检查
 
 ```bash
 pnpm tsx scripts/e2e-practice-test.ts   # 需 dev 服务运行中
-pnpm tsx scripts/e2e-chat-language-test.ts  # 英语课学生英文回答回归测试
 pnpm tsx scripts/e2e-report-chart-test.ts  # 下课报告 SVG 图表注入回归测试
 ```
 
 - 自动创建临时学生/教师账号（@e2e-test.local）→ 构造真实会话 Cookie → 全链路验证（数据查询/角色隔离/页面渲染/end-class 落库+saved 事件）→ 自动清理测试数据与账号
-- 语言测试：英语课学生必须用英文回答（英文/中文提问均验）、语文课对照组仍是中文
 - ⚠️ 所有 LLMClient 调用（含非流式 invoke）必须显式传 model（如 doubao-seed-1-8-251228），SDK 默认模型已停运，缺省会报模型不存在
 
 ## 开发规范

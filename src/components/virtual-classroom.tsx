@@ -1,9 +1,13 @@
 "use client";
 import { useState, useCallback, useRef, useEffect, type SyntheticEvent } from "react";
 import ReactDOM from "react-dom";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { SUBJECTS, type Subject } from "@/lib/subjects";
+import { LessonSetup } from "@/components/math/lesson-setup";
+import { BoardPanel } from "@/components/math/board-panel";
+import { ExercisePanel, type ExerciseDraft } from "@/components/math/exercise-panel";
+import { SCENES, describeLesson } from "@/lib/math/scenes";
+import { MONOLOGUE_ALERT_MS, MONOLOGUE_REPEAT_MS, MAX_VISIBLE_ALERTS } from "@/lib/math/mentor-config";
+import type { HandKind, LessonContext, MentorAlert, RaisedHand, SentExercise } from "@/lib/math/types";
+import type { ClassMessage, ClassSession } from "@/lib/types";
 import { STUDENTS } from "@/lib/students";
 import { ThemeSelector, THEME_PRESETS, FONT_OPTIONS, FONT_SIZE_OPTIONS, type ThemePreset } from "@/lib/theme";
 
@@ -19,39 +23,30 @@ import type { SessionUser } from "@/lib/supabase-auth";
 // 方案评比结果：阳光自然教室(9.2) > 温馨书屋(8.5) > 现代白板(8.0)
 // ============================================================
 
-/** TTS 状态 */
-type TtsStatus = "idle" | "loading" | "done" | "error";
-
-export interface ClassMessage {
-    id: string;
-    /** 唯一消息ID (crypto.randomUUID) */
-    messageId?: string;
-    role: "teacher" | "student";
-    content: string;
-    studentId?: string;
-    studentName?: string;
-    bubbleColor?: string;
-    timestamp: number;
-    // ---- TTS 相关字段（仅 student 消息）----
-    ttsStatus?: TtsStatus;
-    audioUrl?: string | null;
-    hasPlayed?: boolean;
-}
-export interface AssistantMessage {
-    role: "user" | "assistant";
-    content: string;
-    timestamp: number;
+function createEmptySession(): ClassSession {
+    return {
+        phase: "select",
+        subject: SCENES.middle.subject,
+        textbook: "",
+        messages: [],
+        assistantMessages: [],
+        startTime: Date.now(),
+        lesson: null,
+        blueprint: null,
+        blueprintStatus: "idle",
+        board: [],
+        exercises: [],
+        sentBankIds: [],
+        hands: [],
+        alerts: [],
+    };
 }
 
-export interface ClassSession {
-    phase: "select" | "classroom" | "report";
-    subject: Subject;
-    textbook: string;
-    messages: ClassMessage[];
-    assistantMessages: AssistantMessage[];
-    startTime: number;
-    reportHtml?: string;
+function newId(prefix: string): string {
+    return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
+
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 
 // ---- 启动动画 ----
 function SplashScreen({ onComplete, theme }: { onComplete: () => void; theme: ThemePreset }) {
@@ -215,32 +210,25 @@ function SelectScreen(
         fontId, setFontId,
         fontSizeId, setFontSizeId
     }: {
-        onStartClass: (subject: Subject, textbook: string) => void;
+        onStartClass: (lesson: LessonContext) => void;
         themeId: string; setThemeId: (v: string) => void;
         fontId: string; setFontId: (v: string) => void;
         fontSizeId: string; setFontSizeId: (v: string) => void;
     }
 ) {
-    const [selectedSubjectId, setSelectedSubjectId] = useState<string>("");
-    const [textbook, setTextbook] = useState("");
     const [isStarting, setIsStarting] = useState(false);
     // ---- 班级成员详情 ----
     const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
 
-    const selectedSubject = SUBJECTS.find(s => s.id === selectedSubjectId);
     const currentTheme = THEME_PRESETS.find(t => t.id === themeId) || THEME_PRESETS[0];
     const currentFont = FONT_OPTIONS.find(f => f.id === fontId) || FONT_OPTIONS[0];
     const currentFontSize = FONT_SIZE_OPTIONS.find(s => s.id === fontSizeId) || FONT_SIZE_OPTIONS[1];
     const selectedStudent = selectedStudentId ? STUDENTS.find(s => s.id === selectedStudentId) : null;
 
-    const handleStart = () => {
-        if (!selectedSubject || !textbook.trim())
-            return;
-
+    const handleStart = (lesson: LessonContext) => {
         setIsStarting(true);
-
         setTimeout(() => {
-            onStartClass(selectedSubject, textbook.trim());
+            onStartClass(lesson);
         }, 300);
     };
 
@@ -312,7 +300,7 @@ function SelectScreen(
                         className="mt-1.5 lg:mt-2 text-xs md:text-sm tracking-[0.18em] select-none"
                         style={{ textShadow: `0 1px 6px ${currentTheme.onBgShadow}`, color: currentTheme.onBgSub }}
                     >
-                        AI 教学模拟平台 · 与 12 名 AI 小学生开启你的第一堂课
+                        数学虚拟课堂 · 中学数学试讲 / 大学专业课讲解
                     </p>
                 </div>
 
@@ -331,125 +319,11 @@ function SelectScreen(
                                 WebkitBackdropFilter: "blur(20px) saturate(1.3)",
                             }}
                         >
-                        {/* 选择学科 */}
-                        <div className="space-y-2.5">
-                            <label
-                                className="text-sm font-bold flex items-center gap-2 shrink-0"
-                                style={{ color: currentTheme.titleColor }}
-                            >
-                                <span className="w-1 h-4 rounded-full" style={{ backgroundColor: currentTheme.accentColor }} />
-                                选择学科
-                            </label>
-                            <div className="rounded-xl p-2.5" style={{ background: "rgba(249,251,253,0.9)", border: `1px solid ${currentTheme.inputBorder}` }}>
-                            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 md:gap-2.5 shrink-0">
-                                {SUBJECTS.map(subject => {
-                                    const isSelected = selectedSubjectId === subject.id;
-                                    return (
-                                        <button
-                                            key={subject.id}
-                                            type="button"
-                                            onClick={() => setSelectedSubjectId(subject.id)}
-                                            className="group relative flex flex-col items-center gap-1.5 rounded-xl px-1 pt-2.5 pb-2 cursor-pointer transition-all duration-200 select-none hover:-translate-y-0.5"
-                                            style={{
-                                                background: isSelected ? currentTheme.accentLight : "transparent",
-                                                border: `1.5px solid ${isSelected ? currentTheme.accentColor : "transparent"}`,
-                                                boxShadow: isSelected ? `0 4px 14px ${currentTheme.accentColor}26` : "none",
-                                            }}
-                                            title={subject.description}
-                                        >
-                                            <span
-                                                className="relative block rounded-full transition-transform duration-200 group-hover:scale-105"
-                                                style={{
-                                                    boxShadow: isSelected
-                                                        ? `0 0 0 2.5px ${currentTheme.accentColor}, 0 4px 12px rgba(0,0,0,0.18)`
-                                                        : "0 2px 8px rgba(0,0,0,0.12)",
-                                                }}
-                                            >
-                                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                                <img
-                                                    src={subject.iconImage}
-                                                    alt={subject.name}
-                                                    className="w-12 h-12 md:w-14 md:h-14 rounded-full object-cover"
-                                                    draggable={false}
-                                                />
-                                                {isSelected && (
-                                                    <span
-                                                        className="absolute -top-1 -right-1 flex items-center justify-center w-4.5 h-4.5 rounded-full text-[9px] font-bold text-white"
-                                                        style={{
-                                                            background: currentTheme.accentColor,
-                                                            boxShadow: "0 1px 4px rgba(0,0,0,0.3)",
-                                                        }}
-                                                    >
-                                                        ✓
-                                                    </span>
-                                                )}
-                                            </span>
-                                            <span
-                                                className="text-[11px] md:text-xs leading-tight text-center transition-colors"
-                                                style={{
-                                                    color: isSelected ? currentTheme.accentColor : currentTheme.bodyText,
-                                                    fontWeight: isSelected ? 600 : 400,
-                                                }}
-                                            >
-                                                {subject.name}
-                                            </span>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            </div>
-                        </div>
-
-                        {/* 输入教材内容 */}
-                        <div className="space-y-2.5 flex-1 min-h-0 flex flex-col">
-                            <label
-                                className="text-sm font-bold flex items-center gap-2 shrink-0"
-                                style={{ color: currentTheme.titleColor }}
-                            >
-                                <span className="w-1 h-4 rounded-full" style={{ backgroundColor: currentTheme.accentColor }} />
-                                输入教材内容
-                            </label>
-                            <Textarea
-                                value={textbook}
-                                onChange={e => setTextbook(e.target.value)}
-                                placeholder="请输入教学内容"
-                                className="flex-1 min-h-[160px] lg:min-h-0 resize-none rounded-xl text-sm leading-relaxed"
-                                style={{
-                                    background: currentTheme.inputBg,
-                                    borderColor: currentTheme.inputBorder,
-                                    color: currentTheme.bodyText,
-                                }}
-                            />
-                            <p className="text-xs shrink-0" style={{ color: currentTheme.mutedText, opacity: 0.7 }}>
-                                已输入 {textbook.length}字 · 建议输入完整的教材内容以便AI更好地模拟学生反应
-                            </p>
-                        </div>
-
-                        {/* 开始上课按钮 */}
-                        <Button
-                            onClick={handleStart}
-                            disabled={!selectedSubject || !textbook.trim() || isStarting}
-                            className="w-full py-3 lg:py-3.5 rounded-xl text-base font-bold tracking-wide shadow-md hover:shadow-lg transition-shadow shrink-0"
-                            size="lg"
-                            style={{
-                                background: `linear-gradient(135deg, ${currentTheme.accentColor}, ${currentTheme.accentColor}dd)`,
-                                color: "#fff",
-                            }}
-                        >
-                            {isStarting ? (
-                                <span className="flex items-center gap-2">
-                                    <LoadingSpinner />正在进入教室...
-                                </span>
-                            ) : (
-                                <span className="flex items-center justify-center gap-2">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                                        <path d="M12 3L1.5 8.25L12 13.5L22.5 8.25L12 3Z" fill="currentColor"/>
-                                        <path d="M5.5 11.13V15.75C5.5 17.55 8.4 19.5 12 19.5C15.6 19.5 18.5 17.55 18.5 15.75V11.13L12 14.38L5.5 11.13Z" fill="currentColor" opacity="0.75"/>
-                                    </svg>
-                                    开始上课：{selectedSubject?.name || "..."}
-                                </span>
-                            )}
-                        </Button>
+                        <LessonSetup
+                            theme={currentTheme}
+                            isStarting={isStarting}
+                            onStart={handleStart}
+                        />
                     </div>
 
                     {/* ===== 右栏：班级成员 + 详情 ===== */}
@@ -658,13 +532,13 @@ function generateStudentValues(student: (typeof STUDENTS)[0]): string {
         s05: "随性洒脱的生活态度，认为'开心最重要'。不拘小节，看重友情胜过成绩。相信真诚待人终会得到回报，不喜欢复杂的人际算计。",
         s06: "传统守序型价值观，认为遵守规则是社会运转的基础。尊重权威，相信勤奋能改变命运。对未来有明确规划，按部就班地前进。",
         s07: "机灵变通的实用主义者，认为'条条大路通罗马'。不拘泥于形式，善于发现捷径。好奇心强，对新鲜事物充满热情，但不擅长坚持。",
-        s08: "朴实厚道的乡土价值观，认为'做人要踏实'。不善言辞但行动力强，相信天道酬勤。体育精神中的公平竞争深深影响着他的为人处世。",
+        s08: "朴实厚道的乡土价值观，认为'做人要踏实'。不善言辞但行动力强，相信天道酬勤。相信一步一个脚印，做题宁慢勿错。",
         s09: "叛逆中有创造力的价值观，认为'规则就是用来打破的'（适度）。讨厌死记硬背，崇尚理解和直觉。幽默感是他的社交武器，也是他面对压力的方式。",
         s10: "理性客观的知识分子价值观，认为'真理需要证据支撑'。逻辑至上，情感内敛。追求卓越但不炫耀，相信能力是最好的证明。",
         s11: "外向表现型的价值观，认为'存在感很重要'。渴望被关注和认可，有时会为了引起注意而做出出格举动。本质上善良热心，只是表达方式过于直接。",
         s12: "独立思考的内省型价值观，认为'独处是一种享受'。不随波逐流，有自己的判断标准。阅读和思考是他认识世界的窗口，文字比语言更能表达他的想法。",
     };
-    return valuesMap[student.id] || "一位正在成长中的小学生，拥有独特的个性和无限的潜力。";
+    return valuesMap[student.id] || "一位正在成长中的学生，拥有独特的个性和无限的潜力。";
 }
 
 /** Textarea 自适应高度 */
@@ -1008,14 +882,8 @@ export default function HomePage({ user }: VirtualClassroomProps) {
         ReactDOM.preload(t.bgImage, { as: "image" });
     }
 
-    const [session, setSession] = useState<ClassSession>({
-        phase: "select",
-        subject: SUBJECTS[0],
-        textbook: "",
-        messages: [],
-        assistantMessages: [],
-        startTime: Date.now()
-    });
+    const [session, setSession] = useState<ClassSession>(createEmptySession);
+    const [rightPanelOpen, setRightPanelOpen] = useState(true);
 
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [currentTime, setCurrentTime] = useState(Date.now());
@@ -1109,27 +977,75 @@ export default function HomePage({ user }: VirtualClassroomProps) {
         unmute: () => void;
     } | null>(null);
 
-    const handleStartClass = useCallback((subject: Subject, textbook: string) => {
+    // ---- 数学课堂：最新会话快照（供异步回调读取）与独讲计时 ----
+    const sessionRef = useRef(session);
+    useEffect(() => { sessionRef.current = session; }, [session]);
+    const playTtsQueueRef = useRef<(msgs: ClassMessage[]) => Promise<void>>(async () => {});
+    /** 自上次与学生互动后，第一段讲授的时刻；null 表示还没开始单向讲授 */
+    const lectureSinceInteractionRef = useRef<number | null>(null);
+    const lastMonologueAlertAtRef = useRef<number>(0);
+    /** 距上次有学生举手已过的讲授段数 */
+    const segmentsSinceHandRef = useRef<number>(0);
+
+    const pushAlert = useCallback((kind: MentorAlert["kind"], text: string) => {
+        setSession(prev => ({
+            ...prev,
+            alerts: [...prev.alerts, { id: newId("alert"), kind, text, createdAt: Date.now() }].slice(-MAX_VISIBLE_ALERTS),
+        }));
+    }, []);
+
+    /** 学生作答 / 点名 / 发题：视为关注了学生反应，独讲计时清零 */
+    const markInteraction = useCallback(() => {
+        lectureSinceInteractionRef.current = null;
+        setSession(prev => prev.alerts.some(a => a.kind === "monologue")
+            ? { ...prev, alerts: prev.alerts.filter(a => a.kind !== "monologue") }
+            : prev);
+    }, []);
+
+    const loadBlueprint = useCallback(async (lesson: LessonContext) => {
+        setSession(prev => prev.lesson === lesson ? { ...prev, blueprintStatus: "loading" } : prev);
+        try {
+            const res = await fetch("/api/lesson-plan", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ lesson }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.blueprint) throw new Error(data.error || "生成失败");
+            setSession(prev => prev.lesson === lesson ? { ...prev, blueprint: data.blueprint, blueprintStatus: "ready" } : prev);
+        } catch (err) {
+            console.error("[课时蓝图] 失败:", err);
+            setSession(prev => prev.lesson === lesson ? { ...prev, blueprintStatus: "error" } : prev);
+        }
+    }, []);
+
+    const handleStartClass = useCallback((lesson: LessonContext) => {
         setSession({
+            ...createEmptySession(),
             phase: "classroom",
-            subject,
-            textbook,
-            messages: [],
-            assistantMessages: [],
-            startTime: Date.now()
+            subject: SCENES[lesson.scene].subject,
+            textbook: describeLesson(lesson),
+            lesson,
+            blueprintStatus: "loading",
+            startTime: Date.now(),
         });
+        lectureSinceInteractionRef.current = null;
+        lastMonologueAlertAtRef.current = 0;
+        segmentsSinceHandRef.current = 0;
         setSaveNotice(null);
+        void loadBlueprint(lesson);
 
         setTimeout(() => {
             videoControlRef.current?.unmute();
         }, 500);
-    }, []);
+    }, [loadBlueprint]);
 
     const handleEndClass = useCallback(async () => {
         if (isEndingClass)
             return;
 
         setIsEndingClass(true);
+        const snapshot = sessionRef.current;
 
         setSession(prev => ({
             ...prev,
@@ -1140,16 +1056,17 @@ export default function HomePage({ user }: VirtualClassroomProps) {
         try {
             const res = await fetch("/api/end-class", {
                 method: "POST",
-
                 headers: {
                     "Content-Type": "application/json"
                 },
-
                 body: JSON.stringify({
-                    subject: session.subject,
-                    textbook: session.textbook,
-                    messages: session.messages,
-                    startTime: session.startTime
+                    subject: snapshot.subject,
+                    textbook: snapshot.textbook,
+                    messages: snapshot.messages,
+                    startTime: snapshot.startTime,
+                    lesson: snapshot.lesson,
+                    keyPoints: snapshot.blueprint?.keyPoints ?? [],
+                    exercises: snapshot.exercises,
                 })
             });
 
@@ -1163,17 +1080,11 @@ export default function HomePage({ user }: VirtualClassroomProps) {
             let sseBuffer = "";
 
             while (true) {
-                const {
-                    done,
-                    value
-                } = await reader.read();
-
+                const { done, value } = await reader.read();
                 if (done)
                     break;
 
-                sseBuffer += decoder.decode(value, {
-                    stream: true
-                });
+                sseBuffer += decoder.decode(value, { stream: true });
                 const lines = sseBuffer.split("\n");
                 sseBuffer = lines.pop() ?? "";
 
@@ -1181,13 +1092,10 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                     if (line.startsWith("data: ")) {
                         try {
                             const data = JSON.parse(line.slice(6));
-
                             if (data.content)
                                 htmlContent += data.content;
-
                             if (data.html)
                                 htmlContent = data.html;
-
                             // 学情分析落库结果通知
                             if (data.type === "saved" && typeof data.message === "string")
                                 setSaveNotice(data.message);
@@ -1207,63 +1115,83 @@ export default function HomePage({ user }: VirtualClassroomProps) {
             alert("生成报告失败，请重试");
             setIsEndingClass(false);
         }
-    }, [
-        session.subject,
-        session.textbook,
-        session.messages,
-        session.startTime,
-        isEndingClass
-    ]);
+    }, [isEndingClass]);
 
-    const sendMessage = useCallback(async (text: string) => {
-        if (isStreamingRef.current || !text.trim())
-            return;
-
-        isStreamingRef.current = true;
-
-        const teacherMsg: ClassMessage = {
-            id: `msg-${Date.now()}`,
-            role: "teacher",
-            content: text.trim(),
-            timestamp: Date.now()
-        };
-
+    // ============================================================
+    // 同步板书：讲授者说完一句 → 先显示原话 → 整理成文字 + 公式后替换
+    // ============================================================
+    const addBoardEntry = useCallback(async (messageId: string, raw: string) => {
+        const entryId = newId("board");
+        const snapshot = sessionRef.current;
+        const recent = snapshot.board.slice(-4).map(e =>
+            e.blocks ? e.blocks.map(b => b.type === "math" ? b.latex : b.text).join(" ") : e.raw
+        );
         setSession(prev => ({
             ...prev,
-            messages: [...prev.messages, teacherMsg]
+            board: [...prev.board, { id: entryId, messageId, timestamp: Date.now(), raw, blocks: null }],
         }));
+        let blocks: ClassSession["board"][number]["blocks"] = [{ type: "text", text: raw }];
+        try {
+            const res = await fetch("/api/board", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ utterance: raw, recent, topic: snapshot.lesson?.title }),
+            });
+            const data = await res.json();
+            if (Array.isArray(data.blocks)) blocks = data.blocks;
+        } catch (err) {
+            console.error("[板书] 整理失败，保留原话:", err);
+        }
+        setSession(prev => ({
+            ...prev,
+            board: prev.board.map(e => e.id === entryId ? { ...e, blocks } : e),
+        }));
+    }, []);
 
+    // ============================================================
+    // 请虚拟学生回应：lecture（讲课）/ call_on（座次表点名）/ exercise（发题）
+    // ============================================================
+    const requestStudents = useCallback(async (opts: {
+        message: string;
+        trigger: "lecture" | "call_on" | "exercise";
+        calledStudentId?: string;
+        exercise?: { text: string; purpose?: string };
+    }) => {
+        if (opts.trigger === "lecture") {
+            // 学生正在回应时继续讲：只记录板书与对话，不打断当前回应
+            if (isStreamingRef.current) return;
+        } else {
+            // 点名 / 发题：等当前回应结束再发
+            const waitStart = Date.now();
+            while (isStreamingRef.current && Date.now() - waitStart < 20000) await sleep(200);
+            if (isStreamingRef.current) return;
+        }
+        isStreamingRef.current = true;
+
+        const snapshot = sessionRef.current;
         const chatStartTime = Date.now();
-        // 收集所有学生回复（带 messageId）
-        const collectedReplies: Array<{
-            messageId: string;
-            studentId: string;
-            studentName: string;
-            content: string;
-            bubbleColor: string;
-        }> = [];
+        const collectedReplies: Array<{ messageId: string; studentId: string; studentName: string; content: string; bubbleColor: string }> = [];
+        const newHands: RaisedHand[] = [];
 
         try {
             const res = await fetch("/api/chat", {
                 method: "POST",
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    message: text.trim(),
-                    subject: session.subject.name,
-                    subjectId: session.subject.id,
-                    textbook: session.textbook,
-                    teachingStyle: session.subject.teachingStyle,
-                    history: [...session.messages, teacherMsg].map(m => ({
+                    message: opts.message,
+                    trigger: opts.trigger,
+                    calledStudentId: opts.calledStudentId,
+                    exercise: opts.exercise,
+                    lesson: snapshot.lesson,
+                    keyPoints: snapshot.blueprint?.keyPoints ?? [],
+                    pendingHands: snapshot.hands.map(h => ({ studentId: h.studentId, kind: h.kind })),
+                    segmentsSinceLastHand: segmentsSinceHandRef.current,
+                    history: snapshot.messages.map(m => ({
                         role: m.role,
                         content: m.content,
-                        studentId: m.studentId,
-                        studentName: m.studentName
-                    }))
-                })
+                        studentName: m.studentName,
+                    })),
+                }),
             });
 
             if (!res.body)
@@ -1271,52 +1199,58 @@ export default function HomePage({ user }: VirtualClassroomProps) {
 
             const reader = res.body.getReader();
             const decoder = new TextDecoder();
-            // SSE 行可能跨 chunk 被切断，缓冲不完整行
             let sseBuffer = "";
 
             while (true) {
-                const {
-                    done,
-                    value
-                } = await reader.read();
-
+                const { done, value } = await reader.read();
                 if (done)
                     break;
-
-                sseBuffer += decoder.decode(value, {
-                    stream: true
-                });
+                sseBuffer += decoder.decode(value, { stream: true });
                 const lines = sseBuffer.split("\n");
                 sseBuffer = lines.pop() ?? "";
 
                 for (const line of lines) {
-                    if (line.startsWith("data: ")) {
-                        try {
-                            const data = JSON.parse(line.slice(6));
-
-                            if (data.type === "student_reply") {
-                                const student = STUDENTS.find(s => s.id === data.studentId);
-
-                                collectedReplies.push({
-                                    messageId: data.messageId || crypto.randomUUID(),
-                                    studentId: data.studentId,
-                                    studentName: student?.name || data.studentName || "未知",
-                                    content: data.content,
-                                    bubbleColor: student?.bubbleColor || "#888",
-                                });
-                            }
-                        } catch {}
-                    }
+                    if (!line.startsWith("data: ")) continue;
+                    try {
+                        const data = JSON.parse(line.slice(6));
+                        if (data.type === "student_reply") {
+                            const student = STUDENTS.find(s => s.id === data.studentId);
+                            collectedReplies.push({
+                                messageId: data.messageId || crypto.randomUUID(),
+                                studentId: data.studentId,
+                                studentName: student?.name || data.studentName || "未知",
+                                content: data.content,
+                                bubbleColor: student?.bubbleColor || "#888",
+                            });
+                        } else if (data.type === "hand_raise") {
+                            newHands.push({
+                                studentId: data.studentId,
+                                kind: data.kind as HandKind,
+                                content: data.content,
+                                raisedAt: Date.now(),
+                            });
+                        } else if (data.type === "mentor" && typeof data.text === "string") {
+                            pushAlert("check", data.text);
+                        }
+                    } catch {}
                 }
             }
 
-            // ===== 流式结束：一次性显示所有文字气泡 + 初始化TTS状态 =====
-            const chatElapsed = Date.now() - chatStartTime;
-            console.log(`[Chat] 回复完成 | 耗时: ${chatElapsed}ms | 学生数: ${collectedReplies.length}`);
+            console.log(`[Chat] ${opts.trigger} 完成 | 耗时: ${Date.now() - chatStartTime}ms | 回答: ${collectedReplies.length} | 举手: ${newHands.length}`);
+
+            if (newHands.length > 0) {
+                segmentsSinceHandRef.current = 0;
+                setSession(prev => ({
+                    ...prev,
+                    hands: [
+                        ...prev.hands,
+                        ...newHands.filter(h => !prev.hands.some(p => p.studentId === h.studentId)),
+                    ],
+                }));
+            }
 
             if (collectedReplies.length > 0) {
                 const now = Date.now();
-                // 每条消息带完整TTS状态字段
                 const studentMsgs: ClassMessage[] = collectedReplies.map((r) => ({
                     id: `msg-${now}-${r.studentId}`,
                     messageId: r.messageId,
@@ -1330,26 +1264,136 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                     audioUrl: null,
                     hasPlayed: false,
                 }));
-
+                const answeredIds = new Set(studentMsgs.map(m => m.studentId));
                 setSession(prev => ({
                     ...prev,
-                    messages: [...prev.messages, ...studentMsgs]
+                    messages: [...prev.messages, ...studentMsgs],
+                    // 已经发言的学生放下手
+                    hands: prev.hands.filter(h => !answeredIds.has(h.studentId)),
                 }));
-
-                // ★ 立即启动TTS队列（无任何延迟）
-                const ttsHandoff = Date.now();
-                console.log(`[Chat→TTS] 🚀 立即启动TTS | chat完成→队列启动: ${ttsHandoff - now}ms`);
-                playTtsQueue(studentMsgs).catch(err => {
+                markInteraction();
+                playTtsQueueRef.current(studentMsgs).catch(err => {
                     console.error("[TTS Queue] 播放队列错误:", err);
                 });
             }
-
         } catch (error) {
             console.error("[Chat] 错误:", error);
         } finally {
             isStreamingRef.current = false;
         }
-    }, [session.messages, session.subject, session.textbook]);
+    }, [pushAlert, markInteraction]);
+
+    /** 讲授者说了一段话（语音识别或文字输入） */
+    const sendMessage = useCallback(async (text: string) => {
+        const content = text.trim();
+        if (!content)
+            return;
+
+        const teacherMsg: ClassMessage = {
+            id: newId("msg"),
+            role: "teacher",
+            content,
+            timestamp: Date.now()
+        };
+        setSession(prev => ({
+            ...prev,
+            messages: [...prev.messages, teacherMsg]
+        }));
+        if (lectureSinceInteractionRef.current === null)
+            lectureSinceInteractionRef.current = Date.now();
+        segmentsSinceHandRef.current += 1;
+
+        void addBoardEntry(teacherMsg.id, content);
+        await requestStudents({ message: content, trigger: "lecture" });
+    }, [addBoardEntry, requestStudents]);
+
+    /** 点击座次表：举手的学生说出疑问；没举手的学生被点名回答（功能清单第 11 项） */
+    const handleSeatClick = useCallback((studentId: string) => {
+        if (sessionRef.current.phase !== "classroom") return;
+        const student = STUDENTS.find(s => s.id === studentId);
+        if (!student) return;
+        const hand = sessionRef.current.hands.find(h => h.studentId === studentId);
+        const now = Date.now();
+        const callMsg: ClassMessage = {
+            id: newId("msg"),
+            role: "teacher",
+            content: hand ? `（点名请举手的${student.name}发言）` : `（点名${student.name}回答）`,
+            timestamp: now,
+        };
+        markInteraction();
+
+        if (hand) {
+            const studentMsg: ClassMessage = {
+                id: newId("msg"),
+                messageId: crypto.randomUUID(),
+                role: "student",
+                content: hand.content,
+                studentId,
+                studentName: student.name,
+                bubbleColor: student.bubbleColor,
+                timestamp: now + 1,
+                ttsStatus: "idle",
+                audioUrl: null,
+                hasPlayed: false,
+            };
+            setSession(prev => ({
+                ...prev,
+                hands: prev.hands.filter(h => h.studentId !== studentId),
+                messages: [...prev.messages, callMsg, studentMsg],
+            }));
+            playTtsQueueRef.current([studentMsg]).catch(err => console.error("[TTS Queue] 播放错误:", err));
+            return;
+        }
+
+        setSession(prev => ({ ...prev, messages: [...prev.messages, callMsg] }));
+        void requestStudents({ message: callMsg.content, trigger: "call_on", calledStudentId: studentId });
+    }, [markInteraction, requestStudents]);
+
+    /** 从发题区发出一道题（功能清单第 14-17 项） */
+    const handleSendExercise = useCallback((draft: ExerciseDraft) => {
+        const exercise: SentExercise = {
+            id: newId("ex"),
+            text: draft.text,
+            source: draft.source,
+            purpose: draft.purpose,
+            answer: draft.answer,
+            sentAt: Date.now(),
+        };
+        const teacherMsg: ClassMessage = {
+            id: newId("msg"),
+            role: "teacher",
+            content: `【发题】${draft.text}`,
+            timestamp: Date.now(),
+        };
+        setSession(prev => ({
+            ...prev,
+            exercises: [...prev.exercises, exercise],
+            sentBankIds: draft.bankId ? [...prev.sentBankIds, draft.bankId] : prev.sentBankIds,
+            messages: [...prev.messages, teacherMsg],
+        }));
+        markInteraction();
+        void requestStudents({
+            message: teacherMsg.content,
+            trigger: "exercise",
+            exercise: { text: draft.text, purpose: draft.purpose },
+        });
+    }, [markInteraction, requestStudents]);
+
+    // ---- 独讲提醒：只提示，不打断（功能清单第 9 项） ----
+    useEffect(() => {
+        if (session.phase !== "classroom") return;
+        const timer = setInterval(() => {
+            const since = lectureSinceInteractionRef.current;
+            if (since === null) return;
+            const now = Date.now();
+            if (now - since < MONOLOGUE_ALERT_MS) return;
+            if (now - lastMonologueAlertAtRef.current < MONOLOGUE_REPEAT_MS) return;
+            lastMonologueAlertAtRef.current = now;
+            const minutes = Math.round((now - since) / 30000) / 2;
+            pushAlert("monologue", `你已连续讲了约 ${minutes} 分钟，还没关注学生的反应。可以提个问题检查理解，或从右侧发一道练习。`);
+        }, 5000);
+        return () => clearInterval(timer);
+    }, [session.phase, pushAlert]);
 
     // ============================================================
     // TTS 播放队列 v3：
@@ -1601,7 +1645,8 @@ export default function HomePage({ user }: VirtualClassroomProps) {
         sendMessageRef.current = sendMessage;
         sendRecordingRef.current = sendRecording;
         stopTTSRef.current = stopTTS;
-    }, [sendMessage, sendRecording, stopTTS]);
+        playTtsQueueRef.current = playTtsQueue;
+    }, [sendMessage, sendRecording, stopTTS, playTtsQueue]);
 
     // 启动动画（所有页面之前显示，fixed定位覆盖全屏）
     if (showSplash) {
@@ -1628,17 +1673,14 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                 saveNotice={saveNotice}
                 onBackToSelect={() => {
                     setIsEndingClass(false);
-                    setSession((prev) => ({
-                        ...prev,
-                        phase: "select",
-                        messages: [],
-                        reportHtml: undefined,
-                    }));
+                    setSession(createEmptySession());
                 }}
                 currentTime={currentTime}
                 isGenerating={isEndingClass} />
         );
     }
+
+    const classroomTheme = THEME_PRESETS.find(t => t.id === themeId) || THEME_PRESETS[0];
 
     return (
         <div className="h-screen w-screen flex overflow-hidden bg-background">
@@ -1649,17 +1691,17 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                     assistantMessages: msgs
                 }))}
                 onEndClass={handleEndClass}
+                hands={session.hands}
+                alerts={session.alerts}
+                onDismissAlert={id => setSession(prev => ({
+                    ...prev,
+                    alerts: prev.alerts.filter(a => a.id !== id)
+                }))}
+                onSeatClick={handleSeatClick}
                 onCloseSidebar={() => setSidebarOpen(false)}
                 onGoHome={() => {
                     if (confirm("确定要回到首页吗？当前课堂进度将不会保存。")) {
-                        setSession({
-                            phase: "select",
-                            subject: SUBJECTS[0],
-                            textbook: "",
-                            messages: [],
-                            assistantMessages: [],
-                            startTime: Date.now()
-                        });
+                        setSession(createEmptySession());
                     }
                 }}
                 themeId={themeId}
@@ -1691,25 +1733,57 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                     playSpeechRef={playSpeechRef}
                     fetchTtsRef={fetchTtsRef}
                     videoControlRef={videoControlRef} />
-            </div>
-        </div>
-    );
-}
 
-function LoadingSpinner() {
-    return (
-        <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-            <circle
-                className="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                strokeWidth="4" />
-            <path
-                className="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-        </svg>
+                {/* 当前课时 */}
+                {session.lesson && (
+                    <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 max-w-[70%] pointer-events-none">
+                        <div className="px-3 py-1 rounded-full bg-black/45 backdrop-blur-sm text-white text-xs truncate border border-white/15">
+                            {SCENES[session.lesson.scene].shortName} · {session.lesson.title}
+                        </div>
+                    </div>
+                )}
+
+                {/* 右栏开关（窄屏） */}
+                <button
+                    type="button"
+                    onClick={() => setRightPanelOpen(v => !v)}
+                    className="absolute top-3 right-3 z-50 px-3 py-1.5 rounded-xl bg-card/90 backdrop-blur-sm border border-border shadow-md text-xs font-medium hover:bg-card transition-colors"
+                    aria-expanded={rightPanelOpen}
+                >
+                    {rightPanelOpen ? "收起板书 / 发题 →" : "← 板书 / 发题"}
+                </button>
+            </div>
+
+            {/* ===== 右栏：上半同步板书，下半发题区（功能清单第 6 项） ===== */}
+            {rightPanelOpen && session.lesson && (
+                <aside
+                    className="w-[340px] xl:w-[380px] shrink-0 flex flex-col border-l min-h-0"
+                    style={{
+                        background: classroomTheme.cardBg,
+                        borderLeftColor: classroomTheme.cardBorder,
+                        color: classroomTheme.bodyText,
+                    }}
+                    aria-label="板书与发题"
+                >
+                    <div className="flex-1 basis-0 min-h-0">
+                        <BoardPanel entries={session.board} theme={classroomTheme} />
+                    </div>
+                    <div className="flex-1 basis-0 min-h-0 border-t" style={{ borderTopColor: classroomTheme.cardBorder }}>
+                        <ExercisePanel
+                            theme={classroomTheme}
+                            scene={session.lesson.scene}
+                            blueprint={session.blueprint}
+                            blueprintStatus={session.blueprintStatus}
+                            onRetryBlueprint={() => {
+                                if (session.lesson) void loadBlueprint(session.lesson);
+                            }}
+                            sent={session.exercises}
+                            sentBankIds={session.sentBankIds}
+                            onSend={handleSendExercise}
+                        />
+                    </div>
+                </aside>
+            )}
+        </div>
     );
 }

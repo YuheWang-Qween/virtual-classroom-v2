@@ -89,17 +89,17 @@ async function main(): Promise<void> {
     const startTime = Date.now() - 12 * 60 * 1000;
     const t = (sec: number): number => startTime + sec * 1000;
     const messages = [
-      { role: 'teacher', content: '同学们，今天我们学习《静夜思》。', timestamp: t(10) },
-      { role: 'student', content: '老师我知道这首诗！是李白写的。', studentId: 's01', studentName: '刘子轩', timestamp: t(60) },
-      { role: 'teacher', content: '没错，那这首诗写了什么景色呢？', timestamp: t(130) },
-      { role: 'student', content: '写了月光，还有霜。', studentId: 's03', studentName: '王美琳', timestamp: t(200) },
-      { role: 'student', content: '还有月亮！床前明月光嘛。', studentId: 's06', studentName: '李浩然', timestamp: t(260) },
-      { role: 'teacher', content: '很好，大家再想想诗人为什么思念家乡？', timestamp: t(340) },
-      { role: 'student', content: '因为他一个人在外面，想家了。', studentId: 's09', studentName: '赵雅婷', timestamp: t(420) },
-      { role: 'teacher', content: '说得真好。我们一起有感情地朗读一遍。', timestamp: t(500) },
-      { role: 'student', content: '床前明月光，疑是地上霜！', studentId: 's12', studentName: '周子墨', timestamp: t(560) },
-      { role: 'student', content: '举头望明月，低头思故乡。', studentId: 's05', studentName: '陈思琪', timestamp: t(600) },
-      { role: 'teacher', content: '大家读得很有感情，下课。', timestamp: t(660) },
+      { role: 'teacher', content: '同学们，今天我们学习正数和负数。', timestamp: t(10) },
+      { role: 'student', content: '老师我知道！温度计上零下就是负数。', studentId: 's01', studentName: '刘子轩', timestamp: t(60) },
+      { role: 'teacher', content: '没错，那零上5度和零下3度怎么表示？', timestamp: t(130) },
+      { role: 'student', content: '零上5度记作正5。', studentId: 's03', studentName: '王美琳', timestamp: t(200) },
+      { role: 'student', content: '零下3度记作负3！', studentId: 's06', studentName: '李浩然', timestamp: t(260) },
+      { role: 'teacher', content: '很好，那0是正数还是负数？', timestamp: t(340) },
+      { role: 'student', content: '0既不是正数也不是负数。', studentId: 's09', studentName: '赵雅婷', timestamp: t(420) },
+      { role: 'teacher', content: '说得真好。大家再举几个生活中的例子。', timestamp: t(500) },
+      { role: 'student', content: '海平面以下100米记作负100米！', studentId: 's12', studentName: '周子墨', timestamp: t(560) },
+      { role: 'student', content: '收入记正，支出记负。', studentId: 's05', studentName: '陈思琪', timestamp: t(600) },
+      { role: 'teacher', content: '大家举得很好，下课。', timestamp: t(660) },
     ];
 
     // 3. 调用 end-class 收集 SSE
@@ -108,8 +108,8 @@ async function main(): Promise<void> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({
-        subject: { id: 'chinese', name: '语文', teachingStyle: '语文课' },
-        textbook: '《静夜思》李白：床前明月光，疑是地上霜。举头望明月，低头思故乡。',
+        subject: { id: 'math-middle', name: '中学数学试讲', teachingStyle: '中学数学试讲' },
+        textbook: '人教版（2024）七年级上册 1.1 正数和负数',
         messages,
         startTime,
       }),
