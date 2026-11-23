@@ -13,8 +13,8 @@ function LoginScreen() {
         style={{ backgroundImage: "url('/bg-morning.jpg')" }}
       />
       <main className="relative flex w-full max-w-md flex-col items-center rounded-3xl border border-stone-black/10 bg-white/95 px-6 py-10 text-center text-stone-800 shadow-2xl sm:px-10">
-        <img src="/school-badge.png" alt="昆明文理学院校徽" className="mb-4 size-16 drop-shadow-lg" />
-        <p className="text-sm tracking-[0.18em] text-stone-500">昆明文理学院</p>
+        <img src="/school-badge.png" alt="唐山师范学院校徽" className="mb-4 size-16 drop-shadow-lg" />
+        <p className="text-sm tracking-[0.18em] text-stone-500">唐山师范学院</p>
         <h1 className="mt-2 text-3xl font-bold tracking-[0.22em] text-stone-900">虚拟课堂</h1>
         <p className="mb-8 mt-3 text-sm text-stone-500">AI 教学模拟平台 · 请选择登录身份</p>
         <LoginButton {...getChaoxingLoginOptions()} />

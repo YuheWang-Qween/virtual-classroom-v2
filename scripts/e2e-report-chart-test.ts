@@ -50,7 +50,7 @@ async function main(): Promise<void> {
         name: '图表测试教师',
         displayName: '图表测试教师',
         fid: '1385',
-        orgName: '昆明文理学院',
+        orgName: '唐山师范学院',
         role: [{ roleId: 'teacher', roleName: '教师' }],
         loginNames: [email],
       },

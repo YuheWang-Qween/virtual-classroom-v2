@@ -87,7 +87,7 @@ async function main(): Promise<void> {
         name: '语言测试学生',
         displayName: '语言测试学生',
         fid: '1385',
-        orgName: '昆明文理学院',
+        orgName: '唐山师范学院',
         role: [{ roleId: 'student', roleName: '学生' }],
         loginNames: [email],
       },

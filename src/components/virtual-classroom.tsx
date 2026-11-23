@@ -107,7 +107,7 @@ function SplashScreen({ onComplete, theme }: { onComplete: () => void; theme: Th
             >
                 <img
                     src="/school-badge.png"
-                    alt="昆明文理学院校徽"
+                    alt="唐山师范学院校徽"
                     className="w-9 h-9 md:w-11 md:h-11"
                     style={{ filter: "drop-shadow(0 2px 10px rgba(20,12,8,0.5))" }}
                 />
@@ -116,13 +116,13 @@ function SplashScreen({ onComplete, theme }: { onComplete: () => void; theme: Th
                         className="text-sm md:text-base font-semibold leading-tight"
                         style={{ color: theme.onBgTitle, textShadow: `0 1px 6px ${theme.onBgShadow}` }}
                     >
-                        昆明文理学院
+                        唐山师范学院
                     </span>
                     <span
                         className="text-[9px] md:text-[10px] tracking-[0.08em] leading-tight"
                         style={{ color: theme.onBgSub, textShadow: `0 1px 4px ${theme.onBgShadow}` }}
                     >
-                        THE COLLEGE OF ARTS AND SCIENCES
+                        TANGSHAN NORMAL UNIVERSITY
                     </span>
                 </div>
             </div>
@@ -191,7 +191,7 @@ function SplashScreen({ onComplete, theme }: { onComplete: () => void; theme: Th
                 className="absolute bottom-8 text-[11px] tracking-wide select-none"
                 style={{ animation: "fadeInUp 0.8s ease-out 0.5s forwards, opacity: 0", color: theme.onBgSub, textShadow: `0 1px 6px ${theme.onBgShadow}` }}
             >
-                昆明文理学院 · AI教学模拟平台
+                唐山师范学院 · AI教学模拟平台
             </div>
 
             <style>{`
@@ -639,7 +639,7 @@ function SelectScreen(
                     className="pb-2 md:pb-3 pt-0 text-center text-[11px] tracking-[0.25em] select-none shrink-0"
                     style={{ textShadow: `0 1px 6px ${currentTheme.onBgShadow}`, color: currentTheme.onBgSub }}
                 >
-                    昆明文理学院 · AI教学模拟平台
+                    唐山师范学院 · AI教学模拟平台
                 </div>
             </div>
         </div>

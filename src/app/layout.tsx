@@ -4,11 +4,11 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: '昆明文理学院虚拟课堂',
+    default: '唐山师范学院虚拟课堂',
     template: '%s | 虚拟课堂',
   },
   description:
-    '昆明文理学院虚拟课堂 — AI驱动的小学课堂教学模拟系统。与12位AI模拟小学生进行语音互动授课，体验真实课堂环境。',
+    '唐山师范学院虚拟课堂 — AI驱动的小学课堂教学模拟系统。与12位AI模拟小学生进行语音互动授课，体验真实课堂环境。',
   keywords: [
     '扣子编程',
     'Coze Code',
