@@ -21,13 +21,13 @@ export interface SceneConfig {
 export const SCENES: Record<SceneId, SceneConfig> = {
   middle: {
     id: "middle",
-    name: "中学数学试讲",
-    shortName: "中学试讲",
-    description: "按教材选课时，面向初中 / 高中虚拟学生试讲一节课",
+    name: "中学数学",
+    shortName: "中学数学",
+    description: "初中 / 高中：按人教版教材选课时，面向虚拟学生试讲一节课",
     focus: "关注你如何组织教学、检查学生是否真的学会",
     subject: {
       id: "math-middle",
-      name: "中学数学试讲",
+      name: "中学数学",
       icon: "📐",
       iconImage: "/subjects/subject-math.png",
       description: "按年级、册别、单元、课时选择内容",
@@ -40,13 +40,13 @@ export const SCENES: Record<SceneId, SceneConfig> = {
   },
   college: {
     id: "college",
-    name: "大学专业课讲解",
-    shortName: "大学讲解",
-    description: "选一节内容或自拟知识点，向虚拟同学讲清楚",
+    name: "大学数学",
+    shortName: "大学数学",
+    description: "大学数学专业课：自拟知识点，向虚拟同学讲清楚",
     focus: "关注你自己是否真正理解、能否应对多角度追问",
     subject: {
       id: "math-college",
-      name: "大学专业课讲解",
+      name: "大学数学",
       icon: "∫",
       iconImage: "/subjects/subject-math.png",
       description: "数学专业课知识点讲解",

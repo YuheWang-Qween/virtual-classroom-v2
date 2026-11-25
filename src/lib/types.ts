@@ -59,7 +59,7 @@ export type BlueprintStatus = "idle" | "loading" | "ready" | "error";
 
 export interface ClassSession {
   phase: "select" | "classroom" | "report";
-  /** 场景对应的「学科」（中学数学试讲 / 大学专业课讲解），沿用原学情记录字段 */
+  /** 场景对应的「学科」（中学数学 / 大学数学），沿用原学情记录字段 */
   subject: Subject;
   /** 课程内容描述（由课时上下文生成，用于 prompt 与学情记录） */
   textbook: string;

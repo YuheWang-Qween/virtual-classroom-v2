@@ -108,7 +108,7 @@ async function main(): Promise<void> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: cookie },
       body: JSON.stringify({
-        subject: { id: 'math-middle', name: '中学数学试讲', teachingStyle: '中学数学试讲' },
+        subject: { id: 'math-middle', name: '中学数学', teachingStyle: '中学数学试讲' },
         textbook: '人教版（2024）七年级上册 1.1 正数和负数',
         messages,
         startTime,

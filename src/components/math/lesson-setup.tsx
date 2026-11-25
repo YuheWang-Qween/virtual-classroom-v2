@@ -97,8 +97,8 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
     <div className="flex flex-col gap-3.5 min-h-0 flex-1">
       {/* ===== 场景选择 ===== */}
       <div className="space-y-2 shrink-0">
-        <SectionTitle theme={theme}>选择训练场景</SectionTitle>
-        <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="训练场景">
+        <SectionTitle theme={theme}>选择入口：中学数学 / 大学数学</SectionTitle>
+        <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="入口">
           {(Object.keys(SCENES) as SceneId[]).map((id) => {
             const cfg = SCENES[id];
             const active = scene === id;

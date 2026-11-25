@@ -300,7 +300,7 @@ function SelectScreen(
                         className="mt-1.5 lg:mt-2 text-xs md:text-sm tracking-[0.18em] select-none"
                         style={{ textShadow: `0 1px 6px ${currentTheme.onBgShadow}`, color: currentTheme.onBgSub }}
                     >
-                        数学虚拟课堂 · 中学数学试讲 / 大学专业课讲解
+                        数学虚拟课堂 · 中学数学（初中 / 高中）· 大学数学
                     </p>
                 </div>
 

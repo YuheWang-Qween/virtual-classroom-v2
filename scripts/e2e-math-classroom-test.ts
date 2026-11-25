@@ -284,7 +284,7 @@ async function main(): Promise<void> {
   console.log('\n步骤 6：下课报告 POST /api/end-class');
   const now = Date.now();
   const endClassBody = {
-    subject: { id: 'math-middle', name: '中学数学试讲', teachingStyle: '讲授 + 随堂互动' },
+    subject: { id: 'math-middle', name: '中学数学', teachingStyle: '讲授 + 随堂互动' },
     textbook:
       '勾股定理：直角三角形两直角边 a、b 的平方和等于斜边 c 的平方，即 a²+b²=c²。赵爽弦图验证。应用：已知两边求第三边。',
     messages: [
