@@ -7,7 +7,7 @@
 
 import type { Subject } from "@/lib/subjects";
 import type { LessonContext, SceneId } from "@/lib/math/types";
-import { STAGE_LABELS } from "@/lib/math/curriculum";
+import { STAGE_LABELS, STANDARD_VERIFIED } from "@/lib/math/curriculum";
 
 export interface SceneConfig {
   id: SceneId;
@@ -68,7 +68,7 @@ export function describeLesson(lesson: LessonContext): string {
       `教材：${lesson.volumeLabel ?? "未指定"}${lesson.isLegacyEdition ? "（旧版目录，待替换为新版）" : ""}`,
       `单元：${lesson.unitTitle ?? "未指定"}`,
       `课时：${lesson.lessonTitle ?? lesson.title}`,
-      `对照课标（待核对）：${lesson.standard ?? "未指定"}`,
+      `对照课标${lesson.stage && STANDARD_VERIFIED[lesson.stage] ? "" : "（待核对）"}：${lesson.standard ?? "未指定"}`,
       `讲授者课前写的育人目标：${lesson.goal ?? "（未填写）"}`,
     ];
     if (lesson.notes) lines.push(`讲授者补充材料：\n${lesson.notes}`);

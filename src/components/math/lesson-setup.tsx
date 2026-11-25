@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { ThemePreset } from "@/lib/theme";
 import {
   CURRICULUM_STANDARDS,
+  STANDARD_VERIFIED,
   STAGE_LABELS,
   getVolumesByStage,
   findVolume,
@@ -227,7 +228,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
               </div>
               {volume && (
                 <p className="text-[11px] leading-snug" style={{ color: volume.isCurrentEdition ? theme.mutedText : "#B45309" }}>
-                  {volume.edition} · 对照{CURRICULUM_STANDARDS[stage]}（适用学段待核对）
+                  {volume.edition} · 对照{CURRICULUM_STANDARDS[stage]}{STANDARD_VERIFIED[stage] ? "" : "（待核对）"}
                   {!volume.isCurrentEdition && " · ⚠ 该册暂用旧版目录，章号与新版不同，拿到新版目录后替换"}
                 </p>
               )}

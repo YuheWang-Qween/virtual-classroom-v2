@@ -15,6 +15,7 @@ import {
   type StudentSpeakerStat,
 } from "@/lib/report-charts";
 import { describeLesson } from "@/lib/math/scenes";
+import { buildStandardContext } from "@/lib/math/standards";
 import type { LessonContext, SentExercise } from "@/lib/math/types";
 
 export const runtime = "nodejs";
@@ -57,7 +58,8 @@ function buildReviewRequirements(
         .join("\n")
     : "本节课没有发题";
 
-  const context = `## 本课应讲要点（AI 依据教材/课标或自拟主题拆解）
+  const standard = lesson ? buildStandardContext(lesson, "review") : null;
+  const context = `${standard ? `${standard}\n\n` : ""}## 本课应讲要点（AI 依据教材/课标或自拟主题拆解）
 ${keyPointText}
 
 ## 课堂中发出的题目
@@ -78,7 +80,7 @@ ${exerciseText}`;
   return {
     context,
     sections: `4. ${coverage}
-5. **育人目标落实情况**：把课前写的育人目标、实际讲授内容、课堂提问、所发练习与逐题用意对应起来，用表格列出：目标（拆成具体能力）| 支撑它的教学活动（提问/例题/练习，引用原话或题目）| 落实程度（已落实 / 部分 / 写了但没落实）。评价的是教学设计，不要只统计讲了多久、发了几道题
+5. **育人目标落实情况**：依据上面的课标核心素养与学业要求（如有），把课前写的育人目标、实际讲授内容、课堂提问、所发练习与逐题用意对应起来，用表格列出：目标（拆成具体能力）| 支撑它的教学活动（提问/例题/练习，引用原话或题目）| 落实程度（已落实 / 部分 / 写了但没落实）。评价的是教学设计，不要只统计讲了多久、发了几道题
 6. **选题分析（观察，不扣分）**：逐题说明题目与当时刚讲的内容是否匹配、与该题填写的用意是否一致、与课前总目标是否一致；发现选题偏差时具体指出。没有发题时说明这一点，并建议在哪个环节安排什么样的练习
 7. **教学组织评价**：概念讲完后是否检查理解、例题讲完后是否安排练习、如何回应举手和答错的学生（做得好的方面 + 需要改进的方面，具体举例）
 8. **下次试讲建议**`,

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { requireSession } from "@/lib/require-session";
 import { describeLesson } from "@/lib/math/scenes";
+import { buildStandardContext } from "@/lib/math/standards";
 import {
   createLLMClient,
   invokeText,
@@ -34,10 +35,12 @@ function buildPrompt(lesson: LessonContext): string {
 - 能力素养写本内容主要锻炼的数学能力
 - 备选题用于检验迁移：包含辨析判断、改错、计算/证明、应用各至少一道；每题给出严谨的参考答案`;
 
+  const standard = buildStandardContext(lesson, "plan");
   return `${sceneRule}
 
 ## 课程信息
 ${describeLesson(lesson)}
+${standard ? `\n${standard}\n` : ""}
 
 ## 输出格式
 只输出一个 JSON 对象，不要任何解释或 markdown：

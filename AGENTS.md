@@ -87,7 +87,8 @@
 | 功能清单编号 | 实现位置 |
 |---|---|
 | 1 两种场景 | `lib/math/scenes.ts`（学生身份、互动规则按场景分开） |
-| 2/4 教材课时与课标 | `lib/math/curriculum.ts`（初中六册按人教版 2024 新版教材实物拆解，见 `docs/初中数学课时目录.md`；高中为人教 A 版 2019 待核对；课标适用学段待核对） |
+| 2/4 教材课时与课标 | `lib/math/curriculum.ts`（初中六册按人教版 2024 新版教材实物拆解，见 `docs/初中数学课时目录.md`；高中为人教 A 版 2019 待核对；初中课标为 2022年版2025年修订，高中课标待核对） |
+| 4 课标原文接入 | `lib/math/standards/`：初中第四学段课标原文（核心素养、目标、四领域内容要求/学业要求/教学提示、学业质量），按章名匹配领域后注入课时蓝图、带教导师、下课复盘提示词；可读版见 `docs/初中数学课标_2022年版2025年修订_第四学段.md` |
 | 3 大学两种入口 | `components/math/lesson-setup.tsx`（内置目录待任课教师提供教材后导入，目前仅「自拟知识点」可用） |
 | 5/17 育人目标、选题用意必填 | `lib/math/text-check.ts`（只拦无意义占位，判断标准待细化） |
 | 6 三栏界面 | `virtual-classroom.tsx`：左 `teacher-panel.tsx`、中 `classroom-view.tsx`、右 `board-panel.tsx` + `exercise-panel.tsx` |

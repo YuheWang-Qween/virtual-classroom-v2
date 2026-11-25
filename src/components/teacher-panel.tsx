@@ -96,6 +96,7 @@ export function TeacherPanel({
           subject: session.subject.name,
           teachingStyle: session.subject.teachingStyle,
           textbook: session.textbook,
+          lesson: session.lesson,
           classHistory: recentClassMsgs,
           studentsInfo: STUDENTS.map(s =>
             `【${s.name}】${s.gender === "male" ? "男" : "女"}生，${s.personality}。学业：${s.academicLevel}。${s.languageStyle}`

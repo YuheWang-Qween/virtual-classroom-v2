@@ -20,7 +20,7 @@ export interface LessonContext {
   lessonTitle?: string;
   /** 是否为旧版目录（需在反馈中提示） */
   isLegacyEdition?: boolean;
-  /** 适用课标（待核对） */
+  /** 适用课标 */
   standard?: string;
   /** 大学：讲解入口 */
   collegeEntry?: "catalog" | "topic";

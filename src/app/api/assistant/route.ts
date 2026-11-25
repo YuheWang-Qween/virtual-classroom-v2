@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import { LLMClient, Config, HeaderUtils } from "coze-coding-dev-sdk";
 import { STUDENTS, getAllStudentsSystemPrompt } from "@/lib/students";
 import { requireSession } from "@/lib/require-session";
+import { buildStandardContext } from "@/lib/math/standards";
+import type { LessonContext } from "@/lib/math/types";
 
 export const runtime = "nodejs";
 
@@ -13,6 +15,7 @@ interface AssistantRequestBody {
   classHistory: string;
   studentsInfo: string;
   assistantHistory: Array<{ role: string; content: string }>;
+  lesson?: LessonContext | null;
 }
 
 export async function POST(request: NextRequest) {
@@ -20,7 +23,8 @@ export async function POST(request: NextRequest) {
   if (unauthorized) return unauthorized;
 
   const body: AssistantRequestBody = await request.json();
-  const { message, subject, teachingStyle, textbook, classHistory, studentsInfo, assistantHistory } = body;
+  const { message, subject, teachingStyle, textbook, classHistory, studentsInfo, assistantHistory, lesson } = body;
+  const standard = lesson?.scene ? buildStandardContext(lesson, "mentor") : null;
 
   if (!message) {
     return new Response(JSON.stringify({ error: "消息不能为空" }), {
@@ -51,7 +55,7 @@ ${teachingStyle}
 ## 课程信息
 ${textbook}
 
-## 班级学生信息
+${standard ? `${standard}\n\n` : ""}## 班级学生信息
 ${studentsInfo}
 
 ## 近期课堂对话记录
