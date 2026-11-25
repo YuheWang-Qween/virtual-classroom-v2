@@ -6,7 +6,7 @@
 //   没有再分小节的节（如 5.2）整节作为一个课时。九年级下册为 2027 年春季版扫描件，按目录与正文小节标题录入。
 // 高中按 2019 人教 A 版录入（待对照实物教材核对）。
 // 课标：初中对照《义务教育数学课程标准·日常修订版》（2022年版2025年修订，教育部 2025 年 10 月印发）；
-// ⚠️ 高中拟用《普通高中数学课程标准（2017年版2020年修订）》，高中也已有 2025 日常修订版，待核对后更新。
+// 高中对照《普通高中数学课程标准·日常修订版》（2017年版2025年修订，同批印发）。
 // ============================================================
 
 export type SchoolStage = "junior" | "senior";
@@ -43,13 +43,13 @@ export const STAGE_LABELS: Record<SchoolStage, string> = {
 /** 课标是否已核对确认（未确认的在界面与提示词中标注「待核对」） */
 export const STANDARD_VERIFIED: Record<SchoolStage, boolean> = {
   junior: true,
-  senior: false,
+  senior: true,
 };
 
 /** 各学段对照的课程标准 */
 export const CURRICULUM_STANDARDS: Record<SchoolStage, string> = {
   junior: "《义务教育数学课程标准·日常修订版》（2022年版2025年修订）",
-  senior: "《普通高中数学课程标准（2017年版2020年修订）》",
+  senior: "《普通高中数学课程标准·日常修订版》（2017年版2025年修订）",
 };
 
 type RawUnit = [title: string, lessons: string[]];

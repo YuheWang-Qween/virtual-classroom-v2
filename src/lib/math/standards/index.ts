@@ -1,6 +1,8 @@
 // ============================================================
-// 课标检索：根据所选课时匹配课标领域，生成注入提示词的课标依据
-// 目前只收录初中课标（2022年版2025年修订）；高中与大学场景返回 null
+// 课标检索：根据所选课时匹配课标领域 / 主题，生成注入提示词的课标依据
+// 初中：义务教育数学课程标准（2022年版2025年修订）第四学段
+// 高中：普通高中数学课程标准（2017年版2025年修订）必修与选择性必修
+// 大学场景无对应课标，返回 null
 // ============================================================
 
 import type { LessonContext } from "@/lib/math/types";
@@ -13,6 +15,14 @@ import {
   JUNIOR_STANDARD_TITLE,
   type StandardDomainId,
 } from "@/lib/math/standards/junior-math-2025";
+import {
+  SENIOR_ACADEMIC_QUALITY,
+  SENIOR_CORE_COMPETENCIES,
+  SENIOR_GOALS,
+  SENIOR_STANDARD_TITLE,
+  SENIOR_TOPICS,
+  type SeniorTopicId,
+} from "@/lib/math/standards/senior-math-2025";
 
 /** 章 / 课时关键词 → 课标领域（按教材章名匹配，可同时命中多个领域） */
 const DOMAIN_KEYWORDS: Record<StandardDomainId, string[]> = {
@@ -31,6 +41,29 @@ function matchDomains(text: string): StandardDomainId[] {
   );
   // 课标中「锐角三角函数」属于图形与几何（图形的相似），不归入数与代数的「函数」
   return text.includes("锐角三角函数") ? hits.filter((id) => id !== "algebra") : hits;
+}
+
+/** 高中：人教A版各册章名 → 课标主题（必修 c1–c5，选择性必修 s1–s4） */
+const SENIOR_TOPIC_RULES: Array<{ volumes: string[]; keywords: string[]; topic: SeniorTopicId }> = [
+  { volumes: ["s1a"], keywords: ["集合", "常用逻辑用语", "一元二次函数", "不等式"], topic: "c1" },
+  { volumes: ["s1a"], keywords: ["函数", "指数", "对数", "三角"], topic: "c2" },
+  { volumes: ["s1b"], keywords: ["向量", "复数", "立体几何"], topic: "c3" },
+  { volumes: ["s1b"], keywords: ["统计", "概率"], topic: "c4" },
+  { volumes: ["s2b"], keywords: ["数列", "导数"], topic: "s1" },
+  { volumes: ["s2a"], keywords: ["空间向量", "直线", "圆", "圆锥曲线"], topic: "s2" },
+  { volumes: ["s2c"], keywords: ["计数", "随机变量", "成对数据", "统计", "概率"], topic: "s3" },
+];
+
+export function getSeniorTopicsForLesson(lesson: LessonContext): SeniorTopicId[] {
+  if (lesson.scene !== "middle" || lesson.stage !== "senior") return [];
+  const text = `${lesson.unitTitle ?? ""} ${lesson.lessonTitle ?? lesson.title}`;
+  const hit = SENIOR_TOPIC_RULES.find(
+    (r) => (!lesson.volumeId || r.volumes.includes(lesson.volumeId)) && r.keywords.some((kw) => text.includes(kw)),
+  );
+  const topics: SeniorTopicId[] = hit ? [hit.topic] : [];
+  // 「函数的应用」「建模」类课时同时参照数学建模活动与数学探究活动主题
+  if (/函数的应用|建模|探究/.test(text)) topics.push(lesson.volumeId?.startsWith("s2") ? "s4" : "c5");
+  return topics;
 }
 
 export function getStandardDomainsForLesson(lesson: LessonContext): StandardDomainId[] {
@@ -54,6 +87,38 @@ function competencyText(brief: boolean): string {
  * - mentor：带教导师——领域内容要求 + 核心素养（简版）
  */
 export function buildStandardContext(lesson: LessonContext, mode: "plan" | "review" | "mentor"): string | null {
+  if (lesson.scene === "middle" && lesson.stage === "senior") return buildSeniorContext(lesson, mode);
+  return buildJuniorContext(lesson, mode);
+}
+
+function buildSeniorContext(lesson: LessonContext, mode: "plan" | "review" | "mentor"): string | null {
+  const topicIds = getSeniorTopicsForLesson(lesson);
+  if (topicIds.length === 0) return null;
+  const topics = topicIds.map((id) => SENIOR_TOPICS[id]);
+  const parts: string[] = [
+    `## 课标依据：${SENIOR_STANDARD_TITLE}`,
+    `本课所属：${topics.map((t) => `${t.course}·${t.title}`).join("、")}。以下为课标原文摘录，判断「本课应讲什么、达到什么要求、培养什么核心素养」时以此为准，不要超出课标要求（标有*的为选学内容）。`,
+  ];
+  for (const t of topics) {
+    if (mode === "plan") {
+      parts.push(
+        `### ${t.course}·${t.title}·内容要求\n${t.contentRequirements}`,
+        `### ${t.course}·${t.title}·教学提示\n${t.teachingTips}`,
+        `### ${t.course}·${t.title}·学业要求\n${t.academicRequirements}`,
+      );
+    } else if (mode === "review") {
+      parts.push(`### ${t.course}·${t.title}·学业要求\n${t.academicRequirements}`);
+    } else {
+      parts.push(`### ${t.course}·${t.title}·内容要求\n${t.contentRequirements}`);
+    }
+  }
+  if (mode !== "mentor") parts.push(`### 数学学科核心素养\n${SENIOR_CORE_COMPETENCIES}`);
+  if (mode === "plan") parts.push(`### 目标要求\n${SENIOR_GOALS}`);
+  if (mode === "review") parts.push(`### 学业质量描述\n${SENIOR_ACADEMIC_QUALITY}`);
+  return parts.join("\n\n");
+}
+
+function buildJuniorContext(lesson: LessonContext, mode: "plan" | "review" | "mentor"): string | null {
   const domainIds = getStandardDomainsForLesson(lesson);
   if (domainIds.length === 0) return null;
   const domains = domainIds.map((id) => JUNIOR_DOMAINS[id]);
