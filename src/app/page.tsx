@@ -10,7 +10,7 @@ function LoginScreen() {
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-stone-900 p-5">
       <div
         className="absolute inset-0 bg-cover bg-center"
-        style={{ backgroundImage: "url('/bg-morning.jpg')" }}
+        style={{ backgroundImage: "url('/bg-blossom.webp')" }}
       />
       <main className="relative flex w-full max-w-md flex-col items-center rounded-3xl border border-stone-black/10 bg-white/95 px-6 py-10 text-center text-stone-800 shadow-2xl sm:px-10">
         <img src="/school-badge.png" alt="唐山师范学院校徽" className="mb-4 size-16 drop-shadow-lg" />

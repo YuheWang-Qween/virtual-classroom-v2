@@ -54,7 +54,7 @@ export const THEME_PRESETS: ThemePreset[] = [
         name: "晨光校园",
         icon: "🌸",
         layoutType: "warm",
-        bgImage: "/bg-morning.jpg",
+        bgImage: "/bg-blossom.webp",
         bgGradient: "linear-gradient(175deg, #fbf7f4 0%, #f9f3ef 40%, #f7f0ea 75%, #faf4ef 100%)",
         bgPattern: "none",
         onBgTitle: "#4a2a1c",
