@@ -217,6 +217,9 @@ function SelectScreen(
     }
 ) {
     const [isStarting, setIsStarting] = useState(false);
+    // ---- 两步流程：先选讲授内容，再查看班级学生 ----
+    const [step, setStep] = useState<"content" | "class">("content");
+    const [pendingLesson, setPendingLesson] = useState<LessonContext | null>(null);
     // ---- 班级成员详情 ----
     const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
 
@@ -225,11 +228,25 @@ function SelectScreen(
     const currentFontSize = FONT_SIZE_OPTIONS.find(s => s.id === fontSizeId) || FONT_SIZE_OPTIONS[1];
     const selectedStudent = selectedStudentId ? STUDENTS.find(s => s.id === selectedStudentId) : null;
 
-    const handleStart = (lesson: LessonContext) => {
+    const handleContentDone = (lesson: LessonContext) => {
+        setPendingLesson(lesson);
+        setStep("class");
+    };
+
+    const handleStart = () => {
+        if (!pendingLesson) return;
         setIsStarting(true);
         setTimeout(() => {
-            onStartClass(lesson);
+            onStartClass(pendingLesson);
         }, 300);
+    };
+
+    const cardStyle = {
+        background: currentTheme.cardBg,
+        borderColor: currentTheme.cardBorder,
+        boxShadow: "0 6px 32px rgba(15,10,6,0.18), 0 1px 3px rgba(15,10,6,0.08)",
+        backdropFilter: "blur(20px) saturate(1.3)",
+        WebkitBackdropFilter: "blur(20px) saturate(1.3)",
     };
 
     return (
@@ -304,39 +321,58 @@ function SelectScreen(
                     </p>
                 </div>
 
-                {/* ===== 主体内容：左右两栏 ===== */}
-                <div className="flex-1 min-h-0 w-full max-w-7xl mx-auto p-4 md:p-5 lg:px-8 lg:py-4">
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 h-full min-h-0">
+                {/* ===== 主体内容：两步流程（第一步选内容，第二步看学生） ===== */}
+                <div className="flex-1 min-h-0 w-full max-w-7xl mx-auto p-4 md:p-5 lg:px-8 lg:py-4 flex flex-col items-center gap-3">
+                    <StepIndicator step={step} theme={currentTheme} />
 
-                        {/* ===== 左栏：学科 + 教材 ===== */}
+                        {/* ===== 第一步：选择讲授内容（返回修改时保留已填内容） ===== */}
                         <div
-                            className="lg:col-span-7 rounded-2xl border p-4 md:p-5 space-y-4 lg:space-y-3.5 flex flex-col min-h-0"
-                            style={{
-                                background: currentTheme.cardBg,
-                                borderColor: currentTheme.cardBorder,
-                                boxShadow: "0 6px 32px rgba(15,10,6,0.18), 0 1px 3px rgba(15,10,6,0.08)",
-                                backdropFilter: "blur(20px) saturate(1.3)",
-                                WebkitBackdropFilter: "blur(20px) saturate(1.3)",
-                            }}
+                            className={`w-full max-w-3xl flex-1 rounded-2xl border p-5 md:p-6 flex flex-col min-h-0 ${step === "content" ? "" : "hidden"}`}
+                            style={cardStyle}
                         >
                         <LessonSetup
                             theme={currentTheme}
-                            isStarting={isStarting}
-                            onStart={handleStart}
+                            isStarting={false}
+                            onStart={handleContentDone}
                         />
                     </div>
 
-                    {/* ===== 右栏：班级成员 + 详情 ===== */}
+                    {/* ===== 第二步：认识班级学生 ===== */}
                     <div
-                        className="lg:col-span-5 rounded-2xl border p-4 md:p-5 flex flex-col min-h-0"
-                        style={{
-                            background: currentTheme.cardBg,
-                            borderColor: currentTheme.cardBorder,
-                            boxShadow: "0 6px 32px rgba(15,10,6,0.18), 0 1px 3px rgba(15,10,6,0.08)",
-                            backdropFilter: "blur(20px) saturate(1.3)",
-                            WebkitBackdropFilter: "blur(20px) saturate(1.3)",
-                        }}
+                        className={`w-full max-w-5xl flex-1 rounded-2xl border p-5 md:p-6 flex flex-col min-h-0 ${step === "class" ? "" : "hidden"}`}
+                        style={cardStyle}
                     >
+                        {/* 本次讲授内容 + 返回修改 */}
+                        {pendingLesson && (
+                            <div
+                                className="mb-4 shrink-0 rounded-xl px-4 py-3 flex items-start gap-3"
+                                style={{ background: currentTheme.accentLight, border: `1px solid ${currentTheme.accentColor}33` }}
+                                data-testid="lesson-summary"
+                            >
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-[11px] font-semibold" style={{ color: currentTheme.accentColor }}>
+                                        {SCENES[pendingLesson.scene].name} · {pendingLesson.volumeLabel ?? "自拟知识点"}
+                                    </p>
+                                    <p className="text-base font-bold mt-0.5 truncate" style={{ color: currentTheme.titleColor }}>
+                                        {pendingLesson.title}
+                                    </p>
+                                    {pendingLesson.goal && (
+                                        <p className="text-xs mt-1 leading-relaxed line-clamp-2" style={{ color: currentTheme.bodyText }}>
+                                            育人目标：{pendingLesson.goal}
+                                        </p>
+                                    )}
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setStep("content")}
+                                    className="shrink-0 px-3 py-1.5 rounded-lg border text-xs font-medium transition-all hover:shadow-sm"
+                                    style={{ borderColor: currentTheme.inputBorder, color: currentTheme.bodyText, background: currentTheme.inputBg }}
+                                >
+                                    ← 返回修改
+                                </button>
+                            </div>
+                        )}
+
                         {/* 班级成员标题 */}
                         <div
                             className="text-sm font-bold mb-2.5 flex items-center gap-2 shrink-0"
@@ -346,8 +382,9 @@ function SelectScreen(
                             班级成员 ({STUDENTS.length}人)
                         </div>
 
+                        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
                         {/* 成员网格：彩色头像（每人专属气泡色） */}
-                        <div className="grid grid-cols-5 gap-1 lg:gap-1.5 mb-3 shrink-0">
+                        <div className="lg:col-span-5 grid grid-cols-4 gap-1.5 content-start">
                             {STUDENTS.map(student => {
                                 const isSel = selectedStudentId === student.id;
                                 return (
@@ -362,8 +399,8 @@ function SelectScreen(
                                         <span
                                             className="relative block rounded-full overflow-hidden"
                                             style={{
-                                                width: 34,
-                                                height: 34,
+                                                width: 46,
+                                                height: 46,
                                                 boxShadow: "0 1px 4px rgba(0,0,0,0.18)",
                                             }}
                                         >
@@ -391,7 +428,7 @@ function SelectScreen(
 
                         {/* 成员详情面板 */}
                         <div
-                            className="flex-1 min-h-[180px] lg:min-h-0 rounded-xl border p-3.5 lg:p-4 overflow-hidden"
+                            className="lg:col-span-7 min-h-[220px] lg:min-h-0 rounded-xl border p-3.5 lg:p-4 overflow-hidden"
                             style={{
                                 background: currentTheme.detailBg,
                                 borderColor: currentTheme.studentCardBg,
@@ -501,10 +538,22 @@ function SelectScreen(
                             )}
                         </div>
 
-                        <p className="text-[10px] mt-2 text-center shrink-0" style={{ color: currentTheme.mutedText, opacity: 0.45 }}>
-                            每位学生都有独特的性格、学习能力和语言风格，点击查看详情
-                        </p>
                         </div>
+
+                        <p className="text-[11px] mt-3 text-center shrink-0" style={{ color: currentTheme.mutedText, opacity: 0.6 }}>
+                            每位学生都有独特的性格、学习能力和语言风格，点击头像查看档案；上课时他们会按这些特点回应你
+                        </p>
+
+                        <button
+                            type="button"
+                            onClick={handleStart}
+                            disabled={!pendingLesson || isStarting}
+                            data-testid="enter-classroom"
+                            className="mt-3 w-full py-3 rounded-xl text-base font-bold tracking-wide shadow-md hover:shadow-lg transition-shadow shrink-0 disabled:opacity-50"
+                            style={{ background: `linear-gradient(135deg, ${currentTheme.accentColor}, ${currentTheme.accentColor}dd)`, color: "#fff" }}
+                        >
+                            {isStarting ? "正在进入教室..." : "开始上课 →"}
+                        </button>
                     </div>
                 </div>
 
@@ -517,6 +566,43 @@ function SelectScreen(
                 </div>
             </div>
         </div>
+    );
+}
+
+/** 开课前两步流程指示 */
+function StepIndicator({ step, theme }: { step: "content" | "class"; theme: ThemePreset }) {
+    const items = [
+        { id: "content", label: "选择讲授内容" },
+        { id: "class", label: "认识班级学生" },
+    ] as const;
+    const activeIndex = items.findIndex((i) => i.id === step);
+    return (
+        <ol className="flex items-center gap-2 shrink-0 select-none" aria-label="开课步骤">
+            {items.map((item, idx) => {
+                const done = idx < activeIndex;
+                const active = idx === activeIndex;
+                return (
+                    <li key={item.id} className="flex items-center gap-2" aria-current={active ? "step" : undefined}>
+                        {idx > 0 && <span className="w-8 h-px" style={{ background: "rgba(255,255,255,0.7)" }} />}
+                        <span
+                            className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold"
+                            style={{
+                                background: active ? theme.accentColor : "rgba(30,19,13,0.42)",
+                                color: "#fff",
+                                opacity: active || done ? 1 : 0.75,
+                                backdropFilter: "blur(8px)",
+                                WebkitBackdropFilter: "blur(8px)",
+                            }}
+                        >
+                            <span className="w-4 h-4 rounded-full flex items-center justify-center text-[10px]" style={{ background: "rgba(255,255,255,0.25)" }}>
+                                {done ? "✓" : idx + 1}
+                            </span>
+                            {item.label}
+                        </span>
+                    </li>
+                );
+            })}
+        </ol>
     );
 }
 

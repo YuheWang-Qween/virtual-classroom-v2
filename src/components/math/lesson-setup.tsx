@@ -444,14 +444,14 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
           ? "正在进入教室..."
           : scene === "middle"
             ? lesson
-              ? `开始试讲：${lesson.title}`
+              ? `下一步：认识班级学生 →`
               : "请先选择课时"
             : collegeEntry === "catalog"
               ? section
-                ? `开始讲解：${section.no} ${section.title}`
+                ? `下一步：认识班级学生 →`
                 : "请先选择一节"
               : topic.trim()
-                ? `开始讲解：${topic.trim()}`
+                ? `下一步：认识班级学生 →`
                 : "请先输入知识点"}
       </button>
     </div>
