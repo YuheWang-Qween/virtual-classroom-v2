@@ -17,12 +17,27 @@ import {
 } from "@/lib/math/standards/junior-math-2025";
 import {
   SENIOR_ACADEMIC_QUALITY,
+  SENIOR_ASSESSMENT_ADVICE,
+  SENIOR_COMPETENCY_LEVELS,
   SENIOR_CORE_COMPETENCIES,
+  SENIOR_TEACHING_ADVICE,
   SENIOR_GOALS,
   SENIOR_STANDARD_TITLE,
   SENIOR_TOPICS,
+  type CompetencyLevel,
   type SeniorTopicId,
 } from "@/lib/math/standards/senior-math-2025";
+
+/** 核心素养水平划分（附录1）；only 指定时只输出该水平 */
+function seniorLevelsText(only?: CompetencyLevel): string {
+  return Object.entries(SENIOR_COMPETENCY_LEVELS)
+    .map(([name, levels]) =>
+      only
+        ? `- ${name}（${only}）：${levels[only].replace(/\n/g, " ")}`
+        : `#### ${name}\n${(Object.keys(levels) as CompetencyLevel[]).map((lv) => `【${lv}】${levels[lv].replace(/\n/g, " ")}`).join("\n")}`,
+    )
+    .join("\n");
+}
 
 /** 章 / 课时关键词 → 课标领域（按教材章名匹配，可同时命中多个领域） */
 const DOMAIN_KEYWORDS: Record<StandardDomainId, string[]> = {
@@ -112,9 +127,20 @@ function buildSeniorContext(lesson: LessonContext, mode: "plan" | "review" | "me
       parts.push(`### ${t.course}·${t.title}·内容要求\n${t.contentRequirements}`);
     }
   }
+  // 必修课程对应素养水平一（毕业要求），选择性必修对应水平二（高考要求）
+  const targetLevel: CompetencyLevel = topics.some((t) => t.course === "选择性必修") ? "水平二" : "水平一";
   if (mode !== "mentor") parts.push(`### 数学学科核心素养\n${SENIOR_CORE_COMPETENCIES}`);
-  if (mode === "plan") parts.push(`### 目标要求\n${SENIOR_GOALS}`);
-  if (mode === "review") parts.push(`### 学业质量描述\n${SENIOR_ACADEMIC_QUALITY}`);
+  if (mode === "plan") {
+    parts.push(`### 目标要求\n${SENIOR_GOALS}`);
+    parts.push(`### 本课对应的核心素养水平（附录1，${targetLevel}）\n设定「能力素养」时以下列${targetLevel}的表现为参照，不要拔高到更高水平。\n${seniorLevelsText(targetLevel)}`);
+  }
+  if (mode === "review") {
+    parts.push(`### 学业质量描述\n${SENIOR_ACADEMIC_QUALITY}`);
+    parts.push(`### 数学学科核心素养的水平划分（附录1）\n复盘育人目标时，判断讲授者设计的提问、例题和练习分别指向哪个素养的哪个水平；本课的目标水平为${targetLevel}。\n${seniorLevelsText()}`);
+    parts.push(`### 教学建议（课标实施建议）\n评价讲授者的教学设计时参照以下建议。\n${SENIOR_TEACHING_ADVICE}`);
+    parts.push(`### 评价建议（课标实施建议）\n${SENIOR_ASSESSMENT_ADVICE}`);
+  }
+  if (mode === "mentor") parts.push(`### 教学建议（课标实施建议）\n给讲授者提建议时参照以下要求。\n${SENIOR_TEACHING_ADVICE}`);
   return parts.join("\n\n");
 }
 
