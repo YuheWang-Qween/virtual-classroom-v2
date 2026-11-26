@@ -7,9 +7,8 @@
 // ============================================================
 
 import { useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
 import type { ThemePreset } from "@/lib/theme";
-import type { ExerciseSource, LessonBlueprint, LessonContext, SceneId, SentExercise } from "@/lib/math/types";
+import type { ExerciseSource, LessonBlueprint, SceneId, SentExercise } from "@/lib/math/types";
 import { checkExercisePurpose } from "@/lib/math/text-check";
 import { MathText } from "@/components/math/math-text";
 
@@ -24,16 +23,12 @@ export interface ExerciseDraft {
 interface ExercisePanelProps {
   theme: ThemePreset;
   scene: SceneId;
-  /** 当前课时上下文（用于 AI 建议选题用意） */
-  lesson: LessonContext | null;
   blueprint: LessonBlueprint | null;
   blueprintStatus: "idle" | "loading" | "ready" | "error";
   onRetryBlueprint: () => void;
   sent: SentExercise[];
   sentBankIds: string[];
   onSend: (draft: ExerciseDraft) => void;
-  /** 最近讲授内容（用于 AI 结合进度建议选题用意） */
-  recentUtterances?: string[];
 }
 
 type Tab = "bank" | "custom" | "image";
@@ -68,14 +63,12 @@ async function compressImage(file: File): Promise<string> {
 export function ExercisePanel({
   theme,
   scene,
-  lesson,
   blueprint,
   blueprintStatus,
   onRetryBlueprint,
   sent,
   sentBankIds,
   onSend,
-  recentUtterances,
 }: ExercisePanelProps) {
   const [tab, setTab] = useState<Tab>("bank");
   const [selectedBankId, setSelectedBankId] = useState<string | null>(null);
@@ -87,8 +80,6 @@ export function ExercisePanel({
   const [imageError, setImageError] = useState<string | null>(null);
   const [purpose, setPurpose] = useState("");
   const [purposeError, setPurposeError] = useState<string | null>(null);
-  const [purposeLoading, setPurposeLoading] = useState(false);
-  const [purposeSuggestError, setPurposeSuggestError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const needPurpose = scene === "middle";
@@ -141,41 +132,11 @@ export function ExercisePanel({
     onSend({ ...currentDraft, purpose: needPurpose ? purpose.trim() : undefined });
     setPurpose("");
     setPurposeError(null);
-    setPurposeSuggestError(null);
     if (tab === "bank") setSelectedBankId(null);
     if (tab === "custom") setCustomText("");
     if (tab === "image") {
       setImageText("");
       setImageDataUrl(null);
-    }
-  };
-
-  // ---- 选题用意 AI 建议（结合课时与最近讲授进度） ----
-  const requestPurposeSuggestion = async () => {
-    if (!currentDraft || !lesson || purposeLoading) return;
-    setPurposeLoading(true);
-    setPurposeSuggestError(null);
-    try {
-      const res = await fetch("/api/purpose-suggest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lesson,
-          exerciseText: currentDraft.text,
-          recent: recentUtterances ?? [],
-        }),
-      });
-      const data = (await res.json()) as { suggestion?: string; error?: string };
-      if (!res.ok || !data.suggestion) {
-        setPurposeSuggestError(data.error || "建议生成失败，请稍后重试");
-        return;
-      }
-      setPurpose(data.suggestion);
-      setPurposeError(null);
-    } catch {
-      setPurposeSuggestError("网络异常，建议生成失败");
-    } finally {
-      setPurposeLoading(false);
     }
   };
 
@@ -360,28 +321,7 @@ export function ExercisePanel({
       <div className="px-3 pb-3 pt-1.5 shrink-0 space-y-1.5 border-t" style={{ borderColor: theme.inputBorder }}>
         {needPurpose && (
           <>
-            <div className="flex items-center justify-between gap-2">
-              <label className="text-[11px] font-semibold" style={{ color: theme.mutedText }} htmlFor="exercise-purpose">
-                选题用意（必填）
-              </label>
-              <button
-                type="button"
-                onClick={requestPurposeSuggestion}
-                disabled={!currentDraft || !lesson || purposeLoading}
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{
-                  background: `${theme.accentColor}1a`,
-                  border: `1px solid ${theme.accentColor}55`,
-                  color: theme.accentColor,
-                }}
-                title="根据题目内容与讲授进度生成用意草稿"
-              >
-                <Sparkles className="w-3 h-3" aria-hidden />
-                {purposeLoading ? "生成中…" : "AI 建议用意"}
-              </button>
-            </div>
             <textarea
-              id="exercise-purpose"
               value={purpose}
               onChange={(e) => {
                 setPurpose(e.target.value);
@@ -395,7 +335,6 @@ export function ExercisePanel({
               className="w-full rounded-lg border px-2.5 py-1.5 text-[12px] leading-snug resize-none disabled:opacity-50"
               style={{ ...inputStyle, borderColor: purposeError ? "#DC2626" : theme.inputBorder }}
             />
-            {purposeSuggestError && <p className="text-[11px]" style={{ color: "#B45309" }} role="alert">{purposeSuggestError}</p>}
             {purposeError && <p className="text-[11px]" style={{ color: "#DC2626" }} role="alert">{purposeError}</p>}
           </>
         )}
