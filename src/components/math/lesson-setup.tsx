@@ -19,6 +19,7 @@ import {
 } from "@/lib/math/curriculum";
 import { SCENES } from "@/lib/math/scenes";
 import { checkTeachingGoal, GOAL_EXAMPLES } from "@/lib/math/text-check";
+import { COLLEGE_TEXTBOOKS, findCollegeTextbook } from "@/lib/math/college-catalog";
 import type { LessonContext, SceneId } from "@/lib/math/types";
 
 const TOPIC_EXAMPLES = ["极限", "导数的定义", "一致连续", "线性无关", "特征值与特征向量", "条件概率"];
@@ -39,8 +40,11 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const [goal, setGoal] = useState("");
   const [goalError, setGoalError] = useState<string | null>(null);
   // ---- 大学 ----
-  const [collegeEntry, setCollegeEntry] = useState<"catalog" | "topic">("topic");
+  const [collegeEntry, setCollegeEntry] = useState<"catalog" | "topic">("catalog");
   const [topic, setTopic] = useState("");
+  const [bookId, setBookId] = useState<string>(COLLEGE_TEXTBOOKS[0]?.id ?? "");
+  const [chapterId, setChapterId] = useState<string>("");
+  const [sectionId, setSectionId] = useState<string>("");
   // ---- 通用 ----
   const [notes, setNotes] = useState("");
 
@@ -50,7 +54,10 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const lesson = unit?.lessons.find((l) => l.id === lessonId);
 
   const middleReady = Boolean(volume && unit && lesson && goal.trim());
-  const collegeReady = collegeEntry === "topic" && topic.trim().length > 0;
+  const book = findCollegeTextbook(bookId);
+  const chapter = book?.chapters.find((c) => c.id === chapterId);
+  const section = chapter?.sections.find((s) => s.id === sectionId);
+  const collegeReady = collegeEntry === "topic" ? topic.trim().length > 0 : Boolean(book && chapter && section);
   const canStart = (scene === "middle" ? middleReady : collegeReady) && !isStarting;
 
   const handleStart = () => {
@@ -72,6 +79,23 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
         standard: CURRICULUM_STANDARDS[stage],
         title: lesson.title,
         goal: goal.trim(),
+        notes: notes.trim() || undefined,
+      });
+      return;
+    }
+    if (collegeEntry === "catalog") {
+      if (!book || !chapter || !section) return;
+      const sectionTitle = `${section.no} ${section.title}`;
+      onStart({
+        scene: "college",
+        collegeEntry: "catalog",
+        volumeId: book.id,
+        volumeLabel: book.label,
+        unitTitle: chapter.title,
+        lessonTitle: sectionTitle,
+        sectionOutline: section.subsections,
+        isOptionalSection: section.optional,
+        title: sectionTitle,
         notes: notes.trim() || undefined,
       });
       return;
@@ -275,8 +299,8 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
               <SectionTitle theme={theme}>讲解内容</SectionTitle>
               <div className="inline-flex rounded-lg p-1 gap-1" style={{ background: "rgba(249,251,253,0.85)", border: `1px solid ${theme.inputBorder}` }}>
                 {([
-                  ["topic", "自己输入知识点"],
                   ["catalog", "从教材目录选一节"],
+                  ["topic", "自己输入知识点"],
                 ] as const).map(([id, label]) => (
                   <button
                     key={id}
@@ -321,11 +345,73 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                   </p>
                 </div>
               ) : (
-                <div className="rounded-xl border border-dashed px-4 py-5 text-center" style={{ borderColor: theme.inputBorder, background: "rgba(249,251,253,0.6)" }}>
-                  <p className="text-sm font-medium" style={{ color: theme.titleColor }}>内置教材目录尚未导入</p>
-                  <p className="text-xs mt-1" style={{ color: theme.mutedText }}>
-                    大学专业课以任课教师提供的教材为依据，拿到教材后导入章节目录。现在可以先用「自己输入知识点」。
-                  </p>
+                <div className="space-y-2">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                    <div>
+                      <label className={labelCls} style={{ color: theme.mutedText }} htmlFor="setup-book">教材</label>
+                      <select
+                        id="setup-book"
+                        value={bookId}
+                        onChange={(e) => {
+                          setBookId(e.target.value);
+                          setChapterId("");
+                          setSectionId("");
+                        }}
+                        className="w-full rounded-lg border px-2 py-2 text-sm"
+                        style={selectStyle}
+                      >
+                        {COLLEGE_TEXTBOOKS.map((b) => (
+                          <option key={b.id} value={b.id}>{b.title}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls} style={{ color: theme.mutedText }} htmlFor="setup-chapter">章</label>
+                      <select
+                        id="setup-chapter"
+                        value={chapterId}
+                        disabled={!book}
+                        onChange={(e) => {
+                          setChapterId(e.target.value);
+                          setSectionId("");
+                        }}
+                        className="w-full rounded-lg border px-2 py-2 text-sm disabled:opacity-50"
+                        style={selectStyle}
+                      >
+                        <option value="">请选择</option>
+                        {book?.chapters.map((c) => (
+                          <option key={c.id} value={c.id}>{c.title}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls} style={{ color: theme.mutedText }} htmlFor="setup-section">节</label>
+                      <select
+                        id="setup-section"
+                        value={sectionId}
+                        disabled={!chapter}
+                        onChange={(e) => setSectionId(e.target.value)}
+                        className="w-full rounded-lg border px-2 py-2 text-sm disabled:opacity-50"
+                        style={selectStyle}
+                      >
+                        <option value="">请选择</option>
+                        {chapter?.sections.map((s) => (
+                          <option key={s.id} value={s.id}>{s.optional ? "*" : ""}{s.no} {s.title}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  {book && (
+                    <p className="text-[11px] leading-snug" style={{ color: theme.mutedText }}>
+                      {book.label}{section?.optional ? " · 本节为教材标 * 的选学内容" : ""}
+                    </p>
+                  )}
+                  {section && section.subsections.length > 0 && (
+                    <div className="rounded-lg border px-3 py-2 text-xs leading-relaxed" style={{ borderColor: theme.inputBorder, background: "rgba(249,251,253,0.7)", color: theme.bodyText }}>
+                      <span className="font-semibold" style={{ color: theme.titleColor }}>本节包含：</span>
+                      {section.subsections.join("；")}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -360,9 +446,13 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
             ? lesson
               ? `开始试讲：${lesson.title}`
               : "请先选择课时"
-            : topic.trim()
-              ? `开始讲解：${topic.trim()}`
-              : "请先输入知识点"}
+            : collegeEntry === "catalog"
+              ? section
+                ? `开始讲解：${section.no} ${section.title}`
+                : "请先选择一节"
+              : topic.trim()
+                ? `开始讲解：${topic.trim()}`
+                : "请先输入知识点"}
       </button>
     </div>
   );

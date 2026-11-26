@@ -42,7 +42,7 @@ export const SCENES: Record<SceneId, SceneConfig> = {
     id: "college",
     name: "大学数学",
     shortName: "大学数学",
-    description: "大学数学专业课：自拟知识点，向虚拟同学讲清楚",
+    description: "大学数学专业课：从教材选一节或自拟知识点，向虚拟同学讲清楚",
     focus: "关注你自己是否真正理解、能否应对多角度追问",
     subject: {
       id: "math-college",
@@ -74,12 +74,17 @@ export function describeLesson(lesson: LessonContext): string {
     if (lesson.notes) lines.push(`讲授者补充材料：\n${lesson.notes}`);
     return lines.join("\n");
   }
-  const lines = [
-    "场景：大学数学专业课讲解",
-    lesson.collegeEntry === "topic"
-      ? `讲授者自拟知识点：${lesson.topic ?? lesson.title}`
-      : `教材章节：${lesson.title}`,
-  ];
+  const lines = ["场景：大学数学专业课讲解"];
+  if (lesson.collegeEntry === "topic") {
+    lines.push(`讲授者自拟知识点：${lesson.topic ?? lesson.title}`);
+  } else {
+    lines.push(
+      `教材：${lesson.volumeLabel ?? "未指定"}`,
+      `章：${lesson.unitTitle ?? "未指定"}`,
+      `节：${lesson.lessonTitle ?? lesson.title}${lesson.isOptionalSection ? "（教材标 * 的选学内容）" : ""}`,
+    );
+    if (lesson.sectionOutline?.length) lines.push(`本节小节（讲解范围以此为准）：${lesson.sectionOutline.join("；")}`);
+  }
   if (lesson.notes) lines.push(`讲授者补充材料：\n${lesson.notes}`);
   return lines.join("\n");
 }

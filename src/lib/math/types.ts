@@ -26,6 +26,10 @@ export interface LessonContext {
   collegeEntry?: "catalog" | "topic";
   /** 大学：自行输入的知识点，如「极限」 */
   topic?: string;
+  /** 大学：从教材目录选的节所含小节（讲解范围） */
+  sectionOutline?: string[];
+  /** 大学：所选节是否为教材标 * 的选学内容 */
+  isOptionalSection?: boolean;
   /** 展示用标题 */
   title: string;
   /** 中学试讲课前育人目标（必填） */
