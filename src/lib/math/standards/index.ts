@@ -8,11 +8,14 @@
 import type { LessonContext } from "@/lib/math/types";
 import {
   JUNIOR_ACADEMIC_QUALITY,
+  JUNIOR_ACTION_VERBS,
+  JUNIOR_ASSESSMENT_ADVICE,
   JUNIOR_CORE_COMPETENCIES,
   JUNIOR_DOMAINS,
   JUNIOR_STAGE_GOALS,
   JUNIOR_STANDARD_NOTES,
   JUNIOR_STANDARD_TITLE,
+  JUNIOR_TEACHING_ADVICE,
   type StandardDomainId,
 } from "@/lib/math/standards/junior-math-2025";
 import {
@@ -170,6 +173,16 @@ function buildJuniorContext(lesson: LessonContext, mode: "plan" | "review" | "me
   parts.push(`### 初中阶段核心素养\n${competencyText(mode === "mentor")}`);
   if (mode === "review") parts.push(`### 第四学段学业质量描述\n${JUNIOR_ACADEMIC_QUALITY}`);
   if (mode === "plan") parts.push(`### 第四学段课程目标\n${JUNIOR_STAGE_GOALS}`);
+  if (mode === "plan" || mode === "review") {
+    parts.push(
+      `### 行为动词的含义（附录2）\n课标用「了解、理解、掌握、运用」等词区分要求程度。${mode === "plan" ? "拆解应讲要点、写学业要求时按原文动词把握深度，不要把「了解」拔高成「掌握」。" : "判断讲授者是否讲到课标要求的深度时，按原文动词对照。"}\n${JUNIOR_ACTION_VERBS}`,
+    );
+  }
+  if (mode === "review") {
+    parts.push(`### 教学建议（课标课程实施）\n评价讲授者的教学设计时参照以下建议。\n${JUNIOR_TEACHING_ADVICE}`);
+    parts.push(`### 评价建议·教学评价（课标课程实施）\n${JUNIOR_ASSESSMENT_ADVICE}`);
+  }
+  if (mode === "mentor") parts.push(`### 教学建议（课标课程实施）\n给讲授者提建议时参照以下要求。\n${JUNIOR_TEACHING_ADVICE}`);
   parts.push(`### 说明\n${JUNIOR_STANDARD_NOTES.map((n) => `- ${n}`).join("\n")}`);
   return parts.join("\n\n");
 }
