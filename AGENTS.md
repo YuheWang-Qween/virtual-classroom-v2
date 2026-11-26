@@ -99,6 +99,7 @@
 | 14/15/16 发题 | `api/lesson-plan` 生成要点与备选题（AI 生成，需质量验收）；自备题粘贴；`api/recognize-question` 图片题识别（待单独验收） |
 | 18/22/23 复盘 | `api/end-class` 报告增加知识点覆盖与遗漏、育人目标落实、选题匹配观察（大学场景为追问应对情况） |
 
+- 课堂背景视频按场景切换（`SCENES[scene].classroomVideo`）：中学数学 `public/classroom-middle.mp4`，大学数学 `public/classroom-college.mp4`
 - 学生不再对每句话抢答：讲授中默认不插话，有疑问举手等待点名
 - 本地无 Coze 凭证时所有 AI 接口不可用，只能验证界面；AI 行为需部署到 Coze 后实测
 

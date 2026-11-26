@@ -1818,7 +1818,8 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                     onStopRecording={() => setIsRecording(false)}
                     playSpeechRef={playSpeechRef}
                     fetchTtsRef={fetchTtsRef}
-                    videoControlRef={videoControlRef} />
+                    videoControlRef={videoControlRef}
+                    videoSrc={session.lesson ? SCENES[session.lesson.scene].classroomVideo : undefined} />
 
                 {/* 当前课时 */}
                 {session.lesson && (

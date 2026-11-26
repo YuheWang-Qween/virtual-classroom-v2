@@ -24,9 +24,9 @@ declare global {
 // 浏览器策略：muted+autoPlay可自动播放，用户交互后取消静音
 // ============================================================
 
-const VIDEO_URL = '/classroom-video.mp4';
+const DEFAULT_VIDEO_URL = '/classroom-middle.mp4';
 
-function ClassroomVideo({ videoControlRef }: { videoControlRef?: React.MutableRefObject<{ unmute: () => void } | null> }) {
+function ClassroomVideo({ videoControlRef, src }: { videoControlRef?: React.MutableRefObject<{ unmute: () => void } | null>; src: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [hasError, setHasError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -55,7 +55,7 @@ function ClassroomVideo({ videoControlRef }: { videoControlRef?: React.MutableRe
         muted           // 默认静音（浏览器允许自动播放）
         playsInline
         preload="auto"
-        src={VIDEO_URL}
+        src={src}
         onCanPlay={() => setIsLoading(false)}
         onError={(e) => {
           console.error("[Video] Load error:", e);
@@ -116,6 +116,8 @@ interface ClassroomViewProps {
   playSpeechRef: React.MutableRefObject<((studentId: string, text: string, prefetchedUri?: string | null) => Promise<void>) | null>;
   fetchTtsRef: React.MutableRefObject<((studentId: string, text: string) => Promise<string | null>) | null>;
   videoControlRef?: React.MutableRefObject<{ unmute: () => void } | null>;
+  /** 课堂背景视频（按场景切换：中学 / 大学），缺省用中学课堂视频 */
+  videoSrc?: string;
 }
 
 export default function ClassroomView({
@@ -127,6 +129,7 @@ export default function ClassroomView({
   playSpeechRef,
   fetchTtsRef,
   videoControlRef,
+  videoSrc = DEFAULT_VIDEO_URL,
 }: ClassroomViewProps) {
   // ===== 底层音频资源 =====
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -832,7 +835,7 @@ export default function ClassroomView({
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
       {/* 视频层：独立循环播放 */}
-      <ClassroomVideo videoControlRef={videoControlRef} />
+      <ClassroomVideo key={videoSrc} videoControlRef={videoControlRef} src={videoSrc} />
 
       {/* 半透明遮罩，确保UI可读 */}
       <div className="absolute inset-0 bg-black/20 pointer-events-none" />
