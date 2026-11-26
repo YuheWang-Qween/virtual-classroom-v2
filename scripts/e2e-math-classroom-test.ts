@@ -168,6 +168,39 @@ async function main(): Promise<void> {
   check('学生登录并构造会话 Cookie', Boolean(student.cookie));
   const cookie = student.cookie as string;
 
+  // ---------- 0.5 课前 AI 联动：育人目标 / 选题用意 ----------
+  console.log('\n步骤 0.5：课前 AI 联动（goal-suggest / purpose-suggest）');
+  const goalRes = await postJson('/api/goal-suggest', cookie, { lesson: MATH_LESSON });
+  let goalSuggestions: string[] = [];
+  try {
+    goalSuggestions = ((JSON.parse(goalRes.body) as { suggestions?: unknown }).suggestions ?? []) as string[];
+  } catch {
+    // 解析失败保持空数组
+  }
+  check(
+    '育人目标建议：接口 200 且返回 >=2 条候选草稿',
+    goalRes.status === 200 && goalSuggestions.length >= 2 && goalSuggestions.every((s) => s.length >= 12),
+  );
+  if (goalSuggestions.length > 0) console.log(`  示例：${goalSuggestions[0]}`);
+
+  const purposeRes = await postJson('/api/purpose-suggest', cookie, {
+    lesson: MATH_LESSON,
+    exerciseText:
+      '在 Rt△ABC 中，∠C=90°，AC=6，BC=8，求斜边 AB 的长；并说明用到了什么定理。',
+    recent: ['我们学习了勾股定理的内容', '大家一起推导了 a 平方加 b 平方等于 c 平方'],
+  });
+  let purposeSuggestion = '';
+  try {
+    purposeSuggestion = ((JSON.parse(purposeRes.body) as { suggestion?: unknown }).suggestion ?? '') as string;
+  } catch {
+    // 解析失败保持空字符串
+  }
+  check(
+    '选题用意建议：接口 200 且返回非空草稿',
+    purposeRes.status === 200 && purposeSuggestion.length >= 10,
+  );
+  if (purposeSuggestion) console.log(`  示例：${purposeSuggestion}`);
+
   // ---------- 1. 公式板书 ----------
   console.log('\n步骤 1：公式板书 POST /api/board');
   const boardRes = await postJson('/api/board', cookie, {

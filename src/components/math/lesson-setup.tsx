@@ -7,6 +7,7 @@
 // ============================================================
 
 import { useMemo, useState } from "react";
+import { Sparkles } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import type { ThemePreset } from "@/lib/theme";
 import {
@@ -38,6 +39,9 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const [lessonId, setLessonId] = useState<string>("");
   const [goal, setGoal] = useState("");
   const [goalError, setGoalError] = useState<string | null>(null);
+  const [goalSuggestions, setGoalSuggestions] = useState<string[]>([]);
+  const [goalSuggestLoading, setGoalSuggestLoading] = useState(false);
+  const [goalSuggestError, setGoalSuggestError] = useState<string | null>(null);
   // ---- 大学 ----
   const [collegeEntry, setCollegeEntry] = useState<"catalog" | "topic">("topic");
   const [topic, setTopic] = useState("");
@@ -52,6 +56,44 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const middleReady = Boolean(volume && unit && lesson && goal.trim());
   const collegeReady = collegeEntry === "topic" && topic.trim().length > 0;
   const canStart = (scene === "middle" ? middleReady : collegeReady) && !isStarting;
+
+  // ---- 育人目标 AI 建议（选好课时后可请求） ----
+  const goalSuggestReady = Boolean(volume && unit && lesson);
+  const requestGoalSuggestions = async () => {
+    if (!goalSuggestReady || !volume || !unit || !lesson || goalSuggestLoading) return;
+    setGoalSuggestLoading(true);
+    setGoalSuggestError(null);
+    try {
+      const payload: LessonContext = {
+        scene: "middle",
+        stage,
+        volumeId: volume.id,
+        volumeLabel: `${volume.edition} ${volume.grade}${volume.volume}`,
+        unitTitle: unit.title,
+        lessonTitle: lesson.title,
+        isLegacyEdition: !volume.isCurrentEdition,
+        standard: CURRICULUM_STANDARDS[stage],
+        title: lesson.title,
+        goal: "",
+        notes: notes.trim() || undefined,
+      };
+      const res = await fetch("/api/goal-suggest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lesson: payload }),
+      });
+      const data = (await res.json()) as { suggestions?: string[]; error?: string };
+      if (!res.ok || !data.suggestions) {
+        setGoalSuggestError(data.error || "建议生成失败，请稍后重试");
+        return;
+      }
+      setGoalSuggestions(data.suggestions);
+    } catch {
+      setGoalSuggestError("网络异常，建议生成失败");
+    } finally {
+      setGoalSuggestLoading(false);
+    }
+  };
 
   const handleStart = () => {
     if (scene === "middle") {
@@ -234,9 +276,26 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
               )}
             </div>
 
-            {/* ===== 育人目标（必填） ===== */}
+            {/* ===== 育人目标（必填，支持 AI 建议草稿） ===== */}
             <div className="space-y-2">
-              <SectionTitle theme={theme} required>这节课希望学生发展什么能力？</SectionTitle>
+              <div className="flex items-center justify-between gap-2">
+                <SectionTitle theme={theme} required>这节课希望学生发展什么能力？</SectionTitle>
+                <button
+                  type="button"
+                  onClick={requestGoalSuggestions}
+                  disabled={!goalSuggestReady || goalSuggestLoading}
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  style={{
+                    background: `${theme.accentColor}1a`,
+                    border: `1px solid ${theme.accentColor}55`,
+                    color: theme.accentColor,
+                  }}
+                  title={goalSuggestReady ? "根据所选课时与课标生成育人目标草稿" : "先选好课时再生成建议"}
+                >
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden />
+                  {goalSuggestLoading ? "生成中…" : "AI 建议育人目标"}
+                </button>
+              </div>
               <Textarea
                 id="setup-goal"
                 value={goal}
@@ -259,6 +318,35 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                   color: theme.bodyText,
                 }}
               />
+              {goalSuggestError && (
+                <p className="text-xs" style={{ color: "#B45309" }} role="alert">{goalSuggestError}</p>
+              )}
+              {goalSuggestions.length > 0 && (
+                <div className="space-y-1.5" aria-label="AI 育人目标建议">
+                  <p className="text-[11px] font-medium" style={{ color: theme.mutedText }}>
+                    点击一条填入，可继续修改：
+                  </p>
+                  {goalSuggestions.map((s, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => {
+                        setGoal(s);
+                        setGoalError(null);
+                      }}
+                      className="block w-full text-left text-xs leading-relaxed rounded-lg px-3 py-2 transition-all hover:translate-x-0.5 cursor-pointer"
+                      style={{
+                        background: theme.accentLight,
+                        border: `1px solid ${theme.accentColor}40`,
+                        color: theme.bodyText,
+                      }}
+                    >
+                      <span className="font-semibold" style={{ color: theme.accentColor }}>草稿 {i + 1}：</span>
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
               {goalError ? (
                 <p className="text-xs" style={{ color: "#DC2626" }} role="alert">{goalError}</p>
               ) : (

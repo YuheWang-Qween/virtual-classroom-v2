@@ -13,6 +13,7 @@ import {
   LogOut,
   MessageSquare,
   Home,
+  Sparkles,
 } from "lucide-react";
 import { STUDENTS, type Student } from "@/lib/students";
 import { ThemeSelector, THEME_PRESETS, FONT_OPTIONS, FONT_SIZE_OPTIONS } from "@/lib/theme";
@@ -182,6 +183,17 @@ export function TeacherPanel({
       return { row: r + 1, col: c + 1, student: student || undefined };
     })
   );
+
+  // AI 助教快捷提问（含举手上下文的动态项）
+  const assistantQuickPrompts: string[] = [
+    "接下来该怎么讲？",
+    "如何检查学生是否真的理解了？",
+    "帮我设计一道例题",
+    "怎么点评刚才学生的回答？",
+    ...(hands.length > 0
+      ? [`举手的学生提问了，我该怎么回应？`]
+      : []),
+  ];
 
   return (
     <div
@@ -408,6 +420,31 @@ export function TeacherPanel({
                 </div>
               </div>
             )}
+          </div>
+        </div>
+
+        {/* 快捷提问 */}
+        <div className="mb-2 space-y-1.5" aria-label="AI 助教快捷提问">
+          <p className="flex items-center gap-1 text-[10px] font-semibold" style={{ color: currentTheme.mutedText }}>
+            <Sparkles className="h-3 w-3" aria-hidden /> 快捷提问
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {assistantQuickPrompts.map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => void sendToAssistant(q)}
+                disabled={isStreaming}
+                className="rounded-full px-2.5 py-1 text-[11px] transition-all hover:opacity-80 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                style={{
+                  background: `${currentTheme.accentColor}14`,
+                  border: `1px solid ${currentTheme.accentColor}44`,
+                  color: currentTheme.accentColor,
+                }}
+              >
+                {q}
+              </button>
+            ))}
           </div>
         </div>
 

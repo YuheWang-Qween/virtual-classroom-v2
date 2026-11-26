@@ -1772,6 +1772,7 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                         <ExercisePanel
                             theme={classroomTheme}
                             scene={session.lesson.scene}
+                            lesson={session.lesson}
                             blueprint={session.blueprint}
                             blueprintStatus={session.blueprintStatus}
                             onRetryBlueprint={() => {
@@ -1780,6 +1781,10 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                             sent={session.exercises}
                             sentBankIds={session.sentBankIds}
                             onSend={handleSendExercise}
+                            recentUtterances={session.messages
+                                .filter((m) => m.role === "teacher")
+                                .slice(-5)
+                                .map((m) => m.content)}
                         />
                     </div>
                 </aside>
