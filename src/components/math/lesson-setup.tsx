@@ -19,6 +19,7 @@ import {
   STAGE_LABELS,
   getVolumesByStage,
   findVolume,
+  getOfficialEbook,
   type SchoolStage,
 } from "@/lib/math/curriculum";
 import { SCENES } from "@/lib/math/scenes";
@@ -250,9 +251,32 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
               />
             </ThreeColumns>
             {volume && (
-              <p className="text-[11px] leading-snug" style={{ color: theme.mutedText }}>
-                {volume.edition} · 对照{CURRICULUM_STANDARDS[stage]}{STANDARD_VERIFIED[stage] ? "" : "（待核对）"}
-              </p>
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <p className="text-[11px] leading-snug" style={{ color: theme.mutedText }}>
+                  {volume.edition} · 对照{CURRICULUM_STANDARDS[stage]}{STANDARD_VERIFIED[stage] ? "" : "（待核对）"}
+                </p>
+                {(() => {
+                  const ebook = getOfficialEbook(volume.id);
+                  if (!ebook) return null;
+                  return (
+                    <a
+                      href={ebook.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="official-ebook"
+                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all hover:shadow-sm"
+                      style={{ borderColor: `${theme.accentColor}55`, color: theme.accentColor, background: theme.accentLight }}
+                      title={ebook.mayBeOldEdition ? "平台目前提供的本册可能还不是新版教材" : "在国家中小学智慧教育平台打开本册官方电子课本"}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z" />
+                        <path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" />
+                      </svg>
+                      查看{volume.grade}{volume.volume}官方电子课本{ebook.mayBeOldEdition ? "（平台版本可能未更新）" : ""} ↗
+                    </a>
+                  );
+                })()}
+              </div>
             )}
           </div>
         )}
