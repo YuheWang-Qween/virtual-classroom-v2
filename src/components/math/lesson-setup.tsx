@@ -1,12 +1,16 @@
 "use client";
 
 // ============================================================
-// 开课设置（功能清单第 1、2、3、4、5 项）
-// 中学试讲：学段 → 册别 → 单元 → 课时，并必填育人目标
-// 大学讲解：内置教材目录（待任课教师提供）或自行输入知识点
+// 开课设置（功能清单第 1、2、3、4、5 项）—— 三屏向导
+//   第 1 屏：选择入口（中学数学 / 大学数学）
+//   第 2 屏：选择讲授内容
+//            中学：学段 + 三栏（册别 → 单元 → 课时）
+//            大学：内置教材三栏（教材 → 章 → 节）或自拟知识点
+//   第 3 屏：中学必填育人目标；两种场景都可选填补充材料
+// 完成后交给上层进入「认识班级学生」
 // ============================================================
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import type { ThemePreset } from "@/lib/theme";
 import {
@@ -24,6 +28,8 @@ import type { LessonContext, SceneId } from "@/lib/math/types";
 
 const TOPIC_EXAMPLES = ["极限", "导数的定义", "一致连续", "线性无关", "特征值与特征向量", "条件概率"];
 
+type WizardStep = 1 | 2 | 3;
+
 interface LessonSetupProps {
   theme: ThemePreset;
   isStarting: boolean;
@@ -31,6 +37,7 @@ interface LessonSetupProps {
 }
 
 export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
+  const [wizardStep, setWizardStep] = useState<WizardStep>(1);
   const [scene, setScene] = useState<SceneId>("middle");
   // ---- 中学 ----
   const [stage, setStage] = useState<SchoolStage>("junior");
@@ -47,20 +54,39 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const [sectionId, setSectionId] = useState<string>("");
   // ---- 通用 ----
   const [notes, setNotes] = useState("");
+  const [notesOpen, setNotesOpen] = useState(false);
 
   const volumes = useMemo(() => getVolumesByStage(stage), [stage]);
   const volume = findVolume(volumeId);
   const unit = volume?.units.find((u) => u.id === unitId);
   const lesson = unit?.lessons.find((l) => l.id === lessonId);
 
-  const middleReady = Boolean(volume && unit && lesson && goal.trim());
   const book = findCollegeTextbook(bookId);
   const chapter = book?.chapters.find((c) => c.id === chapterId);
   const section = chapter?.sections.find((s) => s.id === sectionId);
-  const collegeReady = collegeEntry === "topic" ? topic.trim().length > 0 : Boolean(book && chapter && section);
-  const canStart = (scene === "middle" ? middleReady : collegeReady) && !isStarting;
 
-  const handleStart = () => {
+  const contentReady =
+    scene === "middle"
+      ? Boolean(volume && unit && lesson)
+      : collegeEntry === "catalog"
+        ? Boolean(book && chapter && section)
+        : topic.trim().length > 0;
+
+  /** 第 3 屏顶部显示的已选内容 */
+  const chosenPath =
+    scene === "middle"
+      ? volume && unit && lesson
+        ? [`${STAGE_LABELS[stage]} · ${volume.grade}${volume.volume}`, unit.title, lesson.title]
+        : []
+      : collegeEntry === "catalog"
+        ? book && chapter && section
+          ? [book.title, chapter.title, `${section.optional ? "*" : ""}${section.no} ${section.title}`]
+          : []
+        : topic.trim()
+          ? ["自拟知识点", topic.trim()]
+          : [];
+
+  const handleFinish = () => {
     if (scene === "middle") {
       if (!volume || !unit || !lesson) return;
       const check = checkTeachingGoal(goal);
@@ -102,368 +128,461 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
     }
     const t = topic.trim();
     if (!t) return;
-    onStart({
-      scene: "college",
-      collegeEntry: "topic",
-      topic: t,
-      title: t,
-      notes: notes.trim() || undefined,
-    });
+    onStart({ scene: "college", collegeEntry: "topic", topic: t, title: t, notes: notes.trim() || undefined });
   };
 
-  const selectStyle = {
-    background: theme.inputBg,
-    borderColor: theme.inputBorder,
-    color: theme.bodyText,
-  };
-  const labelCls = "text-xs font-semibold mb-1 block";
+  const inputStyle = { background: theme.inputBg, borderColor: theme.inputBorder, color: theme.bodyText };
 
   return (
-    <div className="flex flex-col gap-3.5 min-h-0 flex-1">
-      {/* ===== 场景选择 ===== */}
-      <div className="space-y-2 shrink-0">
-        <SectionTitle theme={theme}>选择入口：中学数学 / 大学数学</SectionTitle>
-        <div className="grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="入口">
-          {(Object.keys(SCENES) as SceneId[]).map((id) => {
-            const cfg = SCENES[id];
-            const active = scene === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                data-scene={id}
-                onClick={() => setScene(id)}
-                className="text-left rounded-xl px-3.5 py-3 transition-all cursor-pointer"
-                style={{
-                  background: active ? theme.accentLight : "rgba(249,251,253,0.85)",
-                  border: `1.5px solid ${active ? theme.accentColor : theme.inputBorder}`,
-                  boxShadow: active ? `0 4px 14px ${theme.accentColor}26` : "none",
-                }}
-              >
-                <div className="flex items-center gap-2">
-                  <span
-                    className="w-6 h-6 rounded-md flex items-center justify-center text-sm font-bold text-white shrink-0"
-                    style={{ background: cfg.subject.color }}
-                  >
-                    {cfg.subject.icon}
-                  </span>
-                  <span className="font-bold text-sm" style={{ color: active ? theme.accentColor : theme.titleColor }}>
-                    {cfg.name}
-                  </span>
-                </div>
-                <p className="text-[11px] mt-1.5 leading-snug" style={{ color: theme.bodyText }}>
-                  {cfg.description}
-                </p>
-                <p className="text-[11px] mt-0.5 leading-snug" style={{ color: theme.mutedText }}>
-                  {cfg.focus}
-                </p>
-              </button>
-            );
-          })}
-        </div>
+    <div className="flex flex-col gap-4 min-h-0 flex-1" data-testid="setup-wizard" data-step={wizardStep}>
+      {/* 进度条 */}
+      <div className="flex gap-1.5 shrink-0" aria-label={`第 ${wizardStep} 步，共 3 步`}>
+        {[1, 2, 3].map((n) => (
+          <span key={n} className="flex-1 h-1 rounded-full transition-colors" style={{ background: n <= wizardStep ? theme.accentColor : `${theme.accentColor}26` }} />
+        ))}
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-3.5" style={{ scrollbarWidth: "thin" }}>
-        {scene === "middle" ? (
-          <>
-            {/* ===== 教材课时 ===== */}
-            <div className="space-y-2">
-              <SectionTitle theme={theme}>选择课时（人教版）</SectionTitle>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                <div>
-                  <label className={labelCls} style={{ color: theme.mutedText }} htmlFor="setup-stage">学段</label>
-                  <select
-                    id="setup-stage"
-                    value={stage}
-                    onChange={(e) => {
-                      setStage(e.target.value as SchoolStage);
-                      setVolumeId("");
-                      setUnitId("");
-                      setLessonId("");
-                    }}
-                    className="w-full rounded-lg border px-2 py-2 text-sm"
-                    style={selectStyle}
-                  >
-                    {(Object.keys(STAGE_LABELS) as SchoolStage[]).map((s) => (
-                      <option key={s} value={s}>
-                        {STAGE_LABELS[s]}{s === "junior" ? "（重点）" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className={labelCls} style={{ color: theme.mutedText }} htmlFor="setup-volume">年级 / 册别</label>
-                  <select
-                    id="setup-volume"
-                    value={volumeId}
-                    onChange={(e) => {
-                      setVolumeId(e.target.value);
-                      setUnitId("");
-                      setLessonId("");
-                    }}
-                    className="w-full rounded-lg border px-2 py-2 text-sm"
-                    style={selectStyle}
-                  >
-                    <option value="">请选择</option>
-                    {volumes.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.grade} {v.volume}{v.isCurrentEdition ? "" : "（旧版目录）"}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className={labelCls} style={{ color: theme.mutedText }} htmlFor="setup-unit">单元</label>
-                  <select
-                    id="setup-unit"
-                    value={unitId}
-                    disabled={!volume}
-                    onChange={(e) => {
-                      setUnitId(e.target.value);
-                      setLessonId("");
-                    }}
-                    className="w-full rounded-lg border px-2 py-2 text-sm disabled:opacity-50"
-                    style={selectStyle}
-                  >
-                    <option value="">请选择</option>
-                    {volume?.units.map((u) => (
-                      <option key={u.id} value={u.id}>{u.title}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className={labelCls} style={{ color: theme.mutedText }} htmlFor="setup-lesson">课时</label>
-                  <select
-                    id="setup-lesson"
-                    value={lessonId}
-                    disabled={!unit}
-                    onChange={(e) => setLessonId(e.target.value)}
-                    className="w-full rounded-lg border px-2 py-2 text-sm disabled:opacity-50"
-                    style={selectStyle}
-                  >
-                    <option value="">请选择</option>
-                    {unit?.lessons.map((l) => (
-                      <option key={l.id} value={l.id}>{l.title}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              {volume && (
-                <p className="text-[11px] leading-snug" style={{ color: volume.isCurrentEdition ? theme.mutedText : "#B45309" }}>
-                  {volume.edition} · 对照{CURRICULUM_STANDARDS[stage]}{STANDARD_VERIFIED[stage] ? "" : "（待核对）"}
-                  {!volume.isCurrentEdition && " · ⚠ 该册暂用旧版目录，章号与新版不同，拿到新版目录后替换"}
-                </p>
-              )}
-            </div>
-
-            {/* ===== 育人目标（必填） ===== */}
-            <div className="space-y-2">
-              <SectionTitle theme={theme} required>这节课希望学生发展什么能力？</SectionTitle>
-              <Textarea
-                id="setup-goal"
-                value={goal}
-                onChange={(e) => {
-                  setGoal(e.target.value);
-                  if (goalError) setGoalError(null);
-                }}
-                onBlur={() => {
-                  if (goal.trim()) {
-                    const check = checkTeachingGoal(goal);
-                    setGoalError(check.ok ? null : check.message ?? null);
-                  }
-                }}
-                placeholder={`由你自己写，例如：${GOAL_EXAMPLES[0]}`}
-                className="min-h-[76px] resize-none rounded-xl text-sm leading-relaxed"
-                aria-invalid={goalError ? true : undefined}
-                style={{
-                  background: theme.inputBg,
-                  borderColor: goalError ? "#DC2626" : theme.inputBorder,
-                  color: theme.bodyText,
-                }}
-              />
-              {goalError ? (
-                <p className="text-xs" style={{ color: "#DC2626" }} role="alert">{goalError}</p>
-              ) : (
-                <p className="text-[11px]" style={{ color: theme.mutedText, opacity: 0.8 }}>
-                  填写后才能开课。写清楚具体能力，如运算能力、推理能力、模型观念、几何直观；下课后会对照它复盘。
-                </p>
-              )}
-            </div>
-          </>
-        ) : (
-          <>
-            {/* ===== 大学：讲解入口 ===== */}
-            <div className="space-y-2">
-              <SectionTitle theme={theme}>讲解内容</SectionTitle>
-              <div className="inline-flex rounded-lg p-1 gap-1" style={{ background: "rgba(249,251,253,0.85)", border: `1px solid ${theme.inputBorder}` }}>
-                {([
-                  ["catalog", "从教材目录选一节"],
-                  ["topic", "自己输入知识点"],
-                ] as const).map(([id, label]) => (
+      <div className="flex-1 min-h-0 overflow-y-auto pr-1" style={{ scrollbarWidth: "thin" }}>
+        {/* ===================== 第 1 屏：选择入口 ===================== */}
+        {wizardStep === 1 && (
+          <div className="space-y-4">
+            <StepTitle theme={theme} title="选择入口" hint="先确定这次是中学试讲还是大学专业课讲解" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" role="radiogroup" aria-label="入口">
+              {(Object.keys(SCENES) as SceneId[]).map((id) => {
+                const cfg = SCENES[id];
+                const active = scene === id;
+                return (
                   <button
                     key={id}
                     type="button"
-                    onClick={() => setCollegeEntry(id)}
-                    className="px-3 py-1.5 rounded-md text-xs font-medium transition-all"
+                    role="radio"
+                    aria-checked={active}
+                    data-scene={id}
+                    onClick={() => setScene(id)}
+                    onDoubleClick={() => {
+                      setScene(id);
+                      setWizardStep(2);
+                    }}
+                    className="rounded-2xl px-5 py-7 text-center transition-all cursor-pointer hover:-translate-y-0.5"
                     style={{
-                      background: collegeEntry === id ? theme.accentColor : "transparent",
-                      color: collegeEntry === id ? "#fff" : theme.bodyText,
+                      background: active ? theme.accentLight : "rgba(255,255,255,0.85)",
+                      border: `1.5px solid ${active ? theme.accentColor : theme.inputBorder}`,
+                      boxShadow: active ? `0 6px 18px ${theme.accentColor}2e` : "0 1px 3px rgba(0,0,0,0.04)",
                     }}
                   >
-                    {label}
+                    <span
+                      className="mx-auto mb-3 w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-bold text-white"
+                      style={{ background: cfg.subject.color }}
+                    >
+                      {cfg.subject.icon}
+                    </span>
+                    <span className="block text-lg font-bold" style={{ color: active ? theme.accentColor : theme.titleColor }}>
+                      {cfg.name}
+                    </span>
+                    <span className="block text-xs mt-2 leading-relaxed" style={{ color: theme.bodyText }}>
+                      {cfg.description}
+                    </span>
+                    <span className="block text-[11px] mt-1 leading-relaxed" style={{ color: theme.mutedText }}>
+                      {cfg.focus}
+                    </span>
                   </button>
-                ))}
-              </div>
-              {collegeEntry === "topic" ? (
-                <div className="space-y-2">
-                  <input
-                    id="setup-topic"
-                    value={topic}
-                    onChange={(e) => setTopic(e.target.value)}
-                    placeholder="输入一个想讲的知识点，如「极限」"
-                    maxLength={60}
-                    className="w-full rounded-lg border px-3 py-2.5 text-sm"
-                    style={selectStyle}
-                  />
-                  <div className="flex flex-wrap gap-1.5">
-                    {TOPIC_EXAMPLES.map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => setTopic(t)}
-                        className="px-2.5 py-1 rounded-full text-[11px] border transition-colors"
-                        style={{ borderColor: theme.inputBorder, color: theme.mutedText, background: "rgba(249,251,253,0.7)" }}
-                      >
-                        {t}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="text-[11px]" style={{ color: theme.mutedText, opacity: 0.8 }}>
-                    不需要先上传讲稿。虚拟同学会根据你讲的内容，在讲完一个片段后追问。
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                    <div>
-                      <label className={labelCls} style={{ color: theme.mutedText }} htmlFor="setup-book">教材</label>
-                      <select
-                        id="setup-book"
-                        value={bookId}
-                        onChange={(e) => {
-                          setBookId(e.target.value);
-                          setChapterId("");
-                          setSectionId("");
-                        }}
-                        className="w-full rounded-lg border px-2 py-2 text-sm"
-                        style={selectStyle}
-                      >
-                        {COLLEGE_TEXTBOOKS.map((b) => (
-                          <option key={b.id} value={b.id}>{b.title}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className={labelCls} style={{ color: theme.mutedText }} htmlFor="setup-chapter">章</label>
-                      <select
-                        id="setup-chapter"
-                        value={chapterId}
-                        disabled={!book}
-                        onChange={(e) => {
-                          setChapterId(e.target.value);
-                          setSectionId("");
-                        }}
-                        className="w-full rounded-lg border px-2 py-2 text-sm disabled:opacity-50"
-                        style={selectStyle}
-                      >
-                        <option value="">请选择</option>
-                        {book?.chapters.map((c) => (
-                          <option key={c.id} value={c.id}>{c.title}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className={labelCls} style={{ color: theme.mutedText }} htmlFor="setup-section">节</label>
-                      <select
-                        id="setup-section"
-                        value={sectionId}
-                        disabled={!chapter}
-                        onChange={(e) => setSectionId(e.target.value)}
-                        className="w-full rounded-lg border px-2 py-2 text-sm disabled:opacity-50"
-                        style={selectStyle}
-                      >
-                        <option value="">请选择</option>
-                        {chapter?.sections.map((s) => (
-                          <option key={s.id} value={s.id}>{s.optional ? "*" : ""}{s.no} {s.title}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  {book && (
-                    <p className="text-[11px] leading-snug" style={{ color: theme.mutedText }}>
-                      {book.label}{section?.optional ? " · 本节为教材标 * 的选学内容" : ""}
-                    </p>
-                  )}
-                  {section && section.subsections.length > 0 && (
-                    <div className="rounded-lg border px-3 py-2 text-xs leading-relaxed" style={{ borderColor: theme.inputBorder, background: "rgba(249,251,253,0.7)", color: theme.bodyText }}>
-                      <span className="font-semibold" style={{ color: theme.titleColor }}>本节包含：</span>
-                      {section.subsections.join("；")}
-                    </div>
-                  )}
-                </div>
-              )}
+                );
+              })}
             </div>
-          </>
+          </div>
         )}
 
-        {/* ===== 补充材料（可选） ===== */}
-        <div className="space-y-2">
-          <SectionTitle theme={theme}>补充材料（可选）</SectionTitle>
-          <Textarea
-            id="setup-notes"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="可粘贴教材原文、讲稿要点或任课教师的要求，帮助 AI 更准确地判断应讲内容"
-            className="min-h-[64px] resize-none rounded-xl text-sm leading-relaxed"
-            style={{ background: theme.inputBg, borderColor: theme.inputBorder, color: theme.bodyText }}
-          />
-        </div>
+        {/* ===================== 第 2 屏：选择讲授内容 ===================== */}
+        {wizardStep === 2 && scene === "middle" && (
+          <div className="space-y-3">
+            <div className="flex items-end justify-between gap-3 flex-wrap">
+              <StepTitle theme={theme} title="选择课时（人教版）" hint="依次点选册别、单元、课时" />
+              <Segmented
+                theme={theme}
+                ariaLabel="学段"
+                value={stage}
+                options={(Object.keys(STAGE_LABELS) as SchoolStage[]).map((s) => ({ value: s, label: `${STAGE_LABELS[s]}${s === "junior" ? "（重点）" : ""}` }))}
+                onChange={(v) => {
+                  setStage(v as SchoolStage);
+                  setVolumeId("");
+                  setUnitId("");
+                  setLessonId("");
+                }}
+              />
+            </div>
+            <ThreeColumns theme={theme}>
+              <PickColumn
+                theme={theme}
+                title="册别"
+                testId="col-volume"
+                items={volumes.map((v) => ({ id: v.id, label: `${v.grade}${v.volume}` }))}
+                selectedId={volumeId}
+                onSelect={(id) => {
+                  setVolumeId(id);
+                  setUnitId("");
+                  setLessonId("");
+                }}
+              />
+              <PickColumn
+                theme={theme}
+                title="单元"
+                testId="col-unit"
+                items={volume?.units.map((u) => ({ id: u.id, label: u.title })) ?? []}
+                selectedId={unitId}
+                emptyText="先选册别"
+                onSelect={(id) => {
+                  setUnitId(id);
+                  setLessonId("");
+                }}
+              />
+              <PickColumn
+                theme={theme}
+                title="课时"
+                testId="col-lesson"
+                items={unit?.lessons.map((l) => ({ id: l.id, label: l.title })) ?? []}
+                selectedId={lessonId}
+                emptyText="先选单元"
+                onSelect={setLessonId}
+              />
+            </ThreeColumns>
+            {volume && (
+              <p className="text-[11px] leading-snug" style={{ color: theme.mutedText }}>
+                {volume.edition} · 对照{CURRICULUM_STANDARDS[stage]}{STANDARD_VERIFIED[stage] ? "" : "（待核对）"}
+              </p>
+            )}
+          </div>
+        )}
+
+        {wizardStep === 2 && scene === "college" && (
+          <div className="space-y-3">
+            <div className="flex items-end justify-between gap-3 flex-wrap">
+              <StepTitle
+                theme={theme}
+                title="选择讲解内容"
+                hint={collegeEntry === "catalog" ? "依次点选教材、章、节" : "输入一个想讲的知识点"}
+              />
+              <Segmented
+                theme={theme}
+                ariaLabel="讲解入口"
+                value={collegeEntry}
+                options={[
+                  { value: "catalog", label: "教材目录" },
+                  { value: "topic", label: "自拟知识点" },
+                ]}
+                onChange={(v) => setCollegeEntry(v as "catalog" | "topic")}
+              />
+            </div>
+            {collegeEntry === "catalog" ? (
+              <>
+                <ThreeColumns theme={theme}>
+                  <PickColumn
+                    theme={theme}
+                    title="教材"
+                    testId="col-book"
+                    items={COLLEGE_TEXTBOOKS.map((b) => ({ id: b.id, label: b.title }))}
+                    selectedId={bookId}
+                    onSelect={(id) => {
+                      setBookId(id);
+                      setChapterId("");
+                      setSectionId("");
+                    }}
+                  />
+                  <PickColumn
+                    theme={theme}
+                    title="章"
+                    testId="col-chapter"
+                    items={book?.chapters.map((c) => ({ id: c.id, label: c.title })) ?? []}
+                    selectedId={chapterId}
+                    emptyText="先选教材"
+                    onSelect={(id) => {
+                      setChapterId(id);
+                      setSectionId("");
+                    }}
+                  />
+                  <PickColumn
+                    theme={theme}
+                    title="节"
+                    testId="col-section"
+                    items={chapter?.sections.map((s) => ({ id: s.id, label: `${s.optional ? "*" : ""}${s.no} ${s.title}` })) ?? []}
+                    selectedId={sectionId}
+                    emptyText="先选章"
+                    onSelect={setSectionId}
+                  />
+                </ThreeColumns>
+                {book && (
+                  <p className="text-[11px] leading-snug" style={{ color: theme.mutedText }}>
+                    {book.label}{section?.optional ? " · 本节为教材标 * 的选学内容" : ""}
+                  </p>
+                )}
+                {section && section.subsections.length > 0 && (
+                  <p className="text-xs leading-relaxed rounded-lg px-3 py-2" style={{ background: theme.accentLight, color: theme.bodyText }}>
+                    <span className="font-semibold" style={{ color: theme.titleColor }}>本节包含：</span>
+                    {section.subsections.join("；")}
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="space-y-2.5">
+                <input
+                  id="setup-topic"
+                  value={topic}
+                  onChange={(e) => setTopic(e.target.value)}
+                  placeholder="输入一个想讲的知识点，如「极限」"
+                  maxLength={60}
+                  className="w-full rounded-xl border px-4 py-3 text-sm"
+                  style={inputStyle}
+                />
+                <div className="flex flex-wrap gap-1.5">
+                  {TOPIC_EXAMPLES.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTopic(t)}
+                      className="px-3 py-1 rounded-full text-xs border transition-colors"
+                      style={{ borderColor: theme.inputBorder, color: theme.mutedText, background: "rgba(255,255,255,0.8)" }}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px]" style={{ color: theme.mutedText }}>
+                  不需要先上传讲稿。虚拟同学会根据你讲的内容，在讲完一个片段后追问。
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ===================== 第 3 屏：育人目标 / 补充材料 ===================== */}
+        {wizardStep === 3 && (
+          <div className="space-y-4">
+            <div
+              className="rounded-xl px-4 py-3 text-sm"
+              style={{ background: theme.accentLight, color: theme.bodyText }}
+              data-testid="chosen-path"
+            >
+              <span className="text-xs" style={{ color: theme.mutedText }}>已选：</span>
+              {chosenPath.map((p, i) => (
+                <span key={i}>
+                  {i > 0 && <span className="mx-1.5" style={{ color: theme.mutedText }}>›</span>}
+                  {i === chosenPath.length - 1 ? <b style={{ color: theme.accentColor }}>{p}</b> : p}
+                </span>
+              ))}
+            </div>
+
+            {scene === "middle" ? (
+              <div className="space-y-2">
+                <StepTitle theme={theme} title="这节课希望学生发展什么能力？" required />
+                <Textarea
+                  id="setup-goal"
+                  value={goal}
+                  onChange={(e) => {
+                    setGoal(e.target.value);
+                    if (goalError) setGoalError(null);
+                  }}
+                  onBlur={() => {
+                    if (goal.trim()) {
+                      const check = checkTeachingGoal(goal);
+                      setGoalError(check.ok ? null : check.message ?? null);
+                    }
+                  }}
+                  placeholder={`由你自己写，例如：${GOAL_EXAMPLES[0]}`}
+                  className="min-h-[104px] resize-none rounded-xl text-sm leading-relaxed"
+                  aria-invalid={goalError ? true : undefined}
+                  style={{ ...inputStyle, borderColor: goalError ? "#DC2626" : theme.inputBorder }}
+                />
+                {goalError ? (
+                  <p className="text-xs" style={{ color: "#DC2626" }} role="alert">{goalError}</p>
+                ) : (
+                  <p className="text-[11px]" style={{ color: theme.mutedText }}>
+                    写清楚具体能力，如运算能力、推理能力、模型观念、几何直观；下课后会对照它复盘。
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="text-sm leading-relaxed" style={{ color: theme.bodyText }}>
+                讲解时，虚拟同学会在你讲完一个片段后，从概念、辨析、改错、应用等角度追问。下一步可以先认识他们。
+              </p>
+            )}
+
+            {notesOpen ? (
+              <div className="space-y-2">
+                <StepTitle theme={theme} title="补充材料（可选）" />
+                <Textarea
+                  id="setup-notes"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="可粘贴教材原文、讲稿要点或任课教师的要求，帮助 AI 更准确地判断应讲内容"
+                  className="min-h-[80px] resize-none rounded-xl text-sm leading-relaxed"
+                  style={inputStyle}
+                />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setNotesOpen(true)}
+                className="text-sm font-semibold"
+                style={{ color: theme.accentColor }}
+              >
+                ＋ 添加补充材料（可选）
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      <button
-        type="button"
-        onClick={handleStart}
-        disabled={!canStart}
-        data-testid="start-class"
-        className="w-full py-3 rounded-xl text-base font-bold tracking-wide shadow-md hover:shadow-lg transition-shadow shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
-        style={{ background: `linear-gradient(135deg, ${theme.accentColor}, ${theme.accentColor}dd)`, color: "#fff" }}
-      >
-        {isStarting
-          ? "正在进入教室..."
-          : scene === "middle"
-            ? lesson
-              ? `下一步：认识班级学生 →`
-              : "请先选择课时"
-            : collegeEntry === "catalog"
-              ? section
-                ? `下一步：认识班级学生 →`
-                : "请先选择一节"
-              : topic.trim()
-                ? `下一步：认识班级学生 →`
-                : "请先输入知识点"}
-      </button>
+      {/* ===================== 底部导航 ===================== */}
+      <div className="flex items-center gap-3 shrink-0">
+        {wizardStep > 1 && (
+          <button
+            type="button"
+            onClick={() => setWizardStep((s) => (s - 1) as WizardStep)}
+            className="px-5 py-3 rounded-xl border text-sm font-semibold transition-all hover:shadow-sm"
+            style={{ borderColor: theme.inputBorder, color: theme.bodyText, background: "rgba(255,255,255,0.85)" }}
+          >
+            ← 上一步
+          </button>
+        )}
+        {wizardStep < 3 ? (
+          <button
+            type="button"
+            onClick={() => setWizardStep((s) => (s + 1) as WizardStep)}
+            disabled={wizardStep === 2 && !contentReady}
+            data-testid="wizard-next"
+            className="flex-1 py-3 rounded-xl text-base font-bold tracking-wide shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{ background: `linear-gradient(135deg, ${theme.accentColor}, ${theme.accentColor}dd)`, color: "#fff" }}
+          >
+            {wizardStep === 2 && !contentReady
+              ? scene === "middle"
+                ? "请先选择课时"
+                : collegeEntry === "catalog"
+                  ? "请先选择一节"
+                  : "请先输入知识点"
+              : "下一步 →"}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleFinish}
+            disabled={(scene === "middle" && !goal.trim()) || isStarting}
+            data-testid="start-class"
+            className="flex-1 py-3 rounded-xl text-base font-bold tracking-wide shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{ background: `linear-gradient(135deg, ${theme.accentColor}, ${theme.accentColor}dd)`, color: "#fff" }}
+          >
+            {scene === "middle" && !goal.trim() ? "请先填写育人目标" : "下一步：认识班级学生 →"}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
-function SectionTitle({ theme, children, required }: { theme: ThemePreset; children: React.ReactNode; required?: boolean }) {
+// ---------------------------------------------------------------- 小组件
+
+function StepTitle({ theme, title, hint, required }: { theme: ThemePreset; title: string; hint?: string; required?: boolean }) {
   return (
-    <div className="text-sm font-bold flex items-center gap-2" style={{ color: theme.titleColor }}>
-      <span className="w-1 h-4 rounded-full" style={{ backgroundColor: theme.accentColor }} />
+    <div>
+      <h3 className="text-base font-bold flex items-center gap-2" style={{ color: theme.titleColor }}>
+        <span className="w-1 h-4 rounded-full" style={{ backgroundColor: theme.accentColor }} />
+        {title}
+        {required && <span className="text-xs font-normal" style={{ color: "#DC2626" }}>必填</span>}
+      </h3>
+      {hint && <p className="text-xs mt-1 ml-3" style={{ color: theme.mutedText }}>{hint}</p>}
+    </div>
+  );
+}
+
+function Segmented({
+  theme,
+  ariaLabel,
+  value,
+  options,
+  onChange,
+}: {
+  theme: ThemePreset;
+  ariaLabel: string;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="inline-flex rounded-xl p-1 gap-1" role="tablist" aria-label={ariaLabel} style={{ background: `${theme.accentColor}14` }}>
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="tab"
+          aria-selected={value === o.value}
+          onClick={() => onChange(o.value)}
+          className="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all"
+          style={{ background: value === o.value ? theme.accentColor : "transparent", color: value === o.value ? "#fff" : theme.bodyText }}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ThreeColumns({ theme, children }: { theme: ThemePreset; children: ReactNode }) {
+  return (
+    <div
+      className="grid grid-cols-1 sm:grid-cols-[1fr_1.3fr_1.4fr] rounded-xl border overflow-hidden"
+      style={{ borderColor: theme.inputBorder, background: "rgba(255,255,255,0.92)" }}
+    >
       {children}
-      {required && <span className="text-xs font-normal" style={{ color: "#DC2626" }}>必填</span>}
+    </div>
+  );
+}
+
+function PickColumn({
+  theme,
+  title,
+  items,
+  selectedId,
+  onSelect,
+  emptyText,
+  testId,
+}: {
+  theme: ThemePreset;
+  title: string;
+  items: Array<{ id: string; label: string }>;
+  selectedId: string;
+  onSelect: (id: string) => void;
+  emptyText?: string;
+  testId: string;
+}) {
+  return (
+    <div className="flex flex-col min-h-0 border-b sm:border-b-0 sm:border-r last:border-0" style={{ borderColor: theme.inputBorder }}>
+      <p className="px-3 pt-2.5 pb-1.5 text-[11px] font-semibold shrink-0" style={{ color: theme.mutedText }}>{title}</p>
+      <div className="h-[208px] overflow-y-auto pb-1.5" role="listbox" aria-label={title} data-testid={testId} style={{ scrollbarWidth: "thin" }}>
+        {items.length === 0 ? (
+          <p className="px-3 py-6 text-xs text-center" style={{ color: theme.mutedText, opacity: 0.7 }}>{emptyText}</p>
+        ) : (
+          items.map((item) => {
+            const active = item.id === selectedId;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="option"
+                aria-selected={active}
+                data-id={item.id}
+                onClick={() => onSelect(item.id)}
+                className="block w-full text-left px-3 py-2 text-[13px] leading-snug transition-colors"
+                style={{
+                  background: active ? theme.accentLight : "transparent",
+                  color: active ? theme.accentColor : theme.bodyText,
+                  fontWeight: active ? 600 : 400,
+                }}
+                title={item.label}
+              >
+                {item.label}
+              </button>
+            );
+          })
+        )}
+      </div>
     </div>
   );
 }

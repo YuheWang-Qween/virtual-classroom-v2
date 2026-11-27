@@ -327,7 +327,7 @@ function SelectScreen(
 
                         {/* ===== 第一步：选择讲授内容（返回修改时保留已填内容） ===== */}
                         <div
-                            className={`w-full max-w-3xl flex-1 rounded-2xl border p-5 md:p-6 flex flex-col min-h-0 ${step === "content" ? "" : "hidden"}`}
+                            className={`w-full max-w-3xl max-h-full rounded-2xl border p-5 md:p-6 flex flex-col min-h-0 ${step === "content" ? "" : "hidden"}`}
                             style={cardStyle}
                         >
                         <LessonSetup
