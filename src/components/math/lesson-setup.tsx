@@ -25,6 +25,7 @@ import { SCENES } from "@/lib/math/scenes";
 import { checkTeachingGoal, GOAL_EXAMPLES } from "@/lib/math/text-check";
 import { COLLEGE_TEXTBOOKS, findCollegeTextbook } from "@/lib/math/college-catalog";
 import type { LessonContext, SceneId } from "@/lib/math/types";
+import { SceneIcon } from "@/components/math/scene-icon";
 
 const TOPIC_EXAMPLES = ["极限", "导数的定义", "一致连续", "线性无关", "特征值与特征向量", "条件概率"];
 
@@ -171,10 +172,13 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                     }}
                   >
                     <span
-                      className="mx-auto mb-3 w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-bold text-white"
-                      style={{ background: cfg.subject.color }}
+                      className="mx-auto mb-3 w-16 h-16 rounded-2xl flex items-center justify-center transition-colors"
+                      style={{
+                        background: active ? theme.accentColor : `${theme.accentColor}14`,
+                        boxShadow: active ? `0 6px 16px ${theme.accentColor}40` : `inset 0 0 0 1px ${theme.accentColor}26`,
+                      }}
                     >
-                      {cfg.subject.icon}
+                      <SceneIcon scene={id} color={active ? "#fff" : theme.accentColor} size={38} />
                     </span>
                     <span className="block text-lg font-bold" style={{ color: active ? theme.accentColor : theme.titleColor }}>
                       {cfg.name}
