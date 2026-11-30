@@ -168,6 +168,24 @@ async function main(): Promise<void> {
   check('学生登录并构造会话 Cookie', Boolean(student.cookie));
   const cookie = student.cookie as string;
 
+  // ---------- 0.5 电子课本单页接口（按页加载性能优化） ----------
+  console.log('\n步骤 0.5：电子课本单页 GET /api/textbook/[v]/page/[p]');
+  const pageUrl = `${BASE_URL}/api/textbook/j8a/page/1`;
+  const pageRes = await fetch(pageUrl, { headers: { Cookie: `${SUPABASE_AUTH_COOKIE_NAME}=${cookie}` } });
+  const pageBytes = Number(pageRes.headers.get('content-length') ?? '0');
+  const totalPagesHeader = pageRes.headers.get('x-total-pages');
+  check('单页接口返回 200 且为 PDF', pageRes.status === 200 && pageRes.headers.get('content-type')?.includes('application/pdf') === true);
+  check('返回总页数头（X-Total-Pages）', Boolean(totalPagesHeader && Number(totalPagesHeader) > 100), `totalPages=${totalPagesHeader ?? '缺失'}`);
+  check('单页体积合理（<2MB，远小于整册 9MB+）', pageBytes > 20 * 1024 && pageBytes < 2 * 1024 * 1024, `${(pageBytes / 1024).toFixed(0)}KB`);
+  const pageRes2 = await fetch(pageUrl, { headers: { Cookie: `${SUPABASE_AUTH_COOKIE_NAME}=${cookie}` } });
+  await pageRes2.body?.cancel();
+  check('二次请求命中缓存（200）', pageRes2.status === 200);
+  const overRes = await fetch(`${BASE_URL}/api/textbook/j8a/page/999`, { headers: { Cookie: `${SUPABASE_AUTH_COOKIE_NAME}=${cookie}` } });
+  check('越界页返回 4xx', overRes.status >= 400 && overRes.status < 500);
+  const readerRes = await fetch(`${BASE_URL}/textbook/j8a?page=1`, { headers: { Cookie: `${SUPABASE_AUTH_COOKIE_NAME}=${cookie}` }, redirect: 'manual' });
+  await readerRes.body?.cancel();
+  check('内置阅读器页面登录可访问', readerRes.status === 200 || readerRes.status === 307);
+
   // ---------- 1. 公式板书 ----------
   console.log('\n步骤 1：公式板书 POST /api/board');
   const boardRes = await postJson('/api/board', cookie, {

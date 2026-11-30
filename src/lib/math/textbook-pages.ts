@@ -31,10 +31,10 @@ export const TEXTBOOK_FILES: Record<string, TextbookFile> = {
   ode4: { fileName: "ode4.pdf", title: "常微分方程（第四版）", pages: { "ode4-c1-s1": 12, "ode4-c1-s2": 18, "ode4-c2-s1": 26, "ode4-c2-s2": 37, "ode4-c2-s3": 42, "ode4-c2-s4": 53, "ode4-c3-s1": 63, "ode4-c3-s2": 72, "ode4-c3-s3": 75, "ode4-c3-s4": 80, "ode4-c4-s1": 85, "ode4-c4-s2": 94, "ode4-c4-s3": 108, "ode4-c5-s1": 121, "ode4-c5-s2": 136, "ode4-c5-s3": 149, "ode4-c6-s1": 158, "ode4-c6-s2": 169, "ode4-c6-s3": 184, "ode4-c7-s1": 194, "ode4-c7-s2": 201, "ode4-c7-s3": 206, "ode4-c7-s4": 211, "ode4-c8-s1": 220, "ode4-c8-s2": 226, "ode4-c8-s3": 229 } },
 };
 
-/** 电子课本阅读地址：打开整册并跳到该课时 / 节所在页 */
+/** 电子课本阅读地址：打开内置阅读器并定位到该课时 / 节的起始页 */
 export function getTextbookLink(volumeId: string, itemId?: string): { url: string; page?: number } | null {
   const file = TEXTBOOK_FILES[volumeId];
   if (!file) return null;
   const page = itemId ? file.pages[itemId] : undefined;
-  return { url: `/api/textbook/${volumeId}${page ? `#page=${page}` : ""}`, page };
+  return { url: `/textbook/${volumeId}${page ? `?page=${page}` : ""}`, page };
 }

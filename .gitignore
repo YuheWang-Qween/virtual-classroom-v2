@@ -104,3 +104,6 @@ assets/
 
 # 生成类临时产物
 video-output.json
+
+# 教材按页拆分缓存（运行时生成，不进 git）
+content/textbooks/pages/
