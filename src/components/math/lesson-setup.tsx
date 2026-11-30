@@ -26,6 +26,7 @@ import { checkTeachingGoal, GOAL_EXAMPLES } from "@/lib/math/text-check";
 import { COLLEGE_TEXTBOOKS, findCollegeTextbook } from "@/lib/math/college-catalog";
 import type { LessonContext, SceneId } from "@/lib/math/types";
 import { SceneIcon } from "@/components/math/scene-icon";
+import { PAPER, PaperSteps } from "@/components/math/paper";
 import { getTextbookLink } from "@/lib/math/textbook-pages";
 
 const TOPIC_EXAMPLES = ["极限", "导数的定义", "一致连续", "线性无关", "特征值与特征向量", "条件概率"];
@@ -136,20 +137,16 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const inputStyle = { background: theme.inputBg, borderColor: theme.inputBorder, color: theme.bodyText };
 
   return (
-    <div className="flex flex-col gap-4 min-h-0 flex-1" data-testid="setup-wizard" data-step={wizardStep}>
-      {/* 进度条 */}
-      <div className="flex gap-1.5 shrink-0" aria-label={`第 ${wizardStep} 步，共 3 步`}>
-        {[1, 2, 3].map((n) => (
-          <span key={n} className="flex-1 h-1 rounded-full transition-colors" style={{ background: n <= wizardStep ? theme.accentColor : `${theme.accentColor}26` }} />
-        ))}
-      </div>
+    <div className="flex flex-col gap-5 min-h-0 flex-1" data-testid="setup-wizard" data-step={wizardStep}>
+      {/* 壹贰叁肆步骤（第 4 步「认识学生」在下一页） */}
+      <PaperSteps current={wizardStep - 1} />
 
       <div className="flex-1 min-h-0 overflow-y-auto pr-1" style={{ scrollbarWidth: "thin" }}>
         {/* ===================== 第 1 屏：选择入口 ===================== */}
         {wizardStep === 1 && (
           <div className="space-y-4">
             <StepTitle theme={theme} title="选择入口" hint="先确定这次是中学试讲还是大学专业课讲解" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4" role="radiogroup" aria-label="入口">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6" role="radiogroup" aria-label="入口">
               {(Object.keys(SCENES) as SceneId[]).map((id) => {
                 const cfg = SCENES[id];
                 const active = scene === id;
@@ -165,30 +162,30 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                       setScene(id);
                       setWizardStep(2);
                     }}
-                    className="rounded-2xl px-5 py-7 text-center transition-all cursor-pointer hover:-translate-y-0.5"
+                    className="flex text-left rounded overflow-hidden transition-all cursor-pointer hover:-translate-y-0.5"
                     style={{
-                      background: active ? theme.accentLight : "rgba(255,255,255,0.85)",
-                      border: `1.5px solid ${active ? theme.accentColor : theme.inputBorder}`,
-                      boxShadow: active ? `0 6px 18px ${theme.accentColor}2e` : "0 1px 3px rgba(0,0,0,0.04)",
+                      background: "#fff",
+                      border: `1px solid ${active ? PAPER.rust : PAPER.edge}`,
+                      boxShadow: active ? "0 12px 28px rgba(157,95,74,0.22)" : "0 8px 20px rgba(80,50,30,0.08)",
                     }}
                   >
+                    {/* 书脊 */}
                     <span
-                      className="mx-auto mb-3 w-16 h-16 rounded-2xl flex items-center justify-center transition-colors"
-                      style={{
-                        background: active ? theme.accentColor : `${theme.accentColor}14`,
-                        boxShadow: active ? `0 6px 16px ${theme.accentColor}40` : `inset 0 0 0 1px ${theme.accentColor}26`,
-                      }}
+                      className="w-[74px] shrink-0 flex items-center justify-center transition-colors"
+                      style={{ background: active ? PAPER.rust : PAPER.spine }}
                     >
-                      <SceneIcon scene={id} color={active ? "#fff" : theme.accentColor} size={38} />
+                      <SceneIcon scene={id} color={active ? "#fff" : PAPER.rust} size={38} />
                     </span>
-                    <span className="block text-lg font-bold" style={{ color: active ? theme.accentColor : theme.titleColor }}>
-                      {cfg.name}
-                    </span>
-                    <span className="block text-xs mt-2 leading-relaxed" style={{ color: theme.bodyText }}>
-                      {cfg.description}
-                    </span>
-                    <span className="block text-[11px] mt-1 leading-relaxed" style={{ color: theme.mutedText }}>
-                      {cfg.focus}
+                    <span className="block px-5 py-5 min-w-0">
+                      <span className="block text-[21px] font-bold tracking-[0.08em]" style={{ fontFamily: PAPER.serif, color: active ? PAPER.rust : PAPER.ink }}>
+                        {cfg.name}
+                      </span>
+                      <span className="block text-[13px] mt-2 leading-relaxed" style={{ color: PAPER.body }}>
+                        {cfg.description}
+                      </span>
+                      <span className="block text-xs mt-1.5 leading-relaxed" style={{ color: PAPER.faint }}>
+                        {cfg.focus}
+                      </span>
                     </span>
                   </button>
                 );
@@ -458,8 +455,8 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
           <button
             type="button"
             onClick={() => setWizardStep((s) => (s - 1) as WizardStep)}
-            className="px-5 py-3 rounded-xl border text-sm font-semibold transition-all hover:shadow-sm"
-            style={{ borderColor: theme.inputBorder, color: theme.bodyText, background: "rgba(255,255,255,0.85)" }}
+            className="px-6 py-3 rounded border text-sm font-semibold tracking-[0.15em] transition-all hover:shadow-sm"
+            style={{ borderColor: PAPER.edge, color: PAPER.body, background: "#fffdf9", fontFamily: PAPER.serif }}
           >
             ← 上一步
           </button>
@@ -470,8 +467,8 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
             onClick={() => setWizardStep((s) => (s + 1) as WizardStep)}
             disabled={wizardStep === 2 && !contentReady}
             data-testid="wizard-next"
-            className="flex-1 py-3 rounded-xl text-base font-bold tracking-wide shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{ background: `linear-gradient(135deg, ${theme.accentColor}, ${theme.accentColor}dd)`, color: "#fff" }}
+            className="ml-auto px-12 py-3 rounded text-base font-bold tracking-[0.2em] shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{ background: PAPER.rust, color: "#fff", fontFamily: PAPER.serif }}
           >
             {wizardStep === 2 && !contentReady
               ? scene === "middle"
@@ -479,7 +476,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                 : collegeEntry === "catalog"
                   ? "请先选择一节"
                   : "请先输入知识点"
-              : "下一步 →"}
+              : "下一步"}
           </button>
         ) : (
           <button
@@ -487,10 +484,10 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
             onClick={handleFinish}
             disabled={(scene === "middle" && !goal.trim()) || isStarting}
             data-testid="start-class"
-            className="flex-1 py-3 rounded-xl text-base font-bold tracking-wide shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{ background: `linear-gradient(135deg, ${theme.accentColor}, ${theme.accentColor}dd)`, color: "#fff" }}
+            className="ml-auto px-12 py-3 rounded text-base font-bold tracking-[0.2em] shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
+            style={{ background: PAPER.rust, color: "#fff", fontFamily: PAPER.serif }}
           >
-            {scene === "middle" && !goal.trim() ? "请先填写育人目标" : "下一步：认识班级学生 →"}
+            {scene === "middle" && !goal.trim() ? "请先填写育人目标" : "下一步：认识学生"}
           </button>
         )}
       </div>
@@ -527,12 +524,11 @@ function TextbookButton({ theme, volumeId, itemId, label }: { theme: ThemePreset
 function StepTitle({ theme, title, hint, required }: { theme: ThemePreset; title: string; hint?: string; required?: boolean }) {
   return (
     <div>
-      <h3 className="text-base font-bold flex items-center gap-2" style={{ color: theme.titleColor }}>
-        <span className="w-1 h-4 rounded-full" style={{ backgroundColor: theme.accentColor }} />
+      <h3 className="text-lg font-bold flex items-center gap-2 tracking-[0.06em]" style={{ color: theme.titleColor, fontFamily: PAPER.serif }}>
         {title}
         {required && <span className="text-xs font-normal" style={{ color: "#DC2626" }}>必填</span>}
       </h3>
-      {hint && <p className="text-xs mt-1 ml-3" style={{ color: theme.mutedText }}>{hint}</p>}
+      {hint && <p className="text-xs mt-1" style={{ color: theme.mutedText }}>{hint}</p>}
     </div>
   );
 }

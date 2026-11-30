@@ -2,6 +2,7 @@
 import { useState, useCallback, useRef, useEffect, type SyntheticEvent } from "react";
 import ReactDOM from "react-dom";
 import { LessonSetup } from "@/components/math/lesson-setup";
+import { PaperCard, PaperHeader, PaperSteps, PAPER, toPaperTheme } from "@/components/math/paper";
 import { BoardPanel } from "@/components/math/board-panel";
 import { ExercisePanel, type ExerciseDraft } from "@/components/math/exercise-panel";
 import { SCENES, describeLesson } from "@/lib/math/scenes";
@@ -223,7 +224,9 @@ function SelectScreen(
     // ---- 班级成员详情 ----
     const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
 
-    const currentTheme = THEME_PRESETS.find(t => t.id === themeId) || THEME_PRESETS[0];
+    const baseTheme = THEME_PRESETS.find(t => t.id === themeId) || THEME_PRESETS[0];
+    // 开课页卡片统一用暖色纸质配色，主题只决定背景照片
+    const currentTheme = toPaperTheme(baseTheme);
     const currentFont = FONT_OPTIONS.find(f => f.id === fontId) || FONT_OPTIONS[0];
     const currentFontSize = FONT_SIZE_OPTIONS.find(s => s.id === fontSizeId) || FONT_SIZE_OPTIONS[1];
     const selectedStudent = selectedStudentId ? STUDENTS.find(s => s.id === selectedStudentId) : null;
@@ -241,14 +244,6 @@ function SelectScreen(
         }, 300);
     };
 
-    const cardStyle = {
-        background: currentTheme.cardBg,
-        borderColor: currentTheme.cardBorder,
-        boxShadow: "0 6px 32px rgba(15,10,6,0.18), 0 1px 3px rgba(15,10,6,0.08)",
-        backdropFilter: "blur(20px) saturate(1.3)",
-        WebkitBackdropFilter: "blur(20px) saturate(1.3)",
-    };
-
     return (
         <div
             className="relative min-h-screen lg:h-screen lg:overflow-hidden"
@@ -261,13 +256,15 @@ function SelectScreen(
             <div
                 className="fixed inset-0 z-0 pointer-events-none"
                 style={{
-                    backgroundImage: `url(${currentTheme.bgImage})`,
+                    backgroundImage: `url(${baseTheme.bgImage})`,
                     backgroundSize: "cover",
                     backgroundPosition: "center",
                     transition: "background-image 0.5s ease",
                 }}
             />
-            {/* ===== 内容层（照片直接呈现，无遮罩） ===== */}
+            {/* ===== 暖色柔光：压低照片的花丛细节，让纸张卡片更突出 ===== */}
+            <div className="fixed inset-0 z-0 pointer-events-none" style={{ background: "rgba(250,240,232,0.42)" }} />
+            {/* ===== 内容层 ===== */}
             <div className="relative z-10 min-h-screen lg:h-screen lg:overflow-hidden flex flex-col" style={{ color: currentTheme.bodyText }}>
 
                 {/* ===== 顶栏：学情入口 + 主题选择器（右侧，避开左上角会话徽章） ===== */}
@@ -305,47 +302,31 @@ function SelectScreen(
                     </div>
                 </div>
 
-                {/* ===== Hero：主标题 ===== */}
-                <div className="w-full max-w-7xl mx-auto px-4 md:px-6 pt-4 pb-1.5 md:pt-5 md:pb-2 text-center shrink-0">
-                    <h1
-                        className="text-3xl md:text-4xl xl:text-5xl font-bold tracking-[0.3em] select-none"
-                        style={{ textShadow: `0 2px 14px ${currentTheme.onBgShadow}`, marginLeft: "0.3em", color: currentTheme.onBgTitle }}
-                    >
-                        虚拟课堂
-                    </h1>
-                    <p
-                        className="mt-1.5 lg:mt-2 text-xs md:text-sm tracking-[0.18em] select-none"
-                        style={{ textShadow: `0 1px 6px ${currentTheme.onBgShadow}`, color: currentTheme.onBgSub }}
-                    >
-                        数学虚拟课堂 · 中学数学（初中 / 高中）· 大学数学
-                    </p>
-                </div>
-
                 {/* ===== 主体内容：两步流程（第一步选内容，第二步看学生） ===== */}
-                <div className="flex-1 min-h-0 w-full max-w-7xl mx-auto p-4 md:p-5 lg:px-8 lg:py-4 flex flex-col items-center gap-3">
-                    <StepIndicator step={step} theme={currentTheme} />
+                <div className="flex-1 min-h-0 w-full max-w-7xl mx-auto p-4 md:p-5 lg:px-8 lg:py-4 flex flex-col items-center justify-center">
 
                         {/* ===== 第一步：选择讲授内容（返回修改时保留已填内容） ===== */}
-                        <div
-                            className={`w-full max-w-3xl max-h-full rounded-2xl border p-5 md:p-6 flex flex-col min-h-0 ${step === "content" ? "" : "hidden"}`}
-                            style={cardStyle}
-                        >
-                        <LessonSetup
-                            theme={currentTheme}
-                            isStarting={false}
-                            onStart={handleContentDone}
-                        />
+                        <div className={`w-full max-w-5xl max-h-full min-h-0 flex-col ${step === "content" ? "flex" : "hidden"}`}>
+                        <PaperCard className="px-6 py-7 md:px-12 md:py-9 max-h-full min-h-0" testId="paper-content">
+                            <PaperHeader />
+                            <LessonSetup
+                                theme={currentTheme}
+                                isStarting={false}
+                                onStart={handleContentDone}
+                            />
+                        </PaperCard>
                     </div>
 
                     {/* ===== 第二步：认识班级学生 ===== */}
-                    <div
-                        className={`w-full max-w-5xl flex-1 rounded-2xl border p-5 md:p-6 flex flex-col min-h-0 ${step === "class" ? "" : "hidden"}`}
-                        style={cardStyle}
-                    >
+                    <div className={`w-full max-w-5xl flex-1 min-h-0 flex-col ${step === "class" ? "flex" : "hidden"}`}>
+                    <PaperCard className="px-6 py-7 md:px-12 md:py-9 flex-1 min-h-0" testId="paper-class">
+                        <PaperHeader />
+                        <PaperSteps current={3} />
+                        <div className="mt-5 flex flex-col flex-1 min-h-0">
                         {/* 本次讲授内容 + 返回修改 */}
                         {pendingLesson && (
                             <div
-                                className="mb-4 shrink-0 rounded-xl px-4 py-3 flex items-start gap-3"
+                                className="mb-4 shrink-0 rounded px-4 py-3 flex items-start gap-3"
                                 style={{ background: currentTheme.accentLight, border: `1px solid ${currentTheme.accentColor}33` }}
                                 data-testid="lesson-summary"
                             >
@@ -549,11 +530,13 @@ function SelectScreen(
                             onClick={handleStart}
                             disabled={!pendingLesson || isStarting}
                             data-testid="enter-classroom"
-                            className="mt-3 w-full py-3 rounded-xl text-base font-bold tracking-wide shadow-md hover:shadow-lg transition-shadow shrink-0 disabled:opacity-50"
-                            style={{ background: `linear-gradient(135deg, ${currentTheme.accentColor}, ${currentTheme.accentColor}dd)`, color: "#fff" }}
+                            className="mt-4 self-end px-12 py-3 rounded text-base font-bold tracking-[0.2em] shadow-md hover:shadow-lg transition-shadow shrink-0 disabled:opacity-50"
+                            style={{ background: PAPER.rust, color: "#fff", fontFamily: PAPER.serif }}
                         >
-                            {isStarting ? "正在进入教室..." : "开始上课 →"}
+                            {isStarting ? "正在进入教室…" : "开始上课"}
                         </button>
+                        </div>
+                    </PaperCard>
                     </div>
                 </div>
 
@@ -566,43 +549,6 @@ function SelectScreen(
                 </div>
             </div>
         </div>
-    );
-}
-
-/** 开课前两步流程指示 */
-function StepIndicator({ step, theme }: { step: "content" | "class"; theme: ThemePreset }) {
-    const items = [
-        { id: "content", label: "选择讲授内容" },
-        { id: "class", label: "认识班级学生" },
-    ] as const;
-    const activeIndex = items.findIndex((i) => i.id === step);
-    return (
-        <ol className="flex items-center gap-2 shrink-0 select-none" aria-label="开课步骤">
-            {items.map((item, idx) => {
-                const done = idx < activeIndex;
-                const active = idx === activeIndex;
-                return (
-                    <li key={item.id} className="flex items-center gap-2" aria-current={active ? "step" : undefined}>
-                        {idx > 0 && <span className="w-8 h-px" style={{ background: "rgba(255,255,255,0.7)" }} />}
-                        <span
-                            className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold"
-                            style={{
-                                background: active ? theme.accentColor : "rgba(30,19,13,0.42)",
-                                color: "#fff",
-                                opacity: active || done ? 1 : 0.75,
-                                backdropFilter: "blur(8px)",
-                                WebkitBackdropFilter: "blur(8px)",
-                            }}
-                        >
-                            <span className="w-4 h-4 rounded-full flex items-center justify-center text-[10px]" style={{ background: "rgba(255,255,255,0.25)" }}>
-                                {done ? "✓" : idx + 1}
-                            </span>
-                            {item.label}
-                        </span>
-                    </li>
-                );
-            })}
-        </ol>
     );
 }
 
