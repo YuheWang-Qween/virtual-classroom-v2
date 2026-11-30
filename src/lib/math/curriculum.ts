@@ -185,35 +185,3 @@ export function getVolumesByStage(stage: SchoolStage): CatalogVolume[] {
 export function findVolume(volumeId: string): CatalogVolume | undefined {
   return MATH_CATALOG.find((v) => v.id === volumeId);
 }
-
-// ============================================================
-// 官方电子课本（国家中小学智慧教育平台 basic.smartedu.cn，人教社官方提供）
-// contentId 取自平台公开的教材索引（tch_material/part_*.json），2026-11 核对。
-// 九年级下册：平台当前条目未标注「根据2022年版课程标准修订」，可能仍是旧版，待平台上线新版后更新。
-// ============================================================
-
-const OFFICIAL_EBOOK_IDS: Record<string, string> = {
-  j7a: "540ac93d-67fc-4353-9e49-1ef20d02b5a4",
-  j7b: "81d65033-4cb1-4cf0-ae27-8c367c537c30",
-  j8a: "81264e9e-22bc-4289-8389-13b40433b5ba",
-  j8b: "e91a6f80-2a9a-4452-a47e-b9ec164156ff",
-  j9a: "937a48c1-de81-4cc6-91b2-617cd859de4b",
-  j9b: "ab188631-292c-455e-8082-e09a0ab4001c",
-  s1a: "6e764703-6e5e-4ea3-9462-34652c2678ef",
-  s1b: "d296fc79-8d47-4b18-862c-6df49adc2ce0",
-  s2a: "d0fd2c1f-6b4f-43f0-8229-de0a53b197df",
-  s2b: "99c1fb5b-d1e0-4238-90b9-a573ab84bf08",
-  s2c: "ffaba6c3-497d-47b0-b91a-784f43625507",
-};
-
-/** 平台上的版本可能不是新版教材的册别 */
-const OFFICIAL_EBOOK_MAY_BE_OLD = new Set(["j9b"]);
-
-export function getOfficialEbook(volumeId: string): { url: string; mayBeOldEdition: boolean } | null {
-  const id = OFFICIAL_EBOOK_IDS[volumeId];
-  if (!id) return null;
-  return {
-    url: `https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=${id}&catalogType=tchMaterial&subCatalog=tchMaterial`,
-    mayBeOldEdition: OFFICIAL_EBOOK_MAY_BE_OLD.has(volumeId),
-  };
-}

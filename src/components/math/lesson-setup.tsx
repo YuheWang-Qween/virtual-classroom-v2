@@ -19,7 +19,6 @@ import {
   STAGE_LABELS,
   getVolumesByStage,
   findVolume,
-  getOfficialEbook,
   type SchoolStage,
 } from "@/lib/math/curriculum";
 import { SCENES } from "@/lib/math/scenes";
@@ -27,6 +26,7 @@ import { checkTeachingGoal, GOAL_EXAMPLES } from "@/lib/math/text-check";
 import { COLLEGE_TEXTBOOKS, findCollegeTextbook } from "@/lib/math/college-catalog";
 import type { LessonContext, SceneId } from "@/lib/math/types";
 import { SceneIcon } from "@/components/math/scene-icon";
+import { getTextbookLink } from "@/lib/math/textbook-pages";
 
 const TOPIC_EXAMPLES = ["极限", "导数的定义", "一致连续", "线性无关", "特征值与特征向量", "条件概率"];
 
@@ -255,27 +255,12 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                 <p className="text-[11px] leading-snug" style={{ color: theme.mutedText }}>
                   {volume.edition} · 对照{CURRICULUM_STANDARDS[stage]}{STANDARD_VERIFIED[stage] ? "" : "（待核对）"}
                 </p>
-                {(() => {
-                  const ebook = getOfficialEbook(volume.id);
-                  if (!ebook) return null;
-                  return (
-                    <a
-                      href={ebook.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-testid="official-ebook"
-                      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all hover:shadow-sm"
-                      style={{ borderColor: `${theme.accentColor}55`, color: theme.accentColor, background: theme.accentLight }}
-                      title={ebook.mayBeOldEdition ? "平台目前提供的本册可能还不是新版教材" : "在国家中小学智慧教育平台打开本册官方电子课本"}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z" />
-                        <path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" />
-                      </svg>
-                      查看{volume.grade}{volume.volume}官方电子课本{ebook.mayBeOldEdition ? "（平台版本可能未更新）" : ""} ↗
-                    </a>
-                  );
-                })()}
+                <TextbookButton
+                  theme={theme}
+                  volumeId={volume.id}
+                  itemId={lesson?.id}
+                  label={lesson ? `查看教材 · ${lesson.title}` : `查看${volume.grade}${volume.volume}电子课本`}
+                />
               </div>
             )}
           </div>
@@ -338,9 +323,17 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                   />
                 </ThreeColumns>
                 {book && (
-                  <p className="text-[11px] leading-snug" style={{ color: theme.mutedText }}>
-                    {book.label}{section?.optional ? " · 本节为教材标 * 的选学内容" : ""}
-                  </p>
+                  <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <p className="text-[11px] leading-snug" style={{ color: theme.mutedText }}>
+                      {book.label}{section?.optional ? " · 本节为教材标 * 的选学内容" : ""}
+                    </p>
+                    <TextbookButton
+                      theme={theme}
+                      volumeId={book.id}
+                      itemId={section?.id}
+                      label={section ? `查看教材 · ${section.no} ${section.title}` : `查看${book.title}电子课本`}
+                    />
+                  </div>
                 )}
                 {section && section.subsections.length > 0 && (
                   <p className="text-xs leading-relaxed rounded-lg px-3 py-2" style={{ background: theme.accentLight, color: theme.bodyText }}>
@@ -506,6 +499,30 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
 }
 
 // ---------------------------------------------------------------- 小组件
+
+/** 打开电子课本（新标签页，跳到所选课时 / 节的起始页；需已登录） */
+function TextbookButton({ theme, volumeId, itemId, label }: { theme: ThemePreset; volumeId: string; itemId?: string; label: string }) {
+  const link = getTextbookLink(volumeId, itemId);
+  if (!link) return null;
+  return (
+    <a
+      href={link.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid="textbook-link"
+      className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all hover:shadow-sm max-w-full"
+      style={{ borderColor: `${theme.accentColor}55`, color: theme.accentColor, background: theme.accentLight }}
+      title={link.page ? `在新标签页打开电子课本，从第 ${link.page} 页开始` : "在新标签页打开电子课本"}
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+        <path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z" />
+        <path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" />
+      </svg>
+      <span className="truncate">{label}</span>
+      <span className="shrink-0">↗</span>
+    </a>
+  );
+}
 
 function StepTitle({ theme, title, hint, required }: { theme: ThemePreset; title: string; hint?: string; required?: boolean }) {
   return (

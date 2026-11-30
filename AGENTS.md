@@ -99,6 +99,7 @@
 | 14/15/16 发题 | `api/lesson-plan` 生成要点与备选题（AI 生成，需质量验收）；自备题粘贴；`api/recognize-question` 图片题识别（待单独验收） |
 | 18/22/23 复盘 | `api/end-class` 报告增加知识点覆盖与遗漏、育人目标落实、选题匹配观察（大学场景为追问应对情况） |
 
+- 电子课本：12 册教材 PDF 放在 `content/textbooks/`（不在 `public/`，不能直接下载），经 `GET /api/textbook/[volumeId]` 登录后读取，支持 Range；`lib/math/textbook-pages.ts` 记录每个课时 / 节的起始页，开课页「查看教材」按钮新标签页打开并跳到 `#page=N`。教材由项目方提供并声明拥有使用授权
 - 课堂背景视频按场景切换（`SCENES[scene].classroomVideo`）：中学数学 `public/classroom-middle.mp4`，大学数学 `public/classroom-college.mp4`
 - 学生不再对每句话抢答：讲授中默认不插话，有疑问举手等待点名
 - 本地无 Coze 凭证时所有 AI 接口不可用，只能验证界面；AI 行为需部署到 Coze 后实测
