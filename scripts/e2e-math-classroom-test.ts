@@ -186,6 +186,39 @@ async function main(): Promise<void> {
   await readerRes.body?.cancel();
   check('内置阅读器页面登录可访问', readerRes.status === 200 || readerRes.status === 307);
 
+  // ---------- 0.6 对应课标摘录 ----------
+  console.log('\n步骤 0.6：对应课标 POST /api/standard-context');
+  const stdRes = await postJson('/api/standard-context', cookie, {
+    lesson: {
+      scene: 'middle',
+      stage: 'junior',
+      volumeId: 'j9a',
+      volumeLabel: '人教版 2024 九年级上册',
+      unitTitle: '综合与实践 高铁列车运行中的数量关系',
+      lessonTitle: '综合与实践 高铁列车运行中的数量关系',
+      title: '综合与实践 高铁列车运行中的数量关系',
+    },
+  });
+  const stdData = stdRes.status === 200 ? (JSON.parse(stdRes.body) as { title: string | null; text: string | null }) : null;
+  check('课标接口返回 200', stdRes.status === 200);
+  check(
+    '返回课标标题与摘录（含内容要求/核心素养）',
+    Boolean(stdData?.title && stdData?.text && stdData.text.includes('内容要求') && stdData.text.includes('核心素养')),
+    stdData?.title ?? '无',
+  );
+  const stdCollegeRes = await postJson('/api/standard-context', cookie, {
+    lesson: { scene: 'college', collegeEntry: 'topic', topic: '极限', title: '极限' },
+  });
+  const stdCollegeData = stdCollegeRes.status === 200 ? (JSON.parse(stdCollegeRes.body) as { text: string | null }) : null;
+  check('大学场景无课标返回 null', stdCollegeRes.status === 200 && stdCollegeData?.text === null);
+  const stdAnonRes = await fetch(`${BASE_URL}/api/standard-context`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lesson: { scene: 'middle', title: 'x' } }),
+  });
+  await stdAnonRes.body?.cancel();
+  check('未登录访问返回 401', stdAnonRes.status === 401);
+
   // ---------- 1. 公式板书 ----------
   console.log('\n步骤 1：公式板书 POST /api/board');
   const boardRes = await postJson('/api/board', cookie, {

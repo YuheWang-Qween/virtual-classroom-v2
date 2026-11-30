@@ -12,6 +12,13 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { ThemePreset } from "@/lib/theme";
 import {
   CURRICULUM_STANDARDS,
@@ -58,6 +65,12 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   // ---- 通用 ----
   const [notes, setNotes] = useState("");
   const [notesOpen, setNotesOpen] = useState(false);
+  // ---- 对应课标弹窗 ----
+  const [standardOpen, setStandardOpen] = useState(false);
+  const [standardLoading, setStandardLoading] = useState(false);
+  const [standardTitle, setStandardTitle] = useState<string | null>(null);
+  const [standardText, setStandardText] = useState<string | null>(null);
+  const [standardError, setStandardError] = useState<string | null>(null);
 
   const volumes = useMemo(() => getVolumesByStage(stage), [stage]);
   const volume = findVolume(volumeId);
@@ -135,6 +148,46 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   };
 
   const inputStyle = { background: theme.inputBg, borderColor: theme.inputBorder, color: theme.bodyText };
+
+  /** 拉取当前课时对应的课标原文摘录并打开弹窗 */
+  const openStandardDialog = async () => {
+    setStandardOpen(true);
+    setStandardLoading(true);
+    setStandardError(null);
+    setStandardText(null);
+    setStandardTitle(null);
+    try {
+      const lessonPayload = {
+        scene: "middle" as const,
+        stage,
+        volumeId: volume?.id,
+        volumeLabel: volume ? `${volume.edition} ${volume.grade}${volume.volume}` : undefined,
+        unitTitle: unit?.title,
+        lessonTitle: lesson?.title,
+        title: lesson?.title ?? "",
+      };
+      const res = await fetch("/api/standard-context", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lesson: lessonPayload }),
+      });
+      const data = (await res.json()) as { title: string | null; text: string | null; error?: string };
+      if (!res.ok) {
+        setStandardError(data.error ?? "获取课标失败，请稍后重试");
+        return;
+      }
+      if (!data.text) {
+        setStandardError("未匹配到对应课标，请检查所选课时");
+        return;
+      }
+      setStandardTitle(data.title);
+      setStandardText(data.text);
+    } catch {
+      setStandardError("网络异常，获取课标失败");
+    } finally {
+      setStandardLoading(false);
+    }
+  };
 
   return (
     <div className="flex flex-col gap-5 min-h-0 flex-1" data-testid="setup-wizard" data-step={wizardStep}>
@@ -390,7 +443,18 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
 
             {scene === "middle" ? (
               <div className="space-y-2">
-                <StepTitle theme={theme} title="这节课希望学生发展什么能力？" required />
+                <div className="flex items-start justify-between gap-3">
+                  <StepTitle theme={theme} title="这节课希望学生发展什么能力？" required />
+                  <button
+                    type="button"
+                    onClick={openStandardDialog}
+                    className="shrink-0 rounded-lg border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-80"
+                    style={{ borderColor: `${theme.accentColor}4D`, color: theme.accentColor }}
+                    aria-label="查看本节课对应的课标原文摘录"
+                  >
+                    对应课标 ↗
+                  </button>
+                </div>
                 <Textarea
                   id="setup-goal"
                   value={goal}
@@ -491,11 +555,53 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
           </button>
         )}
       </div>
+
+      {/* 对应课标弹窗 */}
+      <Dialog open={standardOpen} onOpenChange={setStandardOpen}>
+        <DialogContent className="flex h-[88vh] max-h-[88vh] w-[min(860px,94vw)] flex-col overflow-hidden sm:max-w-[860px]">
+          <DialogHeader>
+            <DialogTitle className="text-left">{standardTitle ?? "对应课标"}</DialogTitle>
+            <DialogDescription className="text-left">
+              本节课对应的课标原文摘录（内容要求、学业要求、教学提示与核心素养），可作为书写育人目标的依据。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto pr-2" style={{ scrollbarWidth: "thin" }}>
+            {standardLoading ? (
+              <p className="py-10 text-center text-sm" style={{ color: theme.mutedText }}>正在获取课标…</p>
+            ) : standardError ? (
+              <p className="py-10 text-center text-sm" style={{ color: "#DC2626" }}>{standardError}</p>
+            ) : standardText ? (
+              parseStandardSections(standardText).map((sec) => (
+                <section key={sec.heading} className="mb-5">
+                  <h4 className="mb-1.5 text-sm font-bold" style={{ color: theme.accentColor }}>{sec.heading}</h4>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed" style={{ color: theme.bodyText }}>{sec.body}</p>
+                </section>
+              ))
+            ) : null}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
 // ---------------------------------------------------------------- 小组件
+
+/** 解析课标摘录（### 节标题 + 正文）为分段结构 */
+function parseStandardSections(text: string): Array<{ heading: string; body: string }> {
+  const out: Array<{ heading: string; body: string }> = [];
+  let current: { heading: string; body: string } | null = null;
+  for (const line of text.split("\n")) {
+    if (line.startsWith("### ")) {
+      if (current) out.push(current);
+      current = { heading: line.slice(4).trim(), body: "" };
+    } else if (current) {
+      current.body += (current.body ? "\n" : "") + line;
+    }
+  }
+  if (current) out.push(current);
+  return out.filter((s) => s.heading);
+}
 
 /** 打开电子课本（新标签页，跳到所选课时 / 节的起始页；需已登录） */
 function TextbookButton({ theme, volumeId, itemId, label }: { theme: ThemePreset; volumeId: string; itemId?: string; label: string }) {
