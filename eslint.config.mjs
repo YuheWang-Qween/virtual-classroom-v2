@@ -46,6 +46,8 @@ const eslintConfig = defineConfig([
     'dist/**',
     // Script files (CommonJS):
     'scripts/**/*.js',
+    // Vendored minified assets (pdf.js worker):
+    'public/pdf.worker.min.mjs',
   ]),
 ]);
 
