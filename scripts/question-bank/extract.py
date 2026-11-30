@@ -17,11 +17,11 @@
   - 依赖：PyMuPDF（fitz）、Pillow
 """
 
+import argparse
 import io
 import json
 import os
 import re
-import sys
 
 import fitz  # PyMuPDF
 from PIL import Image
@@ -30,6 +30,13 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 TEXTBOOK_DIR = os.path.join(ROOT, "content", "textbooks")
 OUT_DIR = os.path.join(ROOT, "content", "question-bank")
 TEXT_BOOKS = ["j7a", "j7b", "j8a", "j8b", "j9a", "s1a", "s1b", "s2a", "s2b", "s2c"]
+LEGACY_BOOKS = {"j7a", "s1a"}
+SECTION_BREAKS = {
+    "j7b": {119: 50},
+    "j8a": {61: 50},
+    "j8b": {104: 262},
+    "j9a": {173: 50},
+}
 
 FW = str.maketrans("０１２３４５６７８９．（）＋－＝＜＞，：；？！", "0123456789.()+-=<>,:;?!")
 LOWER = "犪犫犮犱犲犳犵犺犻犼犽犾犿狀狅狆狇狉狊狋狌狏狑狓狔狕"
@@ -37,6 +44,8 @@ UPPER = "犃犅犆犇犈犉犌犎犐犑犓犔犕犖犗犘犙犚犛犜犝犞犠�
 SYMBOLS = {c: chr(ord("a") + i) for i, c in enumerate(LOWER)}
 SYMBOLS.update({c: chr(ord("A") + i) for i, c in enumerate(UPPER)})
 SYMBOLS.update({"槡": "√", "": ".", "": "*"})
+CAPTION = re.compile(r"\(\s*第\s*(\d{1,2})\s*题\s*\)")
+TEXT_FLAGS = fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES
 
 # 标签字体中的乱码 → 栏目名（同一套教材通用）
 LABELS = {
@@ -93,7 +102,7 @@ def clean(text: str) -> str:
 def page_lines(page):
     """页面上的文本行：(y0, y1, x0, x1, 文本, 字体, 字号)。"""
     lines = []
-    for block in page.get_text("dict")["blocks"]:
+    for block in page.get_text("dict", flags=TEXT_FLAGS)["blocks"]:
         for line in block.get("lines", []):
             spans = [s for s in line["spans"] if s["text"].strip()]
             if not spans:
@@ -154,15 +163,16 @@ def lesson_for(page_no, lessons):
     return hit
 
 
-def render_regions(doc, regions, x0, x1, dpi=130, mask=()):
+def render_regions(doc, regions, x0=None, x1=None, dpi=130, mask=()):
     """把一道题跨页的若干区域渲染并竖直拼接成一张图；mask 中的文字行（其他题目）涂白。"""
     from PIL import ImageDraw
     scale = dpi / 72
     parts = []
-    for pno, y0, y1 in regions:
+    for pno, y0, y1, *horizontal in regions:
         if y1 - y0 < 6:
             continue
-        clip = fitz.Rect(x0, y0 - 2, x1, y1 + 2)
+        left, right = horizontal or (x0, x1)
+        clip = fitz.Rect(left, y0 - 2, right, y1 + 2)
         pix = doc[pno].get_pixmap(dpi=dpi, clip=clip)
         im = Image.open(io.BytesIO(pix.tobytes("png"))).convert("RGB")
         draw = ImageDraw.Draw(im)
@@ -183,14 +193,116 @@ def render_regions(doc, regions, x0, x1, dpi=130, mask=()):
     return buf.getvalue()
 
 
-def extract_book(vid, catalog):
+def section_number(line):
+    if line["font"].startswith(("E-HZ", "E-F59")) and line["size"] >= 24:
+        return re.match(r"^\*?(\d+\.\d+(?:\.\d+)?)(?!\d)", line["text"])
+    return None
+
+
+def lesson_at_group(page_no, marker, pages, lessons, set_no):
+    if set_no:
+        matches = [lesson for lesson in lessons if lesson["page"] <= page_no and (
+            lesson["title"].split()[0] == set_no or lesson["title"].startswith(f"{set_no}.")
+        )]
+        if matches:
+            return matches[-1]
+    prior = lesson_for(page_no - 1, lessons)
+    on_page = [lesson for lesson in lessons if lesson["page"] == page_no]
+    for lesson in on_page:
+        number = lesson["title"].split()[0]
+        headings = [line for line in pages[page_no - 1]["lines"] if (match := section_number(line)) and match[1] == number]
+        if not headings or headings[0]["y0"] < marker["y0"]:
+            prior = lesson
+    return prior
+
+
+def next_item_number(line, active, page_no, width):
+    starred = line["text"].startswith("*")
+    if (not starred and not line["font"].startswith("E-BZ")) or line["x0"] >= width * 0.2:
+        return None
+    match = re.match(r"^\*?\s*([1-9]\d?)\.", line["text"])
+    if not match or int(match[1]) != active["nextNum"]:
+        return None
+    if active.get("page") == page_no and abs(line["x0"] - active["x"]) > 4 and not starred:
+        if not (active["kind"] == "练习" and 14 < line["x0"] - active["x"] < 23 and len(line["text"]) >= 10):
+            return None
+    return int(match[1])
+
+
+def page_captions(page):
+    captions = []
+    for block in page.get_text("rawdict", flags=TEXT_FLAGS)["blocks"]:
+        for line in block.get("lines", []):
+            chars = [char for span in line["spans"] for char in span["chars"]]
+            text = "".join(char["c"] for char in chars).translate(FW)
+            for match in CAPTION.finditer(text):
+                boxes = [char["bbox"] for char in chars[match.start():match.end()]]
+                captions.append((int(match[1]), fitz.Rect(min(b[0] for b in boxes), min(b[1] for b in boxes),
+                                                          max(b[2] for b in boxes), max(b[3] for b in boxes))))
+    return captions
+
+
+def figure_region(page, caption, neighbors, lines):
+    center = (caption.x0 + caption.x1) / 2
+    width = page.rect.width
+    left, right = max(30, center - width * 0.26), min(width - 30, center + width * 0.26)
+    top = max(40, caption.y0 - 160)
+    for other in neighbors:
+        other_center = (other.x0 + other.x1) / 2
+        if abs(other.y0 - caption.y0) < 9 and abs(center - other_center) > 10:
+            if other_center < center:
+                left = max(left, (other_center + center) / 2)
+            else:
+                right = min(right, (other_center + center) / 2)
+        elif other.y1 < caption.y0 and abs(other_center - center) < width * 0.13:
+            top = max(top, other.y1 - 3)
+    for line in lines:
+        if (line["x0"] + 9 < center < line["x1"] - 9 and line["y1"] < caption.y0 - 12
+                and line["size"] >= 19 and len(line["text"]) >= 9
+                and line["font"].startswith(("E-BZ", "SSJ", "H-SS", "FSJ")) and not CAPTION.search(line["text"])):
+            top = max(top, line["y1"] - 3)
+    if caption.y0 - top < 14:
+        return None
+    return [page.number, top, caption.y1, left, right]
+
+
+def supplement_figures(doc, pages, items, regions_by_item):
+    by_page = {}
+    for index, item in enumerate(items):
+        for pno in range(max(0, item["page"] - 2), max(region[0] for region in item["regions"]) + 1):
+            by_page.setdefault(pno, []).append((index, item))
+    extras = {}
+    for pno, candidates in by_page.items():
+        lines = pages[pno]["lines"]
+        if not any(CAPTION.search(line["text"]) for line in lines):
+            continue
+        captions = page_captions(doc[pno])
+        for number, caption in captions:
+            group = max((item["group"] for _, item in candidates if item["group"] <= (pno, caption.y0)), default=None)
+            targets = [(index, item) for index, item in candidates if item["group"] == group and item["num"] == number]
+            if not targets:
+                continue
+            index, item = targets[0]
+            if abs(item["page"] - 1 - pno) > 1:
+                continue
+            region = figure_region(doc[pno], caption, [box for _, box in captions], lines)
+            if not region:
+                continue
+            contained = any(source[0] == pno and source[1] <= region[1] + 7 and source[2] >= caption.y1 - 4
+                            for source in regions_by_item[index])
+            if not contained:
+                extras.setdefault(index, []).append(region)
+    return extras
+
+
+def extract_book(vid, catalog, out_dir=OUT_DIR, index_only=False):
     doc = fitz.open(os.path.join(TEXTBOOK_DIR, f"{vid}.pdf"))
-    lessons = next(v for v in catalog if v["id"] == vid)["lessons"]
-    first_page = min(l["page"] for l in lessons if l["page"])
-    img_dir = os.path.join(OUT_DIR, "img", vid)
-    os.makedirs(img_dir, exist_ok=True)
-    for f in os.listdir(img_dir):
-        os.remove(os.path.join(img_dir, f))
+    lessons = [lesson for volume in catalog if volume["id"] == vid for lesson in volume["lessons"] if lesson["page"]]
+    first_page = min(lesson["page"] for lesson in lessons)
+    expanded = vid not in LEGACY_BOOKS
+    img_dir = os.path.join(out_dir, "img", vid)
+    if not index_only:
+        os.makedirs(img_dir, exist_ok=True)
 
     pages = []
     for pno in range(len(doc)):
@@ -218,7 +330,9 @@ def extract_book(vid, catalog):
     for pno in range(first_page - 1, len(doc)):
         pg = pages[pno]
         # 跨页续题：上一题在新页从正文顶部开始（一道题最多跨 2 页，防止漏判结束时一直延续）
-        if current is not None:
+        if current is not None and expanded:
+            current["regions"].append([pno, pg["top"], pg["bottom"]])
+        elif current is not None:
             first = pg["lines"][0] if pg["lines"] else None
             # 新页第一行须像本题的延续（下一题号，或在题号列 / 续行列），否则题组已在上一页结束
             looks_continued = first is not None and (
@@ -229,19 +343,25 @@ def extract_book(vid, catalog):
                 active = None
             else:
                 current["regions"].append([pno, pg["top"], pg["bottom"]])
+        section_break = SECTION_BREAKS.get(vid, {}).get(pno + 1)
         for l in pg["lines"]:
             raw, text = l["raw"], l["text"]
+            if section_break is not None and l["y0"] >= section_break:
+                break
             label = LABELS.get(raw)
             set_match = SET_START.match(text)
-            glyph_set = decode_set_glyph(raw) if l["font"].startswith("FZLTZHJW") else None
+            glyph_set = decode_set_glyph(raw.removeprefix("ܭ˸ᮥ") if expanded else raw) if l["font"].startswith("FZLTZHJW") else None
             is_stop = (
                 raw in STOP_LABELS
                 or (is_other_banner(l, raw) and not glyph_set)
                 or "人民教育出版社" in text or "电子邮箱" in text
                 or (STOP_WORDS.match(text) and len(text) <= 14 and l["x0"] < pg["w"] * 0.45)
                 or CHAPTER.match(text)
+                or (expanded and raw == "ᦊѬ˗ᔮ ឈ ጊ")
+                or (expanded and (section_number(l) or (l["font"].startswith("E-HZ") and l["size"] >= 24 and ITEM_START.match(text))))
                 or (SECTION_HEAD.match(text) and l["size"] >= 26)
-                or (active is not None and is_body_text(l) and not set_match)
+                or (active is not None and is_body_text(l) and not set_match and (not expanded or l["x0"] < pg["w"] * 0.22))
+                or (expanded and re.match(r"^例\s*\d", text) and l["x0"] < pg["w"] * 0.22)
             )
             if label == "练习" or set_match or glyph_set:
                 close_item(pno, l["y0"] - 2)
@@ -253,7 +373,10 @@ def extract_book(vid, catalog):
                 else:
                     kind = "习题" if set_match.group(1).replace(" ", "") == "习题" else "复习参考题"
                     set_no = set_match.group(2)
-                active = {"kind": kind, "setNo": set_no, "tier": None}
+                active = {"kind": kind, "setNo": set_no, "tier": None, "nextNum": 1, "group": (pno, l["y0"])}
+                if expanded:
+                    les = lesson_at_group(pno + 1, l, pages, lessons, set_no)
+                    active["lessonId"] = les["id"] if les else None
                 continue
             if label in ("复习巩固", "综合运用", "拓广探索") and active:
                 close_item(pno, l["y0"] - 2)
@@ -265,39 +388,48 @@ def extract_book(vid, catalog):
                 continue
             if active is None:
                 continue
-            if current is not None and current["lines"]:
+            if not expanded and current is not None and current["lines"]:
                 prev = current["lines"][-1]
                 gap_has_figure = any(fy0 < l["y0"] and fy1 > prev[2] for _, fy0, _, fy1 in figures[pno])
                 if prev[0] == pno and l["y0"] - prev[2] > GAP_STOP and not gap_has_figure:
                     close_item()
                     active = None
                     continue
-            m = ITEM_START.match(text)
-            if not m and current is not None:
-                loose = ITEM_START_LOOSE.match(text)
-                if loose and int(loose.group(1)) == current["num"] + 1 and abs(l["x0"] - current["x"]) < 4:
-                    m = loose
-            # 题号须在正文左侧（排除表格、图中的数字）
-            if m and l["x0"] < pg["w"] * 0.3:
+            if expanded:
+                num = next_item_number(l, active, pno, pg["w"])
+            else:
+                m = ITEM_START.match(text)
+                if not m and current is not None:
+                    loose = ITEM_START_LOOSE.match(text)
+                    if loose and int(loose.group(1)) == current["num"] + 1 and abs(l["x0"] - current["x"]) < 4:
+                        m = loose
+                num = int(m.group(1)) if m and l["x0"] < pg["w"] * 0.3 else None
+            if num is not None:
                 close_item(pno, l["y0"] - 2, by_next=True)
-                les = lesson_for(pno + 1, lessons)
+                if expanded:
+                    lesson_id = active["lessonId"]
+                    if not text.startswith("*") or active.get("page") != pno:
+                        active.update(x=l["x0"], page=pno)
+                    active["nextNum"] = num + 1
+                else:
+                    les = lesson_for(pno + 1, lessons)
+                    lesson_id = les["id"] if les else None
                 current = {
-                    "kind": active["kind"], "setNo": active["setNo"], "tier": active["tier"], "num": int(m.group(1)),
-                    "page": pno + 1, "lessonId": les["id"] if les else None, "regions": [[pno, l["y0"], pg["bottom"]]], "texts": [], "lines": [], "x": l["x0"],
+                    "kind": active["kind"], "setNo": active["setNo"], "tier": active["tier"], "num": num,
+                    "page": pno + 1, "lessonId": lesson_id, "regions": [[pno, l["y0"], pg["bottom"]]], "texts": [], "lines": [], "x": l["x0"], "group": active["group"],
                 }
             if current is not None:
                 if len(current["lines"]) == 1 and "cx" not in current:
                     current["cx"] = l["x0"]  # 续行（第二行）缩进位置
                 current["texts"].append(text)
                 current["lines"].append((pno, l["y0"], l["y1"], l["x0"], l["x1"]))
-        # 一页结束：没有续题标记时，题目保持到下一页继续
+        if section_break is not None:
+            close_item(pno, section_break)
+            active = None
     close_item()
 
-    # 生成题目记录与截图
-    out = []
-    for idx, it in enumerate(items, 1):
-        x0 = 30
-        x1 = pages[it["regions"][0][0]]["w"] - 30
+    regions_by_item = []
+    for it in items:
         regions = []
         n = len(it["regions"])
         for k, (pno, y0, y_end) in enumerate(it["regions"]):
@@ -312,34 +444,61 @@ def extract_book(vid, catalog):
             else:
                 # 题组最后一题 / 跨页前段：只到本题文字末尾 + 旁边或紧接其下的插图
                 bottom = extend_with_figures(figures[pno], top, text_bottom, pages[pno]["bottom"])
+            if expanded and pno + 1 in SECTION_BREAKS.get(vid, {}):
+                bottom = min(bottom, SECTION_BREAKS[vid][pno + 1] + 2)
             regions.append([pno, top, bottom])
+        regions_by_item.append(regions)
+
+    extra_figures = supplement_figures(doc, pages, items, regions_by_item) if expanded and not index_only else {}
+    out = []
+    for index, (it, regions) in enumerate(zip(items, regions_by_item)):
+        x0 = 30
+        x1 = pages[it["regions"][0][0]]["w"] - 30
+        figures_for_item = extra_figures.get(index, [])
         # 区域内属于其他题目的文字涂白（插图较高时会带到下一题开头）
-        others = [ln for o in items if o is not it for ln in o["lines"] if any(ln[0] == r[0] and r[1] - 1 <= ln[1] <= r[2] for r in regions)]
-        img = render_regions(doc, regions, x0, x1, mask=others)
-        if img is None:
-            continue
-        qid = f"{vid}-{idx:04d}"
-        with open(os.path.join(img_dir, f"{qid}.webp"), "wb") as f:
-            f.write(img)
+        qid = f"{vid}-{index + 1:04d}"
+        if not index_only:
+            others = [ln for o in items if o is not it for ln in o["lines"] if any(ln[0] == r[0] and r[1] - 1 <= ln[1] <= r[2] for r in regions)]
+            img = render_regions(doc, regions + figures_for_item, x0, x1, mask=others)
+            if img is None:
+                raise ValueError(f"{qid}: empty crop at page {it['page']}")
+            with open(os.path.join(img_dir, f"{qid}.webp"), "wb") as output:
+                output.write(img)
         text = "\n".join(it["texts"])
         text = re.sub(r"\(第\s*\d+\s*题\)", "", text)
-        text = re.sub(r"^\d{1,2}\.\s*", "", text).strip()
+        text = re.sub(r"^\*?\s*\d{1,2}\.\s*", "", text).strip()
         out.append({
             "id": qid, "kind": it["kind"], "setNo": it["setNo"], "tier": it["tier"], "num": it["num"],
             "page": it["page"], "lessonId": it["lessonId"], "text": text,
-            "hasFigure": bool(re.search(r"如图|图\s*\d|下图|右图|表\s*\d|下表", text)),
+            "hasFigure": bool(figures_for_item or re.search(r"如图|图\s*\d|下图|右图|表\s*\d|下表", text)),
         })
-    with open(os.path.join(OUT_DIR, f"{vid}.json"), "w", encoding="utf-8") as f:
+    if not index_only:
+        keep = {f"{question['id']}.webp" for question in out}
+        for file_name in os.listdir(img_dir):
+            if re.fullmatch(rf"{re.escape(vid)}-\d{{4}}\.webp", file_name) and file_name not in keep:
+                os.remove(os.path.join(img_dir, file_name))
+    with open(os.path.join(out_dir, f"{vid}.json"), "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=0)
     return out
 
 
 def main():
-    catalog = json.load(open(sys.argv[1], encoding="utf-8"))
-    books = sys.argv[2:] or TEXT_BOOKS
-    os.makedirs(OUT_DIR, exist_ok=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("catalog")
+    parser.add_argument("books", nargs="*", metavar="book")
+    parser.add_argument("--out", default=OUT_DIR)
+    parser.add_argument("--index-only", action="store_true")
+    args = parser.parse_intermixed_args()
+    with open(args.catalog, encoding="utf-8") as source:
+        catalog = json.load(source)
+    books = args.books or TEXT_BOOKS
+    if any(book not in TEXT_BOOKS for book in books):
+        parser.error(f"Supported books: {', '.join(TEXT_BOOKS)}")
+    if args.index_only and os.path.abspath(args.out) == OUT_DIR:
+        parser.error("--index-only requires a separate --out directory")
+    os.makedirs(args.out, exist_ok=True)
     for vid in books:
-        qs = extract_book(vid, catalog)
+        qs = extract_book(vid, catalog, args.out, args.index_only)
         kinds = {}
         for q in qs:
             kinds[q["kind"]] = kinds.get(q["kind"], 0) + 1

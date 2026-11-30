@@ -1,0 +1,41 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { findCollegeTextbook } from "@/lib/math/college-catalog";
+import { findVolume } from "@/lib/math/curriculum";
+import type { SceneId, TextbookExercise } from "@/lib/math/types";
+
+const QUESTION_BANK_DIR = path.join(process.cwd(), "content", "question-bank");
+
+export function getTextbookExerciseCatalog(volumeId: string): { scene: SceneId; chapters: string[][] } | null {
+  const volume = findVolume(volumeId);
+  if (volume) return { scene: "middle", chapters: volume.units.map((unit) => unit.lessons.map((lesson) => lesson.id)) };
+  const book = findCollegeTextbook(volumeId);
+  if (book) return { scene: "college", chapters: book.chapters.map((chapter) => chapter.sections.map((section) => section.id)) };
+  return null;
+}
+
+async function readOptionalFile(filePath: string): Promise<Buffer | null> {
+  try {
+    return await readFile(filePath);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+export async function readTextbookExercises(volumeId: string): Promise<TextbookExercise[] | null> {
+  if (!getTextbookExerciseCatalog(volumeId)) return null;
+  const data = await readOptionalFile(path.join(QUESTION_BANK_DIR, `${volumeId}.json`));
+  return data ? (JSON.parse(data.toString("utf8")) as TextbookExercise[]) : null;
+}
+
+export async function readTextbookExerciseImage(volumeId: string, questionId: string): Promise<Buffer | null> {
+  if (!questionId.startsWith(`${volumeId}-`) || !/^\d{4}$/.test(questionId.slice(volumeId.length + 1))) return null;
+  const questions = await readTextbookExercises(volumeId);
+  if (!questions?.some((question) => question.id === questionId)) return null;
+  return readOptionalFile(path.join(QUESTION_BANK_DIR, "img", volumeId, `${questionId}.webp`));
+}
+
+export function textbookExerciseImageDataUrl(image: Buffer): string {
+  return `data:image/webp;base64,${image.toString("base64")}`;
+}

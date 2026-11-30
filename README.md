@@ -38,6 +38,26 @@ pnpm build
 
 > AI 能力依赖 `coze-coding-dev-sdk` 的运行时凭据环境。在扣子编程沙箱中开箱即用；本地运行需自行配置对应环境变量。
 
+## 教材习题
+
+「发题区 → 教材习题」覆盖内置的 11 册中学数学教材和大学《常微分方程（第四版）》。中学试讲或大学从教材目录开课时，可以按本课或本章选题；大学自拟知识点不显示教材题。题面以登录后可查看的教材原图为准。AI 参考答案按需生成，仅供讲授者核对，不会随题发给虚拟学生。
+
+维护题库（需 PyMuPDF 和 Pillow）：
+
+```bash
+pnpm exec tsx scripts/question-bank/dump-catalog.ts > /tmp/qb-catalog.json
+python3 scripts/question-bank/extract.py /tmp/qb-catalog.json --out /tmp/qb-review j7b j8a j8b j9a s1b s2a s2b s2c
+xcrun swiftc -O scripts/question-bank/ocr.swift -o /tmp/textbook-ocr
+/tmp/textbook-ocr content/textbooks/j9b.pdf 5 132 > /tmp/j9b-ocr.json
+/tmp/textbook-ocr content/textbooks/ode4.pdf 12 236 > /tmp/ode4-ocr.json
+python3 scripts/question-bank/scan.py /tmp/qb-catalog.json j9b /tmp/j9b-ocr.json --out /tmp/qb-review
+python3 scripts/question-bank/scan.py /tmp/qb-catalog.json ode4 /tmp/ode4-ocr.json --out /tmp/qb-review
+```
+
+OCR 仅生成索引，扫描册题组范围、题号补正及补充图形位置见 `scripts/question-bank/scan-layout.json`；坐标为从 PDF 页左上角起算的千分比。题库输出按册保存至 `content/question-bank`，去掉 `--out` 会重写所选册别的索引和题图。建议在临时目录核对题号与裁图后再更新；部署不需要 OCR 工具。
+
+题库接口回归测试：`pnpm exec tsx --test scripts/question-bank/textbook-exercises.test.ts`，不依赖真实账号或 AI 凭据。
+
 ## 超星登录配置
 
 应用使用超星 OAuth 验证身份，并通过 Supabase Auth 保存登录态。学生可直接进入超星登录；教师需先输入服务端校验的教师口令，再进入超星登录。登录身份保存在可信的 `app_metadata.app_role` 中。

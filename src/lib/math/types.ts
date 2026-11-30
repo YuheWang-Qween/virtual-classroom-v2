@@ -11,9 +11,11 @@ export type SceneId = "middle" | "college";
 /** 开课时确定的课时/知识点上下文 */
 export interface LessonContext {
   scene: SceneId;
-  /** 中学：学段 / 册 / 单元 / 课时 */
+  /** 中学学段 */
   stage?: SchoolStage;
+  /** 选自教材时的册别与课时 / 大学节 */
   volumeId?: string;
+  lessonId?: string;
   /** 如「人教版（2024）七年级上册」 */
   volumeLabel?: string;
   unitTitle?: string;
@@ -50,7 +52,13 @@ export interface LessonBlueprint {
   exercises: CandidateExercise[];
 }
 
-export type ExerciseSource = "bank" | "custom" | "image";
+export type ExerciseSource = "bank" | "textbook" | "custom" | "image";
+
+export interface ExercisePrompt {
+  text: string;
+  purpose?: string;
+  textbookQuestionId?: string;
+}
 
 export interface CandidateExercise {
   id: string;
@@ -59,13 +67,22 @@ export interface CandidateExercise {
   keyPoint?: string;
 }
 
-/** 已发给虚拟学生的题目 */
-export interface SentExercise {
+export interface TextbookExercise {
   id: string;
+  kind: string;
+  setNo: string | null;
+  tier: string | null;
+  num: number;
+  page: number;
+  lessonId: string | null;
   text: string;
+  hasFigure: boolean;
+}
+
+/** 已发给虚拟学生的题目 */
+export interface SentExercise extends ExercisePrompt {
+  id: string;
   source: ExerciseSource;
-  /** 中学：逐题选题用意（必填） */
-  purpose?: string;
   answer?: string;
   sentAt: number;
 }

@@ -8,21 +8,20 @@
 
 import { useRef, useState } from "react";
 import type { ThemePreset } from "@/lib/theme";
-import type { ExerciseSource, LessonBlueprint, SceneId, SentExercise } from "@/lib/math/types";
+import type { ExercisePrompt, ExerciseSource, LessonBlueprint, LessonContext, SentExercise, TextbookExercise } from "@/lib/math/types";
 import { checkExercisePurpose } from "@/lib/math/text-check";
 import { MathText } from "@/components/math/math-text";
+import { TextbookExercisePicker, textbookExerciseLabel } from "@/components/math/textbook-exercise-picker";
 
-export interface ExerciseDraft {
-  text: string;
+export interface ExerciseDraft extends ExercisePrompt {
   source: ExerciseSource;
-  purpose?: string;
   answer?: string;
   bankId?: string;
 }
 
 interface ExercisePanelProps {
   theme: ThemePreset;
-  scene: SceneId;
+  lesson: LessonContext;
   blueprint: LessonBlueprint | null;
   blueprintStatus: "idle" | "loading" | "ready" | "error";
   onRetryBlueprint: () => void;
@@ -31,7 +30,7 @@ interface ExercisePanelProps {
   onSend: (draft: ExerciseDraft) => void;
 }
 
-type Tab = "bank" | "custom" | "image";
+type Tab = "bank" | "textbook" | "custom" | "image";
 
 const MAX_IMAGE_EDGE = 1600;
 
@@ -62,7 +61,7 @@ async function compressImage(file: File): Promise<string> {
 
 export function ExercisePanel({
   theme,
-  scene,
+  lesson,
   blueprint,
   blueprintStatus,
   onRetryBlueprint,
@@ -71,7 +70,9 @@ export function ExercisePanel({
   onSend,
 }: ExercisePanelProps) {
   const [tab, setTab] = useState<Tab>("bank");
+  const [textbookOpened, setTextbookOpened] = useState(false);
   const [selectedBankId, setSelectedBankId] = useState<string | null>(null);
+  const [selectedTextbook, setSelectedTextbook] = useState<TextbookExercise | null>(null);
   const [openAnswerId, setOpenAnswerId] = useState<string | null>(null);
   const [customText, setCustomText] = useState("");
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
@@ -82,21 +83,26 @@ export function ExercisePanel({
   const [purposeError, setPurposeError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const needPurpose = scene === "middle";
+  const needPurpose = lesson.scene === "middle";
+  const hasTextbook = Boolean(lesson.volumeId && lesson.lessonId) && (needPurpose || lesson.collegeEntry === "catalog");
+  const tabs: Array<[Tab, string]> = [["bank", "备选题"], ["custom", "自备题"], ["image", "图片题"]];
+  if (hasTextbook) tabs.splice(1, 0, ["textbook", "教材习题"]);
   const bankItem = blueprint?.exercises.find((e) => e.id === selectedBankId) ?? null;
 
-  const currentDraft: ExerciseDraft | null =
-    tab === "bank"
-      ? bankItem
-        ? { text: bankItem.text, answer: bankItem.answer, source: "bank", bankId: bankItem.id }
-        : null
-      : tab === "custom"
-        ? customText.trim()
-          ? { text: customText.trim(), source: "custom" }
-          : null
-        : imageText.trim()
-          ? { text: imageText.trim(), source: "image" }
-          : null;
+  let currentDraft: ExerciseDraft | null = null;
+  if (tab === "bank" && bankItem) {
+    currentDraft = { text: bankItem.text, answer: bankItem.answer, source: "bank", bankId: bankItem.id };
+  } else if (tab === "textbook" && selectedTextbook) {
+    currentDraft = {
+      text: `${textbookExerciseLabel(selectedTextbook)}（题面以原图为准）\n${selectedTextbook.text}`,
+      source: "textbook",
+      textbookQuestionId: selectedTextbook.id,
+    };
+  } else if (tab === "custom" && customText.trim()) {
+    currentDraft = { text: customText.trim(), source: "custom" };
+  } else if (tab === "image" && imageText.trim()) {
+    currentDraft = { text: imageText.trim(), source: "image" };
+  }
 
   const handleRecognize = async (file: File) => {
     setImageError(null);
@@ -133,6 +139,7 @@ export function ExercisePanel({
     setPurpose("");
     setPurposeError(null);
     if (tab === "bank") setSelectedBankId(null);
+    if (tab === "textbook") setSelectedTextbook(null);
     if (tab === "custom") setCustomText("");
     if (tab === "image") {
       setImageText("");
@@ -151,18 +158,22 @@ export function ExercisePanel({
       </header>
 
       <div className="px-3 shrink-0">
-        <div className="grid grid-cols-3 rounded-lg p-0.5 gap-0.5" style={{ background: theme.inputBg, border: `1px solid ${theme.inputBorder}` }} role="tablist">
-          {([
-            ["bank", "备选题"],
-            ["custom", "自备题"],
-            ["image", "图片题"],
-          ] as const).map(([id, label]) => (
+        <div className={`grid ${hasTextbook ? "grid-cols-4" : "grid-cols-3"} rounded-lg p-0.5 gap-0.5`} style={{ background: theme.inputBg, border: `1px solid ${theme.inputBorder}` }} role="tablist">
+          {tabs.map(([id, label]) => (
             <button
               key={id}
               type="button"
               role="tab"
               aria-selected={tab === id}
-              onClick={() => setTab(id)}
+              onClick={() => {
+                if (id === "textbook") setTextbookOpened(true);
+                if (id !== tab && (id === "textbook" || tab === "textbook")) {
+                  setSelectedTextbook(null);
+                  setPurpose("");
+                  setPurposeError(null);
+                }
+                setTab(id);
+              }}
               className="py-1 rounded-md text-xs font-medium transition-all"
               style={{ background: tab === id ? theme.accentColor : "transparent", color: tab === id ? "#fff" : theme.bodyText }}
             >
@@ -250,6 +261,23 @@ export function ExercisePanel({
               </p>
             )}
           </>
+        )}
+
+        {textbookOpened && lesson.volumeId && lesson.lessonId && (
+          <div hidden={tab !== "textbook"} className="space-y-1.5">
+            <TextbookExercisePicker
+              theme={theme}
+              volumeId={lesson.volumeId}
+              lessonId={lesson.lessonId}
+              selectedId={selectedTextbook?.id}
+              sentIds={new Set(sent.flatMap((exercise) => exercise.textbookQuestionId ? [exercise.textbookQuestionId] : []))}
+              onSelect={(question) => {
+                setSelectedTextbook(question);
+                setPurpose("");
+                setPurposeError(null);
+              }}
+            />
+          </div>
         )}
 
         {tab === "custom" && (

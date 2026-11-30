@@ -52,7 +52,7 @@ function buildReviewRequirements(
     ? exercises
         .map((e, i) => {
           const time = new Date(e.sentAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-          const src = e.source === "bank" ? "备选题" : e.source === "image" ? "图片题" : "自备题";
+          const src = e.source === "textbook" ? "教材习题" : e.source === "bank" ? "备选题" : e.source === "image" ? "图片题" : "自备题";
           return `第${i + 1}题 [${time}]（${src}）：${e.text}\n  选题用意：${e.purpose || "（未填写）"}`;
         })
         .join("\n")

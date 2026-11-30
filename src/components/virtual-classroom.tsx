@@ -1,13 +1,14 @@
 "use client";
 import { useState, useCallback, useRef, useEffect, type SyntheticEvent } from "react";
 import ReactDOM from "react-dom";
+import { PanelLeftOpen, X } from "lucide-react";
 import { LessonSetup } from "@/components/math/lesson-setup";
 import { PaperCard, PaperHeader, PaperSteps, PAPER, toPaperTheme } from "@/components/math/paper";
 import { BoardPanel } from "@/components/math/board-panel";
 import { ExercisePanel, type ExerciseDraft } from "@/components/math/exercise-panel";
 import { SCENES, describeLesson } from "@/lib/math/scenes";
 import { MONOLOGUE_ALERT_MS, MONOLOGUE_REPEAT_MS, MAX_VISIBLE_ALERTS } from "@/lib/math/mentor-config";
-import type { HandKind, LessonContext, MentorAlert, RaisedHand, SentExercise } from "@/lib/math/types";
+import type { ExercisePrompt, HandKind, LessonContext, MentorAlert, RaisedHand, SentExercise } from "@/lib/math/types";
 import type { ClassMessage, ClassSession } from "@/lib/types";
 import { STUDENTS } from "@/lib/students";
 import { ThemeSelector, THEME_PRESETS, FONT_OPTIONS, FONT_SIZE_OPTIONS, type ThemePreset } from "@/lib/theme";
@@ -919,6 +920,7 @@ export default function HomePage({ user }: VirtualClassroomProps) {
 
     const [session, setSession] = useState<ClassSession>(createEmptySession);
     const [rightPanelOpen, setRightPanelOpen] = useState(true);
+    const rightPanelToggleRef = useRef<HTMLButtonElement>(null);
 
     const [sidebarOpen, setSidebarOpen] = useState(true);
     const [currentTime, setCurrentTime] = useState(Date.now());
@@ -1055,6 +1057,10 @@ export default function HomePage({ user }: VirtualClassroomProps) {
     }, []);
 
     const handleStartClass = useCallback((lesson: LessonContext) => {
+        if (window.matchMedia("(width < 64rem)").matches) {
+            setSidebarOpen(false);
+            setRightPanelOpen(false);
+        }
         setSession({
             ...createEmptySession(),
             phase: "classroom",
@@ -1190,7 +1196,7 @@ export default function HomePage({ user }: VirtualClassroomProps) {
         message: string;
         trigger: "lecture" | "call_on" | "exercise";
         calledStudentId?: string;
-        exercise?: { text: string; purpose?: string };
+        exercise?: ExercisePrompt;
     }) => {
         if (opts.trigger === "lecture") {
             // 学生正在回应时继续讲：只记录板书与对话，不打断当前回应
@@ -1392,6 +1398,7 @@ export default function HomePage({ user }: VirtualClassroomProps) {
             source: draft.source,
             purpose: draft.purpose,
             answer: draft.answer,
+            textbookQuestionId: draft.textbookQuestionId,
             sentAt: Date.now(),
         };
         const teacherMsg: ClassMessage = {
@@ -1410,7 +1417,7 @@ export default function HomePage({ user }: VirtualClassroomProps) {
         void requestStudents({
             message: teacherMsg.content,
             trigger: "exercise",
-            exercise: { text: draft.text, purpose: draft.purpose },
+            exercise: { text: draft.text, purpose: draft.purpose, textbookQuestionId: draft.textbookQuestionId },
         });
     }, [markInteraction, requestStudents]);
 
@@ -1748,16 +1755,11 @@ export default function HomePage({ user }: VirtualClassroomProps) {
             />}
             <div className="flex-1 relative min-w-0">
                 {!sidebarOpen && <button
+                    type="button"
+                    aria-label="打开教师侧栏"
                     onClick={() => setSidebarOpen(true)}
-                    className="absolute top-3 left-3 z-50 lg:hidden p-2.5 rounded-xl bg-card/90 backdrop-blur-sm border border-border shadow-md hover:bg-card transition-colors">
-                    <svg
-                        className="h-5 w-5 text-foreground"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h7" />
-                    </svg>
+                    className="absolute top-3 left-3 z-50 p-2.5 rounded-xl bg-card/90 backdrop-blur-sm border border-border shadow-md hover:bg-card transition-colors">
+                    <PanelLeftOpen className="size-5 text-foreground" aria-hidden="true" />
                 </button>}
                 <ClassroomView
                     phase={session.phase}
@@ -1781,19 +1783,25 @@ export default function HomePage({ user }: VirtualClassroomProps) {
 
                 {/* 右栏开关（窄屏） */}
                 <button
+                    ref={rightPanelToggleRef}
                     type="button"
-                    onClick={() => setRightPanelOpen(v => !v)}
+                    onClick={() => {
+                        if (!rightPanelOpen && window.matchMedia("(width < 64rem)").matches) setSidebarOpen(false);
+                        setRightPanelOpen(!rightPanelOpen);
+                    }}
                     className="absolute top-3 right-3 z-50 px-3 py-1.5 rounded-xl bg-card/90 backdrop-blur-sm border border-border shadow-md text-xs font-medium hover:bg-card transition-colors"
                     aria-expanded={rightPanelOpen}
+                    aria-controls="classroom-right-panel"
                 >
                     {rightPanelOpen ? "收起板书 / 发题 →" : "← 板书 / 发题"}
                 </button>
             </div>
 
             {/* ===== 右栏：上半同步板书，下半发题区（功能清单第 6 项） ===== */}
-            {rightPanelOpen && session.lesson && (
+            {session.lesson && (
                 <aside
-                    className="w-[340px] xl:w-[380px] shrink-0 flex flex-col border-l min-h-0"
+                    id="classroom-right-panel"
+                    className={`${rightPanelOpen ? "flex" : "hidden"} w-[340px] max-w-full xl:w-[380px] shrink-0 flex-col border-l min-h-0 max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-[60] max-lg:shadow-xl max-lg:backdrop-blur-xl`}
                     style={{
                         background: classroomTheme.cardBg,
                         borderLeftColor: classroomTheme.cardBorder,
@@ -1801,13 +1809,22 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                     }}
                     aria-label="板书与发题"
                 >
+                    <div className="flex shrink-0 justify-end px-2 pt-2 lg:hidden">
+                        <button type="button" aria-label="收起板书与发题" title="收起板书与发题" onClick={() => {
+                            setRightPanelOpen(false);
+                            rightPanelToggleRef.current?.focus();
+                        }} className="rounded-md p-2 hover:bg-black/5">
+                            <X className="size-5" aria-hidden="true" />
+                        </button>
+                    </div>
                     <div className="flex-1 basis-0 min-h-0">
                         <BoardPanel entries={session.board} theme={classroomTheme} />
                     </div>
                     <div className="flex-1 basis-0 min-h-0 border-t" style={{ borderTopColor: classroomTheme.cardBorder }}>
                         <ExercisePanel
+                            key={session.lesson.lessonId ?? session.lesson.title}
                             theme={classroomTheme}
-                            scene={session.lesson.scene}
+                            lesson={session.lesson}
                             blueprint={session.blueprint}
                             blueprintStatus={session.blueprintStatus}
                             onRetryBlueprint={() => {

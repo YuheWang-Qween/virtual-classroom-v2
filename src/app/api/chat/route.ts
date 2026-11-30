@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import type { Message } from "coze-coding-dev-sdk";
 import { STUDENTS, getFastSpeakerIds } from "@/lib/students";
 import { requireSession } from "@/lib/require-session";
 import {
@@ -7,7 +8,8 @@ import {
   getStudentIdentity,
 } from "@/lib/math/scenes";
 import { createLLMClient, extractJson, asRecord, asString, MATH_MODEL } from "@/lib/math/llm";
-import type { HandKind, LessonContext } from "@/lib/math/types";
+import { getTextbookExerciseCatalog, readTextbookExerciseImage, textbookExerciseImageDataUrl } from "@/lib/math/textbook-exercises";
+import type { ExercisePrompt, HandKind, LessonContext } from "@/lib/math/types";
 
 export const runtime = "nodejs";
 
@@ -36,7 +38,7 @@ interface ChatRequestBody {
   lesson: LessonContext;
   keyPoints?: string[];
   calledStudentId?: string;
-  exercise?: { text: string; purpose?: string };
+  exercise?: ExercisePrompt;
   pendingHands?: Array<{ studentId: string; kind: HandKind }>;
   segmentsSinceLastHand?: number;
   history?: Array<{ role: string; content: string; studentName?: string }>;
@@ -73,7 +75,7 @@ function buildSystemPrompt(body: ChatRequestBody, trigger: Trigger): string {
 - hands 为空数组`;
   } else if (trigger === "exercise") {
     triggerRule = `## 本次情况：讲授者发了一道题给全班
-题目：${body.exercise?.text ?? body.message}
+${body.exercise?.textbookQuestionId ? "题目以当前消息所附的教材原图为准，包括其中的公式、图形和表格。" : `题目：${body.exercise?.text ?? body.message}`}
 - 让 2-3 名学业水平不同的学生尝试作答，写出关键步骤和结果
 - 至少一人答对；学业一般的学生可以出现该学段的典型错误（错误要真实，不要离谱）
 - 题目条件不足或有歧义时，学生可以如实提出疑问，不要硬编答案
@@ -170,6 +172,19 @@ export async function POST(req: NextRequest) {
   }
 
   const trigger: Trigger = body.trigger === "call_on" || body.trigger === "exercise" ? body.trigger : "lecture";
+  let textbookImage: Buffer | null = null;
+  const questionId = body.exercise?.textbookQuestionId;
+  if (trigger === "exercise" && questionId !== undefined) {
+    const { volumeId, lessonId, scene, collegeEntry } = body.lesson;
+    const catalog = typeof volumeId === "string" ? getTextbookExerciseCatalog(volumeId) : null;
+    if (typeof questionId !== "string" || typeof volumeId !== "string" || typeof lessonId !== "string"
+      || catalog?.scene !== scene || !catalog.chapters.some((chapter) => chapter.includes(lessonId))
+      || (scene === "college" && collegeEntry !== "catalog")) {
+      return Response.json({ error: "缺少有效的教材习题信息" }, { status: 400 });
+    }
+    textbookImage = await readTextbookExerciseImage(volumeId, questionId);
+    if (!textbookImage) return Response.json({ error: "未找到教材题图" }, { status: 404 });
+  }
   const calledId =
     trigger === "call_on" && body.calledStudentId && isValidStudent(body.calledStudentId)
       ? body.calledStudentId
@@ -183,7 +198,7 @@ export async function POST(req: NextRequest) {
     systemPrompt += `\n\n## ⚠️ 本次点名\n讲授者口头点名了【${name}】(${calledId})，属于情况 A，该学生必须第一个回答。`;
   }
 
-  const messages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
+  const messages: Message[] = [
     { role: "system", content: systemPrompt },
   ];
   for (const msg of (body.history ?? []).slice(-14)) {
@@ -197,7 +212,13 @@ export async function POST(req: NextRequest) {
       : trigger === "call_on"
         ? `讲授者点名：${STUDENTS.find((s) => s.id === calledId)?.name ?? ""}，请你说说`
         : `讲授者：${body.message}`;
-  messages.push({ role: "user", content: current });
+  messages.push({
+    role: "user",
+    content: textbookImage ? [
+      { type: "text", text: "讲授者发来一道教材习题，请按原图作答。" },
+      { type: "image_url", image_url: { url: textbookExerciseImageDataUrl(textbookImage), detail: "high" } },
+    ] : current,
+  });
 
   const { client } = createLLMClient(req);
   const encoder = new TextEncoder();
