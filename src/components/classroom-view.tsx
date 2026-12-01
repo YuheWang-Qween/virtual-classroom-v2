@@ -50,6 +50,7 @@ function ClassroomVideo({ videoControlRef, src }: { videoControlRef?: React.Muta
       <video
         ref={videoRef}
         className="absolute inset-0 w-full h-full object-cover"
+        style={{ transform: "translateZ(0)", willChange: "transform" }}  // 独立合成层：降低上层毛玻璃重绘对视频渲染的影响
         autoPlay
         loop
         muted           // 默认静音（浏览器允许自动播放）
