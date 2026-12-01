@@ -320,7 +320,7 @@ function SelectScreen(
 
                     {/* ===== 第二步：认识班级学生 ===== */}
                     <div className={`w-full max-w-5xl flex-1 min-h-0 flex-col ${step === "class" ? "flex" : "hidden"}`}>
-                    <PaperCard className="px-6 py-7 md:px-12 md:py-9 flex-1 min-h-0" testId="paper-class">
+                    <PaperCard className="px-6 py-6 md:px-12 md:py-7 flex-1 min-h-0" testId="paper-class">
                         <PaperHeader compact />
                         <PaperSteps current={3} />
                         <div className="mt-5 flex flex-col flex-1 min-h-0">
@@ -355,13 +355,16 @@ function SelectScreen(
                             </div>
                         )}
 
-                        {/* 班级成员标题 */}
+                        {/* 班级成员标题（说明并入标题行，省出垂直空间） */}
                         <div
                             className="text-sm font-bold mb-2.5 flex items-center gap-2 shrink-0"
                             style={{ color: currentTheme.titleColor }}
                         >
                             <span className="w-1 h-4 rounded-full" style={{ backgroundColor: currentTheme.accentColor }} />
                             班级成员 ({STUDENTS.length}人)
+                            <span className="ml-1 text-[11px] font-normal hidden md:inline" style={{ color: currentTheme.mutedText }}>
+                                点击头像查看档案；上课时他们会按各自特点回应你
+                            </span>
                         </div>
 
                         <div
@@ -411,27 +414,27 @@ function SelectScreen(
                             })}
                         </div>
 
-                        {/* 成员详情面板 */}
+                        {/* 成员详情面板：行高由档案内容撑起，成员区整体滚动兜底 */}
                         <div
-                            className="lg:col-span-7 min-h-[220px] lg:min-h-0 rounded-xl border p-3.5 lg:p-4 overflow-hidden"
+                            className="lg:col-span-7 min-h-[220px] rounded-xl border p-3 lg:p-3.5 overflow-hidden"
                             style={{
                                 background: currentTheme.detailBg,
                                 borderColor: currentTheme.studentCardBg,
                             }}
                         >
                             {selectedStudent ? (
-                                <div className="h-full overflow-y-auto pr-1" style={{ scrollbarWidth: "none" }}>
+                                <div className="h-full overflow-y-auto pr-1" style={{ scrollbarWidth: "thin" }}>
                                     <div
-                                        className="rounded-xl p-4"
+                                        className="rounded-xl p-3"
                                         style={{
                                             background: "rgba(249,251,253,0.82)",
                                             border: `1px solid ${selectedStudent.bubbleColor}30`,
                                         }}
                                     >
                                         {/* 档案头：大头像 + 姓名 + 徽章 */}
-                                        <div className="flex items-center gap-3.5 pb-3.5 mb-3.5 border-b" style={{ borderColor: `${selectedStudent.bubbleColor}1f` }}>
+                                        <div className="flex items-center gap-3 pb-2.5 mb-2.5 border-b" style={{ borderColor: `${selectedStudent.bubbleColor}1f` }}>
                                             <div
-                                                className="w-14 h-14 rounded-full overflow-hidden shrink-0"
+                                                className="w-11 h-11 rounded-full overflow-hidden shrink-0"
                                                 style={{
                                                     boxShadow: `0 3px 12px ${selectedStudent.bubbleColor}45, 0 0 0 2px ${selectedStudent.bubbleColor}55`,
                                                 }}
@@ -445,10 +448,10 @@ function SelectScreen(
                                                 />
                                             </div>
                                             <div className="min-w-0 flex-1">
-                                                <h3 className="font-bold text-lg leading-tight" style={{ color: currentTheme.titleColor }}>
+                                                <h3 className="font-bold text-base leading-tight" style={{ color: currentTheme.titleColor }}>
                                                     {selectedStudent.name}
                                                 </h3>
-                                                <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                                                <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                                                     <span
                                                         className="text-[11px] px-2 py-0.5 rounded-full font-medium"
                                                         style={{
@@ -474,7 +477,7 @@ function SelectScreen(
                                         </div>
 
                                         {/* 2×2 特质板块 */}
-                                        <div className="grid grid-cols-2 gap-2.5">
+                                        <div className="grid grid-cols-2 gap-2">
                                             {[
                                                 { icon: "✦", label: "性格特点", text: selectedStudent.personality },
                                                 { icon: "◈", label: "学力水平", text: selectedStudent.academicLevel },
@@ -483,13 +486,13 @@ function SelectScreen(
                                             ].map(block => (
                                                 <div
                                                     key={block.label}
-                                                    className="rounded-lg p-3"
+                                                    className="rounded-lg p-2.5"
                                                     style={{
                                                         background: "rgba(249,251,253,0.8)",
                                                         border: `1px solid ${currentTheme.inputBorder}`,
                                                     }}
                                                 >
-                                                    <div className="flex items-center gap-1.5 mb-1.5">
+                                                    <div className="flex items-center gap-1.5 mb-1">
                                                         <span className="text-xs" style={{ color: selectedStudent.bubbleColor }}>
                                                             {block.icon}
                                                         </span>
@@ -500,7 +503,7 @@ function SelectScreen(
                                                             {block.label}
                                                         </span>
                                                     </div>
-                                                    <p className="text-[13px] leading-relaxed" style={{ color: currentTheme.bodyText }}>
+                                                    <p className="text-[12px] leading-normal" style={{ color: currentTheme.bodyText }}>
                                                         {block.text}
                                                     </p>
                                                 </div>
@@ -524,10 +527,6 @@ function SelectScreen(
                         </div>
 
                         </div>
-
-                        <p className="text-[11px] mt-3 text-center shrink-0" style={{ color: currentTheme.mutedText, opacity: 0.6 }}>
-                            每位学生都有独特的性格、学习能力和语言风格，点击头像查看档案；上课时他们会按这些特点回应你
-                        </p>
 
                         <button
                             type="button"
