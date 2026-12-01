@@ -219,6 +219,46 @@ async function main(): Promise<void> {
   await stdAnonRes.body?.cancel();
   check('未登录访问返回 401', stdAnonRes.status === 401);
 
+  // ---------- 0.7 育人目标 AI 批阅 ----------
+  console.log('\n步骤 0.7：育人目标批阅 POST /api/goal-review');
+  const reviewLesson = {
+    scene: 'middle' as const,
+    stage: 'junior' as const,
+    volumeId: 'j8a',
+    volumeLabel: '人教版 2024 八年级上册',
+    unitTitle: '第十四章 整式的乘法与因式分解',
+    lessonTitle: '14.3 因式分解（第 1 课时）',
+    title: '14.3 因式分解（第 1 课时）',
+  };
+  const reviewGoodRes = await postJson('/api/goal-review', cookie, {
+    lesson: reviewLesson,
+    goal: '经历把整式乘法反过来得到因式分解的过程，发展逆向思维和观察能力，能说出整式乘法与因式分解的联系与区别',
+  });
+  const reviewEvents = reviewGoodRes.status === 200 ? parseSse(reviewGoodRes.body) : [];
+  const reviewContent = reviewEvents
+    .map((e) => (typeof e.content === 'string' ? e.content : ''))
+    .join('');
+  check('批阅接口返回 200 SSE', reviewGoodRes.status === 200 && reviewGoodRes.body.includes('data: '));
+  check(
+    '返回批阅内容且带完成事件（含点评与修改方向）',
+    reviewContent.length > 40 && reviewEvents.some((e) => e.type === 'done') && !reviewEvents.some((e) => e.error),
+    `批阅 ${reviewContent.length} 字`,
+  );
+  const reviewEmptyRes = await postJson('/api/goal-review', cookie, { lesson: reviewLesson, goal: '   ' });
+  check('空育人目标返回 400', reviewEmptyRes.status === 400);
+  const reviewCollegeRes = await postJson('/api/goal-review', cookie, {
+    lesson: { scene: 'college', collegeEntry: 'topic', topic: '极限', title: '极限' },
+    goal: '理解极限的描述性定义',
+  });
+  check('大学场景返回 400', reviewCollegeRes.status === 400);
+  const reviewAnonRes = await fetch(`${BASE_URL}/api/goal-review`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ lesson: reviewLesson, goal: '发展推理能力' }),
+  });
+  await reviewAnonRes.body?.cancel();
+  check('未登录批阅返回 401', reviewAnonRes.status === 401);
+
   // ---------- 1. 公式板书 ----------
   console.log('\n步骤 1：公式板书 POST /api/board');
   const boardRes = await postJson('/api/board', cookie, {

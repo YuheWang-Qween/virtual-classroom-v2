@@ -71,6 +71,11 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const [standardTitle, setStandardTitle] = useState<string | null>(null);
   const [standardText, setStandardText] = useState<string | null>(null);
   const [standardError, setStandardError] = useState<string | null>(null);
+  // ---- 育人目标 AI 批阅 ----
+  const [goalReview, setGoalReview] = useState("");
+  const [goalReviewing, setGoalReviewing] = useState(false);
+  const [goalReviewError, setGoalReviewError] = useState<string | null>(null);
+  const [goalAtReview, setGoalAtReview] = useState<string | null>(null);
 
   const volumes = useMemo(() => getVolumesByStage(stage), [stage]);
   const volume = findVolume(volumeId);
@@ -188,6 +193,70 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
       setStandardError("网络异常，获取课标失败");
     } finally {
       setStandardLoading(false);
+    }
+  };
+
+  /** AI 批阅当前育人目标：只点评与给修改方向，不代写（SSE 流式） */
+  const runGoalReview = async () => {
+    const text = goal.trim();
+    if (!text || goalReviewing) return;
+    setGoalReviewing(true);
+    setGoalReviewError(null);
+    setGoalReview("");
+    setGoalAtReview(text);
+    try {
+      const lessonPayload = {
+        scene: "middle" as const,
+        stage,
+        volumeId: volume?.id,
+        volumeLabel: volume ? `${volume.edition} ${volume.grade}${volume.volume}` : undefined,
+        unitTitle: unit?.title,
+        lessonTitle: lesson?.title,
+        title: lesson?.title ?? "",
+      };
+      const res = await fetch("/api/goal-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lesson: lessonPayload, goal: text }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? "批阅请求失败，请稍后重试");
+      }
+      const reader = res.body?.getReader();
+      if (!reader) throw new Error("无法读取批阅结果");
+
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let full = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          try {
+            const data = JSON.parse(line.slice(6)) as { content?: string; type?: string; error?: string };
+            if (data.error) {
+              setGoalReviewError(`批阅失败：${data.error}`);
+              return;
+            }
+            if (data.content) {
+              full += data.content;
+              setGoalReview(full);
+            }
+          } catch {
+            /* 忽略无法解析的行 */
+          }
+        }
+      }
+      if (!full) setGoalReviewError("批阅结果为空，请稍后重试");
+    } catch (err) {
+      setGoalReviewError(err instanceof Error ? err.message : "批阅失败，请稍后重试");
+    } finally {
+      setGoalReviewing(false);
     }
   };
 
@@ -447,15 +516,28 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
               <div className="space-y-2">
                 <div className="flex items-start justify-between gap-3">
                   <StepTitle theme={theme} title="这节课希望学生发展什么能力？" required />
-                  <button
-                    type="button"
-                    onClick={openStandardDialog}
-                    className="shrink-0 rounded-lg border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-80"
-                    style={{ borderColor: `${theme.accentColor}4D`, color: theme.accentColor }}
-                    aria-label="查看本节课对应的课标原文摘录"
-                  >
-                    对应课标 ↗
-                  </button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={openStandardDialog}
+                      className="rounded-lg border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-80"
+                      style={{ borderColor: `${theme.accentColor}4D`, color: theme.accentColor }}
+                      aria-label="查看本节课对应的课标原文摘录"
+                    >
+                      对应课标 ↗
+                    </button>
+                    <button
+                      type="button"
+                      onClick={runGoalReview}
+                      disabled={!goal.trim() || goalReviewing}
+                      className="rounded-lg border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                      style={{ borderColor: `${theme.accentColor}4D`, color: theme.accentColor }}
+                      aria-label="让 AI 批阅你写的育人目标"
+                      data-testid="goal-review-btn"
+                    >
+                      {goalReviewing ? "批阅中…" : "AI 批阅"}
+                    </button>
+                  </div>
                 </div>
                 <Textarea
                   id="setup-goal"
@@ -481,6 +563,32 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                   <p className="text-[11px]" style={{ color: theme.mutedText }}>
                     写清楚具体能力，如运算能力、推理能力、模型观念、几何直观；下课后会对照它复盘。
                   </p>
+                )}
+                {(goalReviewing || goalReview || goalReviewError) && (
+                  <div
+                    className="rounded-xl px-4 py-3 text-sm leading-relaxed"
+                    style={{ background: theme.accentLight, border: `1px solid ${theme.accentColor}33` }}
+                    data-testid="goal-review-panel"
+                    aria-live="polite"
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <span className="text-xs font-bold" style={{ color: theme.accentColor }}>
+                        AI 批阅{goalReviewing && !goalReview ? "（正在点评…）" : ""}
+                      </span>
+                      {goalAtReview !== null && goal.trim() !== goalAtReview && (
+                        <span className="text-[11px]" style={{ color: theme.mutedText }}>
+                          目标已修改，可点击「AI 批阅」重新点评
+                        </span>
+                      )}
+                    </div>
+                    {goalReviewError ? (
+                      <p style={{ color: "#DC2626" }}>{goalReviewError}</p>
+                    ) : (
+                      <p className="whitespace-pre-wrap" style={{ color: theme.bodyText }}>
+                        {goalReview}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             ) : (
