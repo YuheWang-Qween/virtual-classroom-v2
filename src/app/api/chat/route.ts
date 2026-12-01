@@ -130,6 +130,83 @@ function isValidStudent(id: string): boolean {
   return STUDENTS.some((s) => s.id === id);
 }
 
+/** 流式提取出的单条学生回复 */
+interface StreamReply {
+  speakerId: string;
+  content: string;
+}
+
+/**
+ * LLM 输出流式增量解析器：replies 数组里每出现一个完整对象就立即返回。
+ * 兼容顶层包装 {"replies":[...]}、裸数组与裸对象序列三种输出形态。
+ * - 引号/转义状态跨 chunk 保持
+ * - hands 元素（带 kind 字段）不会被误判为回复
+ */
+function createReplyExtractor() {
+  let buffer = "";
+  let scanFrom = 0;
+  const stack: number[] = [];
+  let inString = false;
+  let escaped = false;
+  const emittedKeys = new Set<string>();
+
+  const tryEmit = (piece: string, nested: boolean, out: StreamReply[]): void => {
+    let rec: Record<string, unknown>;
+    try {
+      rec = JSON.parse(piece) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    // 顶层包装大对象（含 replies/hands 数组）不作为回复下发
+    if (!nested && ("replies" in rec || "hands" in rec)) return;
+    const speakerId = typeof rec.speakerId === "string" ? rec.speakerId.slice(0, 10) : "";
+    const content = typeof rec.content === "string" ? rec.content.slice(0, 400) : "";
+    if ("kind" in rec || !content || !isValidStudent(speakerId)) return;
+    const key = `${speakerId}::${content}`;
+    if (emittedKeys.has(key)) return;
+    emittedKeys.add(key);
+    out.push({ speakerId, content });
+  };
+
+  return {
+    push(chunk: string): StreamReply[] {
+      buffer += chunk;
+      const out: StreamReply[] = [];
+      for (let i = scanFrom; i < buffer.length; i++) {
+        const ch = buffer[i] as string;
+        if (inString) {
+          if (escaped) escaped = false;
+          else if (ch === "\\") escaped = true;
+          else if (ch === '"') inString = false;
+          continue;
+        }
+        if (ch === '"') {
+          inString = true;
+        } else if (ch === "{") {
+          stack.push(i);
+        } else if (ch === "}") {
+          const start = stack.pop();
+          if (start === undefined) continue;
+          tryEmit(buffer.slice(start, i + 1), stack.length > 0, out);
+          if (stack.length === 0) {
+            // 顶层对象已完整消费，丢弃已扫描文本并从头继续
+            buffer = buffer.slice(i + 1);
+            scanFrom = 0;
+            i = -1;
+          }
+        }
+      }
+      // 记录扫描推进位置（buffer 可能因未闭合对象而保留，下个 chunk 从这里续扫）
+      scanFrom = buffer.length;
+      if (stack.length === 0) {
+        buffer = "";
+        scanFrom = 0;
+      }
+      return out;
+    },
+  };
+}
+
 function parseTurn(raw: string): ParsedTurn {
   const data = asRecord(extractJson(raw));
   const replies = (Array.isArray(data.replies) ? data.replies : [])
@@ -230,9 +307,32 @@ export async function POST(req: NextRequest) {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
       try {
         let fullText = "";
+        // 流式增量推送：无点名重排需求时（lecture/exercise），每解析出一个学生回复
+        // 立即下发，前端即时合成 TTS——首个学生开口时间提前一整个 LLM 生成周期
+        const canStream = !calledId;
+        const extractor = canStream ? createReplyExtractor() : null;
+        const streamedKeys = new Set<string>();
+        let streamedCount = 0;
         const llmStream = client.stream(messages, { model: MATH_MODEL, temperature: 0.7, caching: "enabled" });
         for await (const chunk of llmStream) {
-          if (chunk.content) fullText += chunk.content.toString();
+          const piece = chunk.content?.toString() ?? "";
+          if (piece) fullText += piece;
+          if (!extractor || !piece) continue;
+          for (const reply of extractor.push(piece)) {
+            streamedCount++;
+            streamedKeys.add(`${reply.speakerId}::${reply.content}`);
+            const student = STUDENTS.find((s) => s.id === reply.speakerId);
+            send({
+              type: "student_reply",
+              messageId: crypto.randomUUID(),
+              studentId: reply.speakerId,
+              studentName: student?.name ?? "未知",
+              content: reply.content,
+              index: streamedCount - 1,
+              total: -1,
+              isCalled: false,
+            });
+          }
         }
 
         const turn = parseTurn(fullText);
@@ -254,10 +354,13 @@ export async function POST(req: NextRequest) {
         turn.hands = handsAllowed ? turn.hands.filter((h) => !pendingIds.has(h.speakerId)).slice(0, 1) : [];
 
         console.log(
-          `[Chat] ${trigger} | ${Date.now() - startedAt}ms | 回答:${turn.replies.length} 举手:${turn.hands.length}${turn.mentor ? " 有导师提示" : ""}`,
+          `[Chat] ${trigger} | ${Date.now() - startedAt}ms | 回答:${turn.replies.length}（流式先行:${streamedCount}） 举手:${turn.hands.length}${turn.mentor ? " 有导师提示" : ""}`,
         );
 
-        turn.replies.forEach((sp, i) => {
+        turn.replies.forEach((sp) => {
+          // 已流式下发的回复不重复推送（按 speakerId+content 匹配）
+          if (canStream && streamedKeys.has(`${sp.speakerId}::${sp.content}`)) return;
+          streamedCount++;
           const student = STUDENTS.find((s) => s.id === sp.speakerId);
           send({
             type: "student_reply",
@@ -265,8 +368,8 @@ export async function POST(req: NextRequest) {
             studentId: sp.speakerId,
             studentName: student?.name ?? "未知",
             content: sp.content,
-            index: i,
-            total: turn.replies.length,
+            index: streamedCount - 1,
+            total: -1,
             isCalled: calledId === sp.speakerId,
           });
         });

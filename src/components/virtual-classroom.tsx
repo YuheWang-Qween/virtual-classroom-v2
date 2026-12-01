@@ -1008,6 +1008,10 @@ export default function HomePage({ user }: VirtualClassroomProps) {
     const stopTTSRef = useRef<() => void>(() => {});
     const playSpeechRef = useRef<(studentId: string, text: string, prefetchedUri?: string | null) => Promise<void>>(async () => {});
     const fetchTtsRef = useRef<(studentId: string, text: string) => Promise<string | null>>(async () => null);
+    /** TTS 批次锁：一轮多学生流水线期间持有，防止播放间隙提前恢复监听 */
+    const ttsHoldRef = useRef<{ hold: () => void; release: () => void } | null>(null);
+    /** 学生回复流水线的顺序播放链（保证先到先播） */
+    const replyChainRef = useRef<Promise<void>>(Promise.resolve());
 
     const videoControlRef = useRef<{
         unmute: () => void;
@@ -1210,10 +1214,32 @@ export default function HomePage({ user }: VirtualClassroomProps) {
 
         const snapshot = sessionRef.current;
         const chatStartTime = Date.now();
+        let firstReplyAt = 0;
         const collectedReplies: Array<{ messageId: string; studentId: string; studentName: string; content: string; bubbleColor: string }> = [];
         const newHands: RaisedHand[] = [];
 
+        /** 即时流水线：合成并发启动，播放按到达顺序串行（先到先播，间隙零等待） */
+        const enqueueReplySpeech = (msg: ClassMessage) => {
+            const audioPromise = fetchTtsRef.current(msg.studentId!, msg.content);
+            replyChainRef.current = replyChainRef.current
+                .then(async () => {
+                    const audioUrl = await audioPromise;
+                    if (!audioUrl) {
+                        console.error(`[TTS Pipeline] ${msg.studentName} 合成失败，跳过播放`);
+                        return;
+                    }
+                    await playSpeechRef.current?.(msg.studentId!, msg.content, audioUrl);
+                    setSession(prev => ({
+                        ...prev,
+                        messages: prev.messages.map(m => m.id === msg.id ? { ...m, hasPlayed: true } : m),
+                    }));
+                })
+                .catch(err => console.error(`[TTS Pipeline] ${msg.studentName} 播放失败:`, err));
+        };
+
         try {
+            // 批次锁：整个"回复流水线"期间（含流式等待+逐个播放）不恢复监听
+            ttsHoldRef.current?.hold();
             const res = await fetch("/api/chat", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -1255,13 +1281,39 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                         const data = JSON.parse(line.slice(6));
                         if (data.type === "student_reply") {
                             const student = STUDENTS.find(s => s.id === data.studentId);
-                            collectedReplies.push({
+                            const replyMsg: ClassMessage = {
+                                id: `msg-${Date.now()}-${data.studentId}`,
                                 messageId: data.messageId || crypto.randomUUID(),
+                                role: "student",
+                                content: data.content,
                                 studentId: data.studentId,
                                 studentName: student?.name || data.studentName || "未知",
-                                content: data.content,
                                 bubbleColor: student?.bubbleColor || "#888",
+                                timestamp: Date.now(),
+                                ttsStatus: "idle" as const,
+                                audioUrl: null,
+                                hasPlayed: false,
+                            };
+                            collectedReplies.push({
+                                messageId: replyMsg.messageId ?? "",
+                                studentId: replyMsg.studentId ?? "",
+                                studentName: replyMsg.studentName ?? "",
+                                content: replyMsg.content,
+                                bubbleColor: replyMsg.bubbleColor ?? "",
                             });
+                            if (!firstReplyAt) {
+                                firstReplyAt = Date.now();
+                                console.log(`[Chat] 首个学生回复到达 | 耗时: ${firstReplyAt - chatStartTime}ms（原整段等待模式为流结束才开始TTS）`);
+                            }
+                            // 即时入 UI 并放下该学生的手，不等整个流结束
+                            setSession(prev => ({
+                                ...prev,
+                                messages: [...prev.messages, replyMsg],
+                                hands: prev.hands.filter(h => h.studentId !== data.studentId),
+                            }));
+                            markInteraction();
+                            // 立即入队：合成已并发启动，播放按顺序
+                            enqueueReplySpeech(replyMsg);
                         } else if (data.type === "hand_raise") {
                             newHands.push({
                                 studentId: data.studentId,
@@ -1289,37 +1341,19 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                 }));
             }
 
+            // 流结束：等待流水线把已到达的回复全部播完（合成早在逐条到达时就已并发启动）
             if (collectedReplies.length > 0) {
-                const now = Date.now();
-                const studentMsgs: ClassMessage[] = collectedReplies.map((r) => ({
-                    id: `msg-${now}-${r.studentId}`,
-                    messageId: r.messageId,
-                    role: "student" as const,
-                    content: r.content,
-                    studentId: r.studentId,
-                    studentName: r.studentName,
-                    bubbleColor: r.bubbleColor,
-                    timestamp: now,
-                    ttsStatus: "idle" as const,
-                    audioUrl: null,
-                    hasPlayed: false,
-                }));
-                const answeredIds = new Set(studentMsgs.map(m => m.studentId));
-                setSession(prev => ({
-                    ...prev,
-                    messages: [...prev.messages, ...studentMsgs],
-                    // 已经发言的学生放下手
-                    hands: prev.hands.filter(h => !answeredIds.has(h.studentId)),
-                }));
-                markInteraction();
-                playTtsQueueRef.current(studentMsgs).catch(err => {
-                    console.error("[TTS Queue] 播放队列错误:", err);
-                });
+                console.log(`[Chat] ${opts.trigger} 完成 | 流耗时: ${firstReplyAt ? `${firstReplyAt - chatStartTime}ms(首条)/` : ""}${Date.now() - chatStartTime}ms | 回答: ${collectedReplies.length} | 举手: ${newHands.length}`);
+                await replyChainRef.current;
+            } else {
+                console.log(`[Chat] ${opts.trigger} 完成 | 耗时: ${Date.now() - chatStartTime}ms | 回答: 0 | 举手: ${newHands.length}`);
             }
         } catch (error) {
             console.error("[Chat] 错误:", error);
         } finally {
             isStreamingRef.current = false;
+            // 释放批次锁：锁释放且无活跃TTS时，VAD 走冷却→恢复监听
+            ttsHoldRef.current?.release();
         }
     }, [pushAlert, markInteraction]);
 
@@ -1768,6 +1802,7 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                     onStopRecording={() => setIsRecording(false)}
                     playSpeechRef={playSpeechRef}
                     fetchTtsRef={fetchTtsRef}
+                    ttsHoldRef={ttsHoldRef}
                     videoControlRef={videoControlRef}
                     videoSrc={session.lesson ? SCENES[session.lesson.scene].classroomVideo : undefined} />
 

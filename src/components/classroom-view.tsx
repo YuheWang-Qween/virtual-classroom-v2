@@ -115,6 +115,8 @@ interface ClassroomViewProps {
   onStopRecording: () => void;
   playSpeechRef: React.MutableRefObject<((studentId: string, text: string, prefetchedUri?: string | null) => Promise<void>) | null>;
   fetchTtsRef: React.MutableRefObject<((studentId: string, text: string) => Promise<string | null>) | null>;
+  /** TTS 批次锁：父组件在"一轮多学生流水线"期间持有，防止中途提前恢复监听 */
+  ttsHoldRef?: React.MutableRefObject<{ hold: () => void; release: () => void } | null>;
   videoControlRef?: React.MutableRefObject<{ unmute: () => void } | null>;
   /** 课堂背景视频（按场景切换：中学 / 大学），缺省用中学课堂视频 */
   videoSrc?: string;
@@ -128,6 +130,7 @@ export default function ClassroomView({
   onStopRecording,
   playSpeechRef,
   fetchTtsRef,
+  ttsHoldRef,
   videoControlRef,
   videoSrc = DEFAULT_VIDEO_URL,
 }: ClassroomViewProps) {
@@ -168,6 +171,9 @@ export default function ClassroomView({
 
   /** 活跃TTS计数：每次TTS开始+1，结束-1；归零时触发冷却→解锁 */
   const activeTtsCountRef = useRef(0);
+
+  /** 批次锁计数：父组件在一轮多学生流水线期间持有（>0 时即使 activeTts 归零也不解锁） */
+  const ttsHoldCountRef = useRef(0);
 
   /** 冷却截止时间戳 */
   const vadCooldownUntilRef = useRef(0);
@@ -308,7 +314,7 @@ export default function ClassroomView({
           console.log(`[TTS] ✅ 播放完成 (剩余${activeTtsCountRef.current}个活跃TTS)`);
 
           // ★ 最后一个TTS播完 → 触发解锁流程
-          if (activeTtsCountRef.current <= 0) {
+          if (activeTtsCountRef.current <= 0 && ttsHoldCountRef.current <= 0) {
             activeTtsCountRef.current = 0;
             unlockVADRef.current?.();
           }
@@ -320,7 +326,7 @@ export default function ClassroomView({
           currentAudioRef.current = null;
           activeTtsCountRef.current--;
           setSpeakingStudentId(null);
-          if (activeTtsCountRef.current <= 0) {
+          if (activeTtsCountRef.current <= 0 && ttsHoldCountRef.current <= 0) {
             activeTtsCountRef.current = 0;
             unlockVADRef.current?.();
           }
@@ -332,7 +338,7 @@ export default function ClassroomView({
           currentAudioRef.current = null;
           activeTtsCountRef.current--;
           setSpeakingStudentId(null);
-          if (activeTtsCountRef.current <= 0) {
+          if (activeTtsCountRef.current <= 0 && ttsHoldCountRef.current <= 0) {
             activeTtsCountRef.current = 0;
             unlockVADRef.current?.();
           }
@@ -345,7 +351,7 @@ export default function ClassroomView({
       currentAudioRef.current = null;
       activeTtsCountRef.current--;
       setSpeakingStudentId(null);
-      if (activeTtsCountRef.current <= 0) {
+      if (activeTtsCountRef.current <= 0 && ttsHoldCountRef.current <= 0) {
         activeTtsCountRef.current = 0;
         unlockVADRef.current?.();
       }
@@ -356,7 +362,21 @@ export default function ClassroomView({
   useEffect(() => {
     playSpeechRef.current = playStudentSpeech;
     fetchTtsRef.current = fetchTtsAudio;
-  }, [playSpeechRef, fetchTtsRef, playStudentSpeech, fetchTtsAudio]);
+    // 批次锁：一轮多学生流水线期间，播放间隙不恢复监听；锁释放且无活跃TTS时才走解锁流程
+    if (ttsHoldRef) {
+      ttsHoldRef.current = {
+        hold: () => {
+          ttsHoldCountRef.current++;
+        },
+        release: () => {
+          ttsHoldCountRef.current = Math.max(0, ttsHoldCountRef.current - 1);
+          if (ttsHoldCountRef.current <= 0 && activeTtsCountRef.current <= 0) {
+            unlockVADRef.current?.();
+          }
+        },
+      };
+    }
+  }, [playSpeechRef, fetchTtsRef, ttsHoldRef, playStudentSpeech, fetchTtsAudio]);
 
   // ══════════════════════════════════════════════════
   // VAD 录音核心逻辑（v5 - 链路锁+严格顺序）
