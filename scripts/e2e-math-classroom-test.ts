@@ -329,21 +329,23 @@ async function main(): Promise<void> {
     boardRepeatRes.body.slice(0, 160),
   );
 
-  // ---------- 1.3 纯课堂管理话允许为空板书 ----------
+  // ---------- 1.3 纯管理话也必须上板书（所有语音都进板书） ----------
   const boardAdminRes = await postJson('/api/board', cookie, {
     utterance: '好，大家坐好，我们开始上课。',
     topic: '勾股定理',
   });
-  let adminBlocks: Array<{ type: string }> = [];
+  let adminBlocks: Array<{ type: string; text?: string }> = [];
+  let adminFallback = false;
   try {
-    const parsed = JSON.parse(boardAdminRes.body) as { blocks?: typeof adminBlocks };
+    const parsed = JSON.parse(boardAdminRes.body) as { blocks?: typeof adminBlocks; fallback?: boolean };
     adminBlocks = parsed.blocks ?? [];
+    adminFallback = parsed.fallback === true;
   } catch {
     // 解析失败视为无块
   }
   check(
-    '纯管理话可为空板书（不上屏）',
-    boardAdminRes.status === 200 && Array.isArray(adminBlocks),
+    '管理话也必须输出非空板书块',
+    boardAdminRes.status === 200 && adminBlocks.length > 0,
     boardAdminRes.body.slice(0, 120),
   );
 
