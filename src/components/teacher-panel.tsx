@@ -184,12 +184,12 @@ export function TeacherPanel({
     })
   );
 
-  // AI 助教快捷提问（精简为 2 个固定项 + 举手上下文的动态项）
+  // AI 助教快捷提问（固定 2 项并排一行 + 举手上下文的动态项）
   const assistantQuickPrompts: string[] = [
     "接下来该怎么讲？",
-    "如何检查学生是否真的理解了？",
+    "学生真的理解了吗？",
     ...(hands.length > 0
-      ? [`举手的学生提问了，我该怎么回应？`]
+      ? [`举手的学生怎么回应？`]
       : []),
   ];
 
@@ -433,7 +433,7 @@ export function TeacherPanel({
                 type="button"
                 onClick={() => void sendToAssistant(q)}
                 disabled={isStreaming}
-                className="rounded-full px-2.5 py-1 text-[11px] transition-all hover:opacity-80 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                className="rounded-full px-2 py-1 text-[11px] transition-all hover:opacity-80 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 style={{
                   background: `${currentTheme.accentColor}14`,
                   border: `1px solid ${currentTheme.accentColor}44`,
