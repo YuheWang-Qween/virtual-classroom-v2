@@ -855,11 +855,8 @@ export default function ClassroomView({
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
-      {/* 视频层：独立循环播放 */}
+      {/* 视频层：独立循环播放（无遮罩，画面直接呈现） */}
       <ClassroomVideo key={videoSrc} videoControlRef={videoControlRef} src={videoSrc} />
-
-      {/* 半透明遮罩，确保UI可读 */}
-      <div className="absolute inset-0 bg-black/20 pointer-events-none" />
 
       {/* 当前发言指示器 */}
       {speakingStudent && (
