@@ -184,12 +184,10 @@ export function TeacherPanel({
     })
   );
 
-  // AI 助教快捷提问（含举手上下文的动态项）
+  // AI 助教快捷提问（精简为 2 个固定项 + 举手上下文的动态项）
   const assistantQuickPrompts: string[] = [
     "接下来该怎么讲？",
     "如何检查学生是否真的理解了？",
-    "帮我设计一道例题",
-    "怎么点评刚才学生的回答？",
     ...(hands.length > 0
       ? [`举手的学生提问了，我该怎么回应？`]
       : []),
