@@ -60,20 +60,22 @@ export function PaperCard({ children, className = "", testId }: { children: Reac
   );
 }
 
-/** 卡片头部：宋体标题 + 学校 + 朱红印章 */
-export function PaperHeader() {
+/** 卡片头部：宋体标题 + 学校 + 朱红印章（compact 用于成员等垂直空间紧张的分步） */
+export function PaperHeader({ compact = false }: { compact?: boolean }) {
   return (
-    <div className="flex items-end justify-between gap-4 pb-4 shrink-0" style={{ borderBottom: `1px solid ${PAPER.line}` }}>
+    <div className={`flex items-end justify-between gap-4 ${compact ? "pb-3" : "pb-4"} shrink-0`} style={{ borderBottom: `1px solid ${PAPER.line}` }}>
       <div className="min-w-0">
-        <h1 className="text-3xl md:text-[40px] leading-none font-bold tracking-[0.3em] select-none" style={{ fontFamily: PAPER.serif, color: PAPER.ink }}>
+        <h1 className={`${compact ? "text-2xl md:text-3xl" : "text-3xl md:text-[40px]"} leading-none font-bold tracking-[0.3em] select-none`} style={{ fontFamily: PAPER.serif, color: PAPER.ink }}>
           虚拟课堂
         </h1>
-        <p className="mt-2.5 text-xs md:text-sm tracking-[0.2em] select-none" style={{ fontFamily: PAPER.serif, color: PAPER.muted }}>
-          唐山师范学院 · 数学教学模拟训练
-        </p>
+        {!compact && (
+          <p className="mt-2.5 text-xs md:text-sm tracking-[0.2em] select-none" style={{ fontFamily: PAPER.serif, color: PAPER.muted }}>
+            唐山师范学院 · 数学教学模拟训练
+          </p>
+        )}
       </div>
       <div
-        className="shrink-0 w-14 h-14 md:w-16 md:h-16 rounded-lg flex items-center justify-center text-center text-sm md:text-[15px] font-bold leading-tight select-none"
+        className={`shrink-0 ${compact ? "w-11 h-11 text-xs" : "w-14 h-14 md:w-16 md:h-16 text-sm md:text-[15px]"} rounded-lg flex items-center justify-center text-center font-bold leading-tight select-none`}
         style={{ border: `2.5px solid ${PAPER.seal}`, color: PAPER.seal, fontFamily: PAPER.serif, transform: "rotate(-6deg)" }}
         aria-hidden="true"
       >

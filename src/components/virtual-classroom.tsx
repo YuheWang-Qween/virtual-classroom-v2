@@ -321,7 +321,7 @@ function SelectScreen(
                     {/* ===== 第二步：认识班级学生 ===== */}
                     <div className={`w-full max-w-5xl flex-1 min-h-0 flex-col ${step === "class" ? "flex" : "hidden"}`}>
                     <PaperCard className="px-6 py-7 md:px-12 md:py-9 flex-1 min-h-0" testId="paper-class">
-                        <PaperHeader />
+                        <PaperHeader compact />
                         <PaperSteps current={3} />
                         <div className="mt-5 flex flex-col flex-1 min-h-0">
                         {/* 本次讲授内容 + 返回修改 */}
@@ -368,8 +368,8 @@ function SelectScreen(
                             className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-y-auto"
                             style={{ scrollbarWidth: "thin" }}
                         >
-                        {/* 成员网格：彩色头像（每人专属气泡色） */}
-                        <div className="lg:col-span-5 grid grid-cols-4 gap-1.5 content-start">
+                        {/* 成员网格：彩色头像（每人专属气泡色），lg 下 6 列 × 2 行，矮视口也放得下 */}
+                        <div className="lg:col-span-5 grid grid-cols-4 lg:grid-cols-6 gap-1.5 content-start">
                             {STUDENTS.map(student => {
                                 const isSel = selectedStudentId === student.id;
                                 return (
