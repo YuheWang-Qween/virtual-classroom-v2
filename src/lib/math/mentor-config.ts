@@ -8,5 +8,5 @@
 export const MONOLOGUE_ALERT_MS = 90_000;
 /** 提醒被忽略、仍在单向讲授时，再次提醒的间隔 */
 export const MONOLOGUE_REPEAT_MS = 120_000;
-/** 左栏同时显示的提醒条数上限 */
-export const MAX_VISIBLE_ALERTS = 3;
+/** 左栏同时显示的提醒条数上限：1 = 新提醒直接顶替旧提醒，不堆积 */
+export const MAX_VISIBLE_ALERTS = 1;
