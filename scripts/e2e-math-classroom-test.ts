@@ -300,6 +300,52 @@ async function main(): Promise<void> {
     mathBlocks.every((b) => !/\\(rac|frca)(?![a-zA-Z])|(?<![a-zA-Z\\])(frac|sqrt|lim)(?=\s*[_{])/.test(b.latex ?? '')),
     mathBlocks.map((b) => b.latex).join(' | ').slice(0, 120),
   );
+  check(
+    '长讲授内容不允许判为空板书（防漏条目保险丝）',
+    boardBlocks.length > 0 || JSON.parse(boardRes.body).fallback === true,
+    boardRes.body.slice(0, 120),
+  );
+
+  // ---------- 1.2 重复强调内容仍应输出（回归：板书漏新条目） ----------
+  console.log('\n步骤 1.2：板书重复强调回归 POST /api/board');
+  const boardRepeatRes = await postJson('/api/board', cookie, {
+    utterance:
+      '再强调一遍，同学们注意，我们刚才讲的重点：直角三角形中两条直角边的平方和等于斜边的平方，这就是勾股定理的核心结论，请大家务必记住。',
+    recent: ['a^{2}+b^{2}=c^{2}', '勾股定理：在直角三角形中，两直角边 a、b 与斜边 c 满足 a²+b²=c²'],
+    topic: '勾股定理',
+  });
+  let repeatBlocks: Array<{ type: string }> = [];
+  let repeatFallback = false;
+  try {
+    const parsed = JSON.parse(boardRepeatRes.body) as { blocks?: typeof repeatBlocks; fallback?: boolean };
+    repeatBlocks = parsed.blocks ?? [];
+    repeatFallback = parsed.fallback === true;
+  } catch {
+    // 解析失败视为无块
+  }
+  check(
+    '与已有板书相近的重复强调仍输出新条目',
+    boardRepeatRes.status === 200 && (repeatBlocks.length > 0 || repeatFallback),
+    boardRepeatRes.body.slice(0, 160),
+  );
+
+  // ---------- 1.3 纯课堂管理话允许为空板书 ----------
+  const boardAdminRes = await postJson('/api/board', cookie, {
+    utterance: '好，大家坐好，我们开始上课。',
+    topic: '勾股定理',
+  });
+  let adminBlocks: Array<{ type: string }> = [];
+  try {
+    const parsed = JSON.parse(boardAdminRes.body) as { blocks?: typeof adminBlocks };
+    adminBlocks = parsed.blocks ?? [];
+  } catch {
+    // 解析失败视为无块
+  }
+  check(
+    '纯管理话可为空板书（不上屏）',
+    boardAdminRes.status === 200 && Array.isArray(adminBlocks),
+    boardAdminRes.body.slice(0, 120),
+  );
 
   // ---------- 2. 学生举手（lecture 触发） ----------
   console.log('\n步骤 2：学生举手 POST /api/chat (lecture)');

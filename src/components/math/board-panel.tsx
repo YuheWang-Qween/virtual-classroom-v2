@@ -92,7 +92,15 @@ function BoardEntryView({ entry, index }: { entry: BoardEntry; index: number }) 
       </div>
     );
   }
-  if (entry.blocks.length === 0) return null;
+  if (entry.blocks.length === 0) {
+    // 板书整理判为无要点（如课堂管理话）：灰显原话，保证「讲到哪显示到哪」不漏条目
+    return (
+      <div className="text-[13px] leading-relaxed opacity-50" title={`${time} · 原话：${entry.raw}`}>
+        <span className="text-[10px] mr-1.5 opacity-70">{index}</span>
+        {entry.raw}
+      </div>
+    );
+  }
 
   const mathCount = entry.blocks.filter((b) => b.type === "math").length;
   // 每个公式块在本条板书中的推导步序号
