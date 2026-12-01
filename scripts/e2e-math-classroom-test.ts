@@ -281,6 +281,11 @@ async function main(): Promise<void> {
     '公式包含 a²+b²=c² 结构',
     mathBlocks.some((b) => /a\^?\{?2\}?.*b\^?\{?2\}?/i.test(b.latex ?? '')),
   );
+  check(
+    '公式无坏命令（已清洗 \\rac 等笔误）',
+    mathBlocks.every((b) => !/\\(rac|frca)(?![a-zA-Z])|(?<![a-zA-Z\\])(frac|sqrt|lim)(?=\s*[_{])/.test(b.latex ?? '')),
+    mathBlocks.map((b) => b.latex).join(' | ').slice(0, 120),
+  );
 
   // ---------- 2. 学生举手（lecture 触发） ----------
   console.log('\n步骤 2：学生举手 POST /api/chat (lecture)');

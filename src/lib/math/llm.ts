@@ -65,4 +65,5 @@ export function asStringArray(value: unknown, maxItems = 12, maxLength = 300): s
 /** 板书 / 题面通用的 LaTeX 书写约定 */
 export const LATEX_RULES = `公式用 LaTeX 书写（KaTeX 可渲染的子集）：分式 \\frac{a}{b}，根号 \\sqrt{x}，上下标 x^{2}、a_{n}，
 极限 \\lim_{x\\to 0}，求和 \\sum_{i=1}^{n}，积分 \\int_a^b，不等号 \\le \\ge \\ne，集合 \\in \\subseteq \\cup \\cap，绝对值 |x|。
-不要输出 $ 符号，不要使用 \\begin{align} 等环境。`;
+命令必须用标准拼写：分式是 \\frac（不是 \\rac、不是 frac），根号是 \\sqrt，不要自创或漏写命令、漏写反斜杠。
+不要输出 $ 符号，不要使用 \\begin{align} 等环境。输出前自查每个命令的拼写。`;

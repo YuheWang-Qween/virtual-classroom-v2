@@ -6,6 +6,7 @@
 
 import { useMemo } from "react";
 import katex from "katex";
+import { sanitizeLatex } from "@/lib/math/latex";
 
 type Segment = { kind: "text"; value: string } | { kind: "math"; value: string; display: boolean };
 
@@ -27,7 +28,7 @@ export function splitMath(input: string): Segment[] {
 }
 
 export function renderLatex(latex: string, display: boolean): string {
-  return katex.renderToString(latex, {
+  return katex.renderToString(sanitizeLatex(latex), {
     displayMode: display,
     throwOnError: false,
     strict: "ignore",

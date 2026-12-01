@@ -8,6 +8,7 @@ import {
   asString,
   LATEX_RULES,
 } from "@/lib/math/llm";
+import { sanitizeLatex } from "@/lib/math/latex";
 import type { BoardBlock } from "@/lib/math/types";
 
 export const runtime = "nodejs";
@@ -41,7 +42,7 @@ function parseBlocks(raw: string): BoardBlock[] | null {
   for (const item of data.blocks) {
     const rec = asRecord(item);
     if (rec.type === "math") {
-      const latex = asString(rec.latex, 600).replace(/^\$+|\$+$/g, "");
+      const latex = sanitizeLatex(asString(rec.latex, 600).replace(/^\$+|\$+$/g, ""));
       if (latex) blocks.push({ type: "math", latex });
     } else if (rec.type === "text") {
       const text = asString(rec.text, 400);
