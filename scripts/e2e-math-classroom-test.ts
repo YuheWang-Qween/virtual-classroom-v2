@@ -22,6 +22,7 @@ import {
   SUPABASE_AUTH_COOKIE_NAME,
   SUPABASE_COOKIE_ENCODING,
 } from '@/lib/supabase-cookie-config';
+import { toSpokenText } from '@/lib/math/latex';
 
 const BASE_URL = `http://localhost:${process.env.DEPLOY_RUN_PORT || '5000'}`;
 const TEST_TAG = `math-e2e-${Date.now()}`;
@@ -167,6 +168,19 @@ async function main(): Promise<void> {
   await signIn(student);
   check('学生登录并构造会话 Cookie', Boolean(student.cookie));
   const cookie = student.cookie as string;
+
+  // ---------- 0.4 公式口语化（纯函数，TTS 前清洗） ----------
+  console.log('\n步骤 0.4：toSpokenText 公式转口语（纯函数）');
+  check('分式 \\frac{1}{2} → 2分之1', toSpokenText('\\frac{1}{2}') === '2分之1', toSpokenText('\\frac{1}{2}'));
+  check('幂 x^2 → x的平方', toSpokenText('x^2') === 'x的平方', toSpokenText('x^2'));
+  check('定界符 \\(x^2\\) → x的平方', toSpokenText('\\(x^2\\)') === 'x的平方', toSpokenText('\\(x^2\\)'));
+  check('根式 \\sqrt{3} → 根号3', toSpokenText('\\sqrt{3}') === '根号3', toSpokenText('\\sqrt{3}'));
+  check('裸记号 √3 → 根号3', toSpokenText('√3') === '根号3', toSpokenText('√3'));
+  const mixed = toSpokenText('解方程 \\(\\frac{1}{2}x+1=5\\)');
+  check('混合句保留正文并转写分式', mixed.includes('解方程') && mixed.includes('2分之1'), mixed);
+  const residue = toSpokenText('\\oint x^{10}dx');
+  check('未识别命令不读出反斜杠', !residue.includes('\\') && residue.includes('的10次方'), residue);
+  check('纯文本原样保留', toSpokenText('请回答下面的问题') === '请回答下面的问题', toSpokenText('请回答下面的问题'));
 
   // ---------- 0.5 电子课本单页接口（按页加载性能优化） ----------
   console.log('\n步骤 0.5：电子课本单页 GET /api/textbook/[v]/page/[p]');

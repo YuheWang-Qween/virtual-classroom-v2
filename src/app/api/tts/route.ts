@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { TTSClient, Config, HeaderUtils } from "coze-coding-dev-sdk";
 import { requireSession } from "@/lib/require-session";
+import { toSpokenText } from "@/lib/math/latex";
 
 export const runtime = "nodejs";
 
@@ -102,12 +103,16 @@ export async function POST(request: NextRequest) {
     const primaryVoice = speakerId || "zh_female_xiaohe_uranus_bigtts";
     const fallbackVoice = fallbackSpeakerId || primaryVoice;
 
+    // ★ 口语化转写：公式（LaTeX / 裸记号）→ 中文读法，避免 TTS 读出反斜杠命令
+    // 转写结果为空（极端：纯命令被清空）时回退原文
+    const spoken = toSpokenText(text) || text.trim();
+
     // 参数边界约束（SDK范围 -50~+100）
     const clampedSpeechRate = Math.max(-50, Math.min(100, speechRate));
     const clampedLoudnessRate = Math.max(-50, Math.min(100, loudnessRate));
 
-    // ★ 缓存key包含完整的音色信息，确保不同学生不同缓存
-    const cacheKey = getCacheKey(primaryVoice, text.trim(), clampedSpeechRate, clampedLoudnessRate);
+    // ★ 缓存key基于清洗后的口语文本（相同口语内容共享缓存）
+    const cacheKey = getCacheKey(primaryVoice, spoken, clampedSpeechRate, clampedLoudnessRate);
 
     // ★ 检查缓存
     cleanExpiredCache();
@@ -138,7 +143,8 @@ export async function POST(request: NextRequest) {
 
     console.log(
       `[TTS] 🔃 未命中缓存，开始合成 | 主音色:${primaryVoice} | 备用:${fallbackVoice} | ` +
-      `文本长度:${text.length} | 语速:${clampedSpeechRate} | 音量:${clampedLoudnessRate}`
+      `文本长度:${text.length} | 语速:${clampedSpeechRate} | 音量:${clampedLoudnessRate}` +
+      (spoken !== text ? ` | 口语化: "${text.slice(0, 40)}" → "${spoken.slice(0, 40)}"` : "")
     );
 
     let audioUri: string;
@@ -148,7 +154,7 @@ export async function POST(request: NextRequest) {
 
     try {
       // ★ 第1次尝试：使用主音色
-      const result = await synthesizeWithVoice(client, text, primaryVoice, clampedSpeechRate, clampedLoudnessRate);
+      const result = await synthesizeWithVoice(client, spoken, primaryVoice, clampedSpeechRate, clampedLoudnessRate);
       audioUri = result.audioUri;
       audioSize = result.audioSize;
       usedVoice = primaryVoice;
@@ -160,7 +166,7 @@ export async function POST(request: NextRequest) {
       if (fallbackVoice && fallbackVoice !== primaryVoice) {
         try {
           // ★ 第2次尝试：使用该学生自己的备用音色
-          const fallbackResult = await synthesizeWithVoice(client, text, fallbackVoice, clampedSpeechRate, clampedLoudnessRate);
+          const fallbackResult = await synthesizeWithVoice(client, spoken, fallbackVoice, clampedSpeechRate, clampedLoudnessRate);
           audioUri = fallbackResult.audioUri;
           audioSize = fallbackResult.audioSize;
           usedVoice = fallbackVoice;
@@ -202,7 +208,7 @@ export async function POST(request: NextRequest) {
     }
 
     // ★ 写入缓存（用实际使用的音色作为key）
-    const actualCacheKey = getCacheKey(usedVoice, text.trim(), clampedSpeechRate, clampedLoudnessRate);
+    const actualCacheKey = getCacheKey(usedVoice, spoken, clampedSpeechRate, clampedLoudnessRate);
     ttsCache.set(actualCacheKey, {
       audioUri: audioUri,
       audioSize: audioSize,

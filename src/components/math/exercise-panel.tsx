@@ -285,14 +285,16 @@ export function ExercisePanel({
             <textarea
               value={customText}
               onChange={(e) => setCustomText(e.target.value)}
-              placeholder="输入或粘贴提前准备的题目。公式可直接写，或用 \( x^2 \) 的形式"
+              placeholder={"输入或粘贴提前准备的题目\n公式可直接打字（如 x^2、√3），也可写 LaTeX：\\(x^2\\)；下方实时预览"}
               rows={5}
               className="w-full rounded-lg border px-2.5 py-2 text-[13px] leading-relaxed resize-none"
               style={inputStyle}
             />
-            {customText.includes("\\(") && (
+            {customText.trim().length > 0 && (
               <div className="rounded-lg border px-2.5 py-2 text-[12.5px]" style={{ ...inputStyle, opacity: 0.9 }}>
-                <span className="text-[10px] block mb-0.5" style={{ color: theme.mutedText }}>预览</span>
+                <span className="text-[10px] block mb-0.5" style={{ color: theme.mutedText }}>
+                  {customText.includes("\\(") || customText.includes("\\[") ? "预览（公式已渲染）" : "预览（学生看到的原文）"}
+                </span>
                 <MathText text={customText} />
               </div>
             )}
