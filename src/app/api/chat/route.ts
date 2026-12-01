@@ -112,11 +112,17 @@ ${triggerRule}
 - 只有在明显需要时才写一句不超过 40 字的提示，例如：例题讲完了还没安排练习；学生答错了讲授者没有纠正；连续讲了很多却没有检查理解
 - 用建议口吻，不要批评
 
+## 表达铁律（replies 和 hands 的 content 都必须遵守）
+- 只写学生当众对老师说的口语本身；禁止任何旁白、动作、神态、心理描写
+- 不要写「（举手）」「（低头想了想）」「*笑*」「（心想：……）」「我在心里嘀咕」这类内容，括号/星号/方括号里的舞台说明一律不要
+- 不要替老师或别的学生转述、接话，不要自言自语
+- 数学式子用口语能读出来的写法（如「x 的平方」），方便语音播放
+
 ## 输出格式（只输出 JSON 对象，不要任何其他文字）
 {"replies":[{"speakerId":"s02","content":"..."}],"hands":[{"speakerId":"s05","kind":"confused","content":"被点名后要说的话"}],"mentor":""}
 - speakerId 必须来自上面的学生列表
 - kind 取值：question(想追问) / confused(没听懂) / idea(有不同想法) / try(想试一试)
-- content 长度：${lengthRule(lesson, trigger)}；数学式子用口语能读出来的写法（如「x 的平方」），方便语音播放
+- content 长度：${lengthRule(lesson, trigger)}
 - 同一学生不要短时间内连续发言，尽量轮换；第一个发言者优先从快速反应学生中选：${fastSpeakers.join(", ")}`;
 }
 
@@ -301,6 +307,15 @@ export async function POST(req: NextRequest) {
   const encoder = new TextEncoder();
   const startedAt = Date.now();
 
+  /** 首个 chunk 到达前的失败可安全重试（尚未下发任何事件，不会造成重复发言） */
+  class RetryableLLMError extends Error {
+    original: unknown;
+    constructor(original: unknown) {
+      super("LLM 调用失败（未产生输出）");
+      this.original = original;
+    }
+  }
+
   const readable = new ReadableStream({
     async start(controller) {
       const send = (payload: unknown) =>
@@ -310,29 +325,56 @@ export async function POST(req: NextRequest) {
         // 流式增量推送：无点名重排需求时（lecture/exercise），每解析出一个学生回复
         // 立即下发，前端即时合成 TTS——首个学生开口时间提前一整个 LLM 生成周期
         const canStream = !calledId;
-        const extractor = canStream ? createReplyExtractor() : null;
         const streamedKeys = new Set<string>();
         let streamedCount = 0;
-        const llmStream = client.stream(messages, { model: MATH_MODEL, temperature: 0.7, caching: "enabled" });
-        for await (const chunk of llmStream) {
-          const piece = chunk.content?.toString() ?? "";
-          if (piece) fullText += piece;
-          if (!extractor || !piece) continue;
-          for (const reply of extractor.push(piece)) {
-            streamedCount++;
-            streamedKeys.add(`${reply.speakerId}::${reply.content}`);
-            const student = STUDENTS.find((s) => s.id === reply.speakerId);
-            send({
-              type: "student_reply",
-              messageId: crypto.randomUUID(),
-              studentId: reply.speakerId,
-              studentName: student?.name ?? "未知",
-              content: reply.content,
-              index: streamedCount - 1,
-              total: -1,
-              isCalled: false,
-            });
+
+        const emitReply = (reply: StreamReply, isCalled: boolean) => {
+          streamedCount++;
+          const student = STUDENTS.find((s) => s.id === reply.speakerId);
+          send({
+            type: "student_reply",
+            messageId: crypto.randomUUID(),
+            studentId: reply.speakerId,
+            studentName: student?.name ?? "未知",
+            content: reply.content,
+            index: streamedCount - 1,
+            total: -1,
+            isCalled,
+          });
+        };
+
+        /** 单次 LLM 流式调用；未收到首个 chunk 前的失败包装为 RetryableLLMError */
+        const runLlmTurn = async (): Promise<void> => {
+          let attemptFullText = "";
+          const extractor = canStream ? createReplyExtractor() : null;
+          let firstChunk = false;
+          const llmStream = client.stream(messages, { model: MATH_MODEL, temperature: 0.7, caching: "enabled" });
+          try {
+            for await (const chunk of llmStream) {
+              firstChunk = true;
+              const piece = chunk.content?.toString() ?? "";
+              if (piece) attemptFullText += piece;
+              if (!extractor || !piece) continue;
+              for (const reply of extractor.push(piece)) {
+                streamedKeys.add(`${reply.speakerId}::${reply.content}`);
+                emitReply(reply, false);
+              }
+            }
+          } catch (error) {
+            if (firstChunk) throw error;
+            throw new RetryableLLMError(error);
           }
+          fullText = attemptFullText;
+        };
+
+        try {
+          await runLlmTurn();
+        } catch (error) {
+          if (!(error instanceof RetryableLLMError)) throw error;
+          const detail = error.original instanceof Error ? error.original.message : String(error.original);
+          console.warn(`[Chat] LLM 首次调用失败（${detail}），900ms 后重试`);
+          await new Promise((resolve) => setTimeout(resolve, 900));
+          await runLlmTurn();
         }
 
         const turn = parseTurn(fullText);
@@ -360,18 +402,7 @@ export async function POST(req: NextRequest) {
         turn.replies.forEach((sp) => {
           // 已流式下发的回复不重复推送（按 speakerId+content 匹配）
           if (canStream && streamedKeys.has(`${sp.speakerId}::${sp.content}`)) return;
-          streamedCount++;
-          const student = STUDENTS.find((s) => s.id === sp.speakerId);
-          send({
-            type: "student_reply",
-            messageId: crypto.randomUUID(),
-            studentId: sp.speakerId,
-            studentName: student?.name ?? "未知",
-            content: sp.content,
-            index: streamedCount - 1,
-            total: -1,
-            isCalled: calledId === sp.speakerId,
-          });
+          emitReply(sp, calledId === sp.speakerId);
         });
         for (const hand of turn.hands) {
           send({ type: "hand_raise", studentId: hand.speakerId, kind: hand.kind, content: hand.content });
