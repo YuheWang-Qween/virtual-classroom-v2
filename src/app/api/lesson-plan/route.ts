@@ -15,6 +15,13 @@ import type { CandidateExercise, LessonBlueprint, LessonContext } from "@/lib/ma
 
 export const runtime = "nodejs";
 
+// 进程级缓存：同一课时重复开课/预热后直接命中，不再等待 AI 生成
+const blueprintCache = new Map<string, LessonBlueprint>();
+
+function cacheKey(lesson: LessonContext): string {
+    return `${lesson.scene}|${lesson.volumeId ?? ""}|${lesson.lessonId ?? ""}|${lesson.title}`;
+}
+
 // ============================================================
 // 课时蓝图（功能清单第 4、14、22 项）
 // 依据所选教材课时 + 适用课标，拆解：应讲要点 / 学业要求 / 能力素养 / 备选题
@@ -47,7 +54,7 @@ ${standard ? `\n${standard}\n` : ""}
 {"keyPoints":["要点1",...],"requirements":["..."],"competencies":["..."],"exercises":[{"text":"题面","answer":"参考答案","keyPoint":"对应要点"}]}
 - keyPoints 4-8 条，每条不超过 40 字
 - requirements 2-5 条；competencies 2-4 条
-- exercises 6 道，题面与答案中的公式用 \\( ... \\) 包裹的 LaTeX 行内公式
+- exercises 4 道，题面与答案中的公式用 \\( ... \\) 包裹的 LaTeX 行内公式
 ${LATEX_RULES}`;
 }
 
@@ -90,6 +97,11 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    // 命中缓存直接返回（选课预热 / 重复开课场景秒出）
+    const key = cacheKey(lesson);
+    const cached = blueprintCache.get(key);
+    if (cached) return Response.json({ blueprint: cached, cached: true });
+
     const { client } = createLLMClient(req);
     // 失败或解析不出时重试一次
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -102,7 +114,11 @@ export async function POST(req: NextRequest) {
         0.3,
       );
       const blueprint = parseBlueprint(raw);
-      if (blueprint) return Response.json({ blueprint });
+      if (blueprint) {
+        if (blueprintCache.size > 50) blueprintCache.clear();
+        blueprintCache.set(key, blueprint);
+        return Response.json({ blueprint, cached: false });
+      }
       console.warn(`[LessonPlan] 第 ${attempt + 1} 次解析失败`);
     }
     return Response.json({ error: "课时要点生成失败" }, { status: 502 });
