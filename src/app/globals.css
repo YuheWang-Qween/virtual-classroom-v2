@@ -151,3 +151,41 @@
 .board-math .katex-display > .katex {
   text-align: left;
 }
+
+.math-unit-circle {
+  background: url('/math-unit-circle.svg') center / contain no-repeat;
+  pointer-events: none;
+}
+
+.math-grid {
+  --grid-line: color-mix(in srgb, currentColor 12%, transparent);
+  --grid-size: 12px;
+  background-image: linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+                    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+  background-position: center;
+}
+
+.math-grid.board-grid {
+  --grid-line: rgba(241, 245, 238, .055);
+  --grid-size: 20px;
+}
+
+.math-step-axis::before, .math-step-axis::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  border-color: #b6a795;
+}
+.math-step-axis::before {
+  inset: 4px 0 auto;
+  border-top-width: 1px;
+}
+.math-step-axis::after {
+  top: 2px;
+  right: 0;
+  width: 5px;
+  height: 5px;
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}

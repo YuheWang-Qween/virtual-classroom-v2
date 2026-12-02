@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 136 88" fill="none">
+  <defs>
+    <pattern id="grid" x="5" y="3" width="8" height="8" patternUnits="userSpaceOnUse">
+      <path d="M0 8V0h8" stroke="#526d60" stroke-opacity=".23" stroke-width=".8"/>
+    </pattern>
+  </defs>
+  <rect x="5" y="3" width="120" height="80" fill="url(#grid)"/>
+  <g stroke="#718079" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 43h116m-4-2.5 4 2.5-4 2.5M53 81V5m-2.5 4L53 5l2.5 4"/>
+    <path d="M21 41v4m64-4v4"/>
+  </g>
+  <circle cx="53" cy="43" r="32" stroke="#46665a" stroke-width="1.6"/>
+  <path d="M53 43h25.6V23.8z" fill="#af6348" fill-opacity=".09"/>
+  <path d="M78.6 23.8V43" stroke="#a65942" stroke-dasharray="2 2"/>
+  <path d="m53 43 25.6-19.2M65 43a12 12 0 0 0-2.4-7.2" stroke="#a65942" stroke-width="1.5"/>
+  <circle cx="78.6" cy="23.8" r="2.6" fill="#a65942"/>
+  <g fill="#41584d" font-family="Georgia, serif" font-size="10" font-style="italic">
+    <text x="126" y="47">x</text><text x="59" y="9">y</text>
+    <text x="43" y="54">O</text><text x="84" y="55" font-style="normal">1</text>
+    <text x="66" y="39" fill="#924a35">θ</text>
+  </g>
+</svg>

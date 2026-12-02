@@ -127,25 +127,24 @@ function SplashScreen({ onComplete, theme }: { onComplete: () => void; theme: Th
             <div className="relative z-10 flex flex-col items-center" style={{ paddingTop: "24vh" }}>
                 <div className="flex flex-col items-center gap-3">
                     <div
-                        className="text-4xl md:text-5xl font-bold tracking-[0.25em] select-none"
+                        className="text-4xl md:text-5xl font-serif font-bold select-none"
                         style={{
                             animation: "fadeInUp 0.8s ease-out forwards",
                             color: theme.onBgTitle,
                             textShadow: `0 2px 14px ${theme.onBgShadow}, 0 0 46px ${theme.onBgShadow}`,
-                            marginLeft: "0.25em",
                         }}
                     >
-                        虚拟课堂
+                        数学虚拟课堂
                     </div>
                     <div
-                        className="text-xs md:text-sm tracking-[0.3em] uppercase select-none"
+                        className="text-xs md:text-sm uppercase select-none"
                         style={{
-                            animation: "fadeInUp 0.8s ease-out 0.2s forwards, opacity: 0",
+                            animation: "fadeInUp 0.8s ease-out 0.2s both",
                             color: theme.onBgSub,
                             textShadow: `0 1px 8px ${theme.onBgShadow}`,
                         }}
                     >
-                        Virtual Classroom
+                        Mathematics Virtual Classroom
                     </div>
                 </div>
             </div>
@@ -270,7 +269,7 @@ function SelectScreen(
 
                 {/* ===== 顶栏：学情入口 + 主题选择器（右侧，避开左上角会话徽章） ===== */}
                 <div
-                    className="w-full px-5 md:px-6 py-2 lg:py-2.5"
+                    className="w-full px-5 pt-16 pb-2 sm:py-2 md:px-6 lg:py-2.5"
                 >
                     <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
                         <a

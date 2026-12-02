@@ -11,6 +11,7 @@
 // ============================================================
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -37,6 +38,14 @@ import { PAPER, PaperSteps } from "@/components/math/paper";
 import { getTextbookLink } from "@/lib/math/textbook-pages";
 
 const TOPIC_EXAMPLES = ["极限", "导数的定义", "一致连续", "线性无关", "特征值与特征向量", "条件概率"];
+
+const ENTRY_COVERS = {
+  middle: [
+    { id: "j7a", label: "七年级上册" },
+    { id: "s1a", label: "必修第一册" },
+  ],
+  college: [{ id: "ode4", label: "常微分方程（第四版）" }],
+} as const satisfies Record<SceneId, readonly { id: string; label: string }[]>;
 
 type WizardStep = 1 | 2 | 3;
 
@@ -317,6 +326,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
               {(Object.keys(SCENES) as SceneId[]).map((id) => {
                 const cfg = SCENES[id];
                 const active = scene === id;
+                const ink = id === "middle" ? PAPER.rust : PAPER.sage;
                 return (
                   <button
                     key={id}
@@ -329,29 +339,33 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                       setScene(id);
                       setWizardStep(2);
                     }}
-                    className="flex text-left rounded overflow-hidden transition-all cursor-pointer hover:-translate-y-0.5"
+                    className="@container min-w-0 text-left rounded overflow-hidden transition-all cursor-pointer hover:-translate-y-0.5"
                     style={{
                       background: "#fff",
-                      border: `1px solid ${active ? PAPER.rust : PAPER.edge}`,
-                      boxShadow: active ? "0 12px 28px rgba(157,95,74,0.22)" : "0 8px 20px rgba(80,50,30,0.08)",
+                      border: `1px solid ${active ? ink : PAPER.edge}`,
+                      boxShadow: active ? `0 4px 14px ${ink}24` : "0 2px 6px rgba(80,50,30,0.08)",
                     }}
                   >
-                    {/* 书脊 */}
-                    <span
-                      className="w-[74px] shrink-0 flex items-center justify-center transition-colors"
-                      style={{ background: active ? PAPER.rust : PAPER.spine }}
-                    >
-                      <SceneIcon scene={id} color={active ? "#fff" : PAPER.rust} size={38} />
-                    </span>
-                    <span className="block px-5 py-5 min-w-0">
-                      <span className="block text-[21px] font-bold tracking-[0.08em]" style={{ fontFamily: PAPER.serif, color: active ? PAPER.rust : PAPER.ink }}>
-                        {cfg.name}
+                    <span className="flex h-full flex-col @min-[23rem]:flex-row">
+                      <span className="min-w-0 flex-1 px-4 py-4">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1" style={{ color: ink }}>
+                          <SceneIcon scene={id} color="currentColor" size={22} />
+                          <span className="text-[21px] font-bold" style={{ fontFamily: PAPER.serif, color: active ? ink : PAPER.ink }}>{cfg.name}</span>
+                          <span aria-hidden="true" className="ml-auto whitespace-nowrap font-serif text-xs italic">{id === "middle" ? "a² + b² = c²" : "∫₀¹ f(x) dx"}</span>
+                        </span>
+                        <span className="block text-[13px] mt-2 leading-relaxed" style={{ color: PAPER.body }}>{cfg.description}</span>
+                        <span className="block text-xs mt-1.5 leading-relaxed" style={{ color: PAPER.muted }}>{cfg.focus}</span>
                       </span>
-                      <span className="block text-[13px] mt-2 leading-relaxed" style={{ color: PAPER.body }}>
-                        {cfg.description}
-                      </span>
-                      <span className="block text-xs mt-1.5 leading-relaxed" style={{ color: PAPER.faint }}>
-                        {cfg.focus}
+                      <span
+                        className="math-grid flex items-center justify-center gap-3 px-2.5 py-3 transition-colors @min-[23rem]:order-first @min-[23rem]:w-40 @min-[23rem]:shrink-0"
+                        style={{ backgroundColor: active ? ink : id === "middle" ? PAPER.spine : PAPER.sageSoft, color: active ? "#fff" : ink }}
+                      >
+                        {ENTRY_COVERS[id].map((cover) => (
+                          <span key={cover.id} className="flex min-w-0 flex-col items-center gap-1.5">
+                            <Image src={`/textbook-covers/${cover.id}.webp`} alt={`${cover.label}封面`} width={208} height={294} unoptimized draggable={false} className="h-20 w-auto rounded-[2px] object-contain shadow-sm @min-[23rem]:h-[90px]" />
+                            <span aria-hidden="true" className="text-center text-[11px] leading-tight">{cover.label}</span>
+                          </span>
+                        ))}
                       </span>
                     </span>
                   </button>
@@ -672,7 +686,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
           <button
             type="button"
             onClick={() => setWizardStep((s) => (s - 1) as WizardStep)}
-            className="px-6 py-3 rounded border text-sm font-semibold tracking-[0.15em] transition-all hover:shadow-sm"
+            className="shrink-0 whitespace-nowrap rounded border px-3 py-3 text-sm font-semibold transition-all hover:shadow-sm sm:px-6"
             style={{ borderColor: PAPER.edge, color: PAPER.body, background: "#fffdf9", fontFamily: PAPER.serif }}
           >
             ← 上一步
@@ -684,7 +698,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
             onClick={() => setWizardStep((s) => (s + 1) as WizardStep)}
             disabled={wizardStep === 2 && !contentReady}
             data-testid="wizard-next"
-            className="ml-auto px-12 py-3 rounded text-base font-bold tracking-[0.2em] shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
+            className="ml-auto min-w-28 rounded px-3 py-3 text-sm font-bold shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed sm:px-12 sm:text-base"
             style={{ background: PAPER.rust, color: "#fff", fontFamily: PAPER.serif }}
           >
             {wizardStep === 2 && !contentReady
@@ -701,7 +715,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
             onClick={handleFinish}
             disabled={(scene === "middle" && !goal.trim()) || isStarting}
             data-testid="start-class"
-            className="ml-auto px-12 py-3 rounded text-base font-bold tracking-[0.2em] shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed"
+            className="ml-auto min-w-28 rounded px-3 py-3 text-sm font-bold shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed sm:px-12 sm:text-base"
             style={{ background: PAPER.rust, color: "#fff", fontFamily: PAPER.serif }}
           >
             {scene === "middle" && !goal.trim() ? "请先填写育人目标" : "下一步：认识学生"}

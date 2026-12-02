@@ -17,6 +17,8 @@ export const PAPER = {
   faint: "#a8907f",
   rust: "#8f513d",
   rustSoft: "#f3e5db",
+  sage: "#49685c",
+  sageSoft: "#e4ebe5",
   line: "rgba(157,95,74,0.22)",
   edge: "#e6d7ca",
   spine: "#e9d9cd",
@@ -63,10 +65,10 @@ export function PaperCard({ children, className = "", testId }: { children: Reac
 /** 卡片头部：宋体标题 + 学校 + 朱红印章（compact 用于成员等垂直空间紧张的分步） */
 export function PaperHeader({ compact = false }: { compact?: boolean }) {
   return (
-    <div className={`flex items-end justify-between gap-4 ${compact ? "pb-3" : "pb-4"} shrink-0`} style={{ borderBottom: `1px solid ${PAPER.line}` }}>
+    <div className={`flex items-center justify-between gap-3 ${compact ? "pb-3" : "pb-4"} shrink-0`} style={{ borderBottom: `1px solid ${PAPER.line}` }}>
       <div className="min-w-0">
-        <h1 className={`${compact ? "text-2xl md:text-3xl" : "text-3xl md:text-[40px]"} leading-none font-bold tracking-[0.3em] select-none`} style={{ fontFamily: PAPER.serif, color: PAPER.ink }}>
-          虚拟课堂
+        <h1 className={`${compact ? "text-xl sm:text-2xl md:text-3xl" : "text-2xl sm:text-3xl md:text-[40px]"} leading-tight font-bold select-none`} style={{ fontFamily: PAPER.serif, color: PAPER.ink }}>
+          数学虚拟课堂
         </h1>
         {!compact && (
           <p className="mt-2.5 text-xs md:text-sm tracking-[0.2em] select-none" style={{ fontFamily: PAPER.serif, color: PAPER.muted }}>
@@ -74,6 +76,7 @@ export function PaperHeader({ compact = false }: { compact?: boolean }) {
           </p>
         )}
       </div>
+      <span aria-hidden="true" className={`math-unit-circle ml-auto hidden shrink-0 sm:block ${compact ? "h-10 w-16" : "h-16 w-28"}`} />
       <div
         className={`shrink-0 ${compact ? "w-11 h-11 text-xs" : "w-14 h-14 md:w-16 md:h-16 text-sm md:text-[15px]"} rounded-lg flex items-center justify-center text-center font-bold leading-tight select-none`}
         style={{ border: `2.5px solid ${PAPER.seal}`, color: PAPER.seal, fontFamily: PAPER.serif, transform: "rotate(-6deg)" }}
@@ -93,7 +96,7 @@ const STEP_NUMERALS = ["壹", "贰", "叁", "肆"] as const;
 /** 壹贰叁肆步骤：current 为 0–3 */
 export function PaperSteps({ current }: { current: number }) {
   return (
-    <ol className="flex flex-wrap gap-x-6 gap-y-1 mt-4 shrink-0" aria-label={`第 ${current + 1} 步，共 4 步`} style={{ fontFamily: PAPER.serif }}>
+    <ol className="math-step-axis relative mt-4 grid w-full max-w-md shrink-0 grid-cols-4" aria-label={`第 ${current + 1} 步，共 4 步`} style={{ fontFamily: PAPER.serif }}>
       {STEP_LABELS.map((label, i) => {
         const active = i === current;
         const done = i < current;
@@ -101,14 +104,16 @@ export function PaperSteps({ current }: { current: number }) {
           <li
             key={label}
             aria-current={active ? "step" : undefined}
-            className="text-[13px] pb-1"
+            className="relative flex min-w-0 flex-col items-center gap-1.5 text-xs sm:text-[13px]"
             style={{
-              color: active ? PAPER.rust : done ? PAPER.muted : PAPER.faint,
+              color: active ? PAPER.rust : PAPER.muted,
               fontWeight: active ? 700 : 400,
-              borderBottom: `2px solid ${active ? PAPER.rust : "transparent"}`,
             }}
           >
-            {STEP_NUMERALS[i]} · {label}
+            <span aria-hidden="true" className="pointer-events-none flex h-[9px] items-center">
+              <span className={`bg-current ${active ? "size-[9px] rounded-full" : done ? "size-[5px] rounded-full" : "h-[7px] w-px"}`} />
+            </span>
+            <span><span className="hidden sm:inline">{STEP_NUMERALS[i]} · </span>{label}</span>
           </li>
         );
       })}

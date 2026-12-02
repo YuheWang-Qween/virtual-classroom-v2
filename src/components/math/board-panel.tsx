@@ -47,9 +47,9 @@ export function BoardPanel({ entries, theme }: BoardPanelProps) {
           ref={scrollRef}
           onScroll={handleScroll}
           data-testid="board-scroll"
-          className="absolute inset-0 overflow-y-auto rounded-xl px-3.5 py-3 space-y-3"
+          className={`absolute inset-0 overflow-y-auto rounded-xl px-3.5 py-3 space-y-3 ${entries.length === 0 ? "math-grid board-grid" : ""}`}
           style={{
-            background: "#1F3A2E",
+            backgroundColor: "#1F3A2E",
             color: "#F1F5EE",
             boxShadow: "inset 0 2px 10px rgba(0,0,0,0.35)",
             border: "6px solid #8B6B4A",
