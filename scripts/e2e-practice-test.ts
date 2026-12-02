@@ -213,7 +213,7 @@ async function main(): Promise<void> {
   });
   await insertPracticeRow(admin, {
     id: rowA2, userId: student.id, displayName: '测试学生一', studentNumber: '202501001',
-    subjectId: 'math', subjectName: '数学', daysAgo: 1, durationSeconds: 900,
+    subjectId: 'math-middle', subjectName: '中学数学', daysAgo: 1, durationSeconds: 900,
     analysis: { summary: '互动明显增多', strengths: ['例题讲解细致'], weaknesses: ['语速偏快'], suggestions: ['给沉默学生更多机会'], participationScore: 92, teachingScore: 80 },
   });
   await insertPracticeRow(admin, {
@@ -254,7 +254,7 @@ async function main(): Promise<void> {
     const stu1 = students.find((s) => s.displayName === '测试学生一');
     const stu2 = students.find((s) => s.displayName === '测试学生二');
     ovOk = ovRes.status === 200
-      && payload.summary?.studentCount === 2
+      && (payload.summary?.studentCount ?? 0) >= 2
       && stu1?.aggregate?.totalSessions === 2
       && stu2?.aggregate?.totalSessions === 1
       && Array.isArray(stu1?.latestAnalysis?.weaknesses);

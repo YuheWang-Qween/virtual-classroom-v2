@@ -27,10 +27,18 @@ function asAnalysis(value: unknown): PracticeAnalysis | null {
   };
 }
 
+/** 平台只提供中学数学 / 大学数学两个学科，历史遗留的其他学科记录一律不查不展示。 */
+export const TEACHING_SUBJECT_IDS = ['math-middle', 'math-college'] as const;
+
 /** 拉取练习记录（轻量字段）。userId 提供时只查该用户。 */
 export async function fetchPracticeRows(userId?: string): Promise<PracticeSessionRow[]> {
   const admin = getSupabaseAdminClient();
-  let query = admin.from('practice_sessions').select(LIGHT_COLUMNS).order('created_at', { ascending: false }).limit(500);
+  let query = admin
+    .from('practice_sessions')
+    .select(LIGHT_COLUMNS)
+    .in('subject_id', [...TEACHING_SUBJECT_IDS])
+    .order('created_at', { ascending: false })
+    .limit(500);
   if (userId) query = query.eq('user_id', userId);
   const { data, error } = await query;
   if (error) throw new Error(`查询练习记录失败: ${error.message}`);
@@ -47,6 +55,7 @@ export async function fetchPracticeRecordById(id: string): Promise<(PracticeSess
     .from('practice_sessions')
     .select(`${LIGHT_COLUMNS}, report_html`)
     .eq('id', id)
+    .in('subject_id', [...TEACHING_SUBJECT_IDS])
     .maybeSingle();
   if (error) throw new Error(`查询练习记录失败: ${error.message}`);
   if (!data) return null;
