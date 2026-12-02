@@ -6,7 +6,7 @@
 // 中学试讲：发送前必须填写本题的选题用意
 // ============================================================
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ThemePreset } from "@/lib/theme";
 import type { ExercisePrompt, ExerciseSource, LessonBlueprint, LessonContext, SentExercise, TextbookExercise } from "@/lib/math/types";
 import { checkExercisePurpose } from "@/lib/math/text-check";
@@ -25,6 +25,7 @@ interface ExercisePanelProps {
   blueprint: LessonBlueprint | null;
   blueprintStatus: "idle" | "loading" | "ready" | "error";
   onRetryBlueprint: () => void;
+  onRegenerateBlueprint: (exclude: string[]) => void;
   sent: SentExercise[];
   sentBankIds: string[];
   onSend: (draft: ExerciseDraft) => void;
@@ -65,6 +66,7 @@ export function ExercisePanel({
   blueprint,
   blueprintStatus,
   onRetryBlueprint,
+  onRegenerateBlueprint,
   sent,
   sentBankIds,
   onSend,
@@ -81,9 +83,23 @@ export function ExercisePanel({
   const [imageError, setImageError] = useState<string | null>(null);
   const [purpose, setPurpose] = useState("");
   const [purposeError, setPurposeError] = useState<string | null>(null);
+  const [regenerating, setRegenerating] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  /** 换一批：把当前批次的题干传给后端去重生成；新一批到达后解除 loading 态 */
+  const handleRegenerate = () => {
+    if (!blueprint || blueprint.exercises.length === 0 || blueprintStatus === "loading") return;
+    setRegenerating(true);
+    setSelectedBankId(null);
+    setOpenAnswerId(null);
+    onRegenerateBlueprint(blueprint.exercises.map((e) => e.text));
+  };
+
   const needPurpose = lesson.scene === "middle";
+
+  useEffect(() => {
+    if (blueprintStatus === "ready" || blueprintStatus === "error") setRegenerating(false);
+  }, [blueprintStatus]);
   const hasTextbook = Boolean(lesson.volumeId && lesson.lessonId) && (needPurpose || lesson.collegeEntry === "catalog");
   const tabs: Array<[Tab, string]> = [["bank", "备选题"], ["custom", "自备题"], ["image", "图片题"]];
   if (hasTextbook) tabs.splice(1, 0, ["textbook", "教材习题"]);
@@ -187,12 +203,29 @@ export function ExercisePanel({
         {tab === "bank" && (
           <>
             {blueprintStatus === "loading" && (
-              <p className="text-xs py-4 text-center" style={{ color: theme.mutedText }}>正在根据本课生成备选题…</p>
+              <p className="text-xs py-4 text-center" style={{ color: theme.mutedText }}>
+                {regenerating ? "正在换一批，生成新题目…" : "正在根据本课生成备选题…"}
+              </p>
             )}
             {blueprintStatus === "error" && (
               <div className="text-xs py-4 text-center space-y-2" style={{ color: theme.mutedText }}>
-                <p>备选题生成失败。</p>
+                <p>{regenerating ? "换一批失败，还是原来的题目。" : "备选题生成失败。"}</p>
                 <button type="button" onClick={onRetryBlueprint} className="underline" style={{ color: theme.accentColor }}>重试</button>
+              </div>
+            )}
+            {blueprintStatus === "ready" && blueprint && blueprint.exercises.length > 0 && (
+              <div className="flex items-center justify-between px-1 pb-0.5">
+                <span className="text-[11px] font-semibold" style={{ color: theme.mutedText }}>AI 备选题</span>
+                <button
+                  type="button"
+                  onClick={handleRegenerate}
+                  disabled={regenerating}
+                  className="text-[11px] underline disabled:opacity-50 disabled:no-underline"
+                  style={{ color: theme.accentColor }}
+                  title="重新生成一批不同的题目"
+                >
+                  换一批
+                </button>
               </div>
             )}
             {blueprintStatus === "ready" && blueprint?.exercises.length === 0 && (

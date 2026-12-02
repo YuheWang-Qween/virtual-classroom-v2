@@ -1041,13 +1041,13 @@ export default function HomePage({ user }: VirtualClassroomProps) {
             : prev);
     }, []);
 
-    const loadBlueprint = useCallback(async (lesson: LessonContext) => {
+    const loadBlueprint = useCallback(async (lesson: LessonContext, exclude: string[] = []) => {
         setSession(prev => prev.lesson === lesson ? { ...prev, blueprintStatus: "loading" } : prev);
         try {
             const res = await fetch("/api/lesson-plan", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ lesson }),
+                body: JSON.stringify({ lesson, exclude }),
             });
             const data = await res.json();
             if (!res.ok || !data.blueprint) throw new Error(data.error || "生成失败");
@@ -1057,6 +1057,14 @@ export default function HomePage({ user }: VirtualClassroomProps) {
             setSession(prev => prev.lesson === lesson ? { ...prev, blueprintStatus: "error" } : prev);
         }
     }, []);
+
+    /** 换一批备选题：带着当前批次题干去重生成新一批（保留旧蓝图，成功后整批替换） */
+    const regenerateBlueprint = useCallback((exclude: string[]) => {
+        const lesson = sessionRef.current?.lesson;
+        if (!lesson) return;
+        setSession(prev => prev.lesson === lesson ? { ...prev, blueprintStatus: "loading" } : prev);
+        void loadBlueprint(lesson, exclude);
+    }, [loadBlueprint]);
 
     const handleStartClass = useCallback((lesson: LessonContext) => {
         if (window.matchMedia("(width < 64rem)").matches) {
@@ -1863,6 +1871,7 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                             onRetryBlueprint={() => {
                                 if (session.lesson) void loadBlueprint(session.lesson);
                             }}
+                            onRegenerateBlueprint={regenerateBlueprint}
                             sent={session.exercises}
                             sentBankIds={session.sentBankIds}
                             onSend={handleSendExercise}

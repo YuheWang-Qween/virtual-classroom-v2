@@ -18,8 +18,11 @@ export const runtime = "nodejs";
 // 进程级缓存：同一课时重复开课/预热后直接命中，不再等待 AI 生成
 const blueprintCache = new Map<string, LessonBlueprint>();
 
-function cacheKey(lesson: LessonContext): string {
-    return `${lesson.scene}|${lesson.volumeId ?? ""}|${lesson.lessonId ?? ""}|${lesson.title}`;
+function cacheKey(lesson: LessonContext, exclude: string[]): string {
+    const base = `${lesson.scene}|${lesson.volumeId ?? ""}|${lesson.lessonId ?? ""}|${lesson.title}`;
+    if (exclude.length === 0) return base;
+    // 换一批：相同课时 + 相同排除集 = 同一批结果（可复用缓存）
+    return `${base}|ex:${exclude.map((t) => t.slice(0, 24)).join("~")}`;
 }
 
 // ============================================================
@@ -28,7 +31,7 @@ function cacheKey(lesson: LessonContext): string {
 // 大学场景依据所选章节或自拟知识点拆解
 // ============================================================
 
-function buildPrompt(lesson: LessonContext): string {
+function buildPrompt(lesson: LessonContext, exclude: string[] = []): string {
   const sceneRule =
     lesson.scene === "middle"
       ? `你是中学数学教研员。请依据所给人教版教材课时，结合对应课程标准，判断本课时应该讲什么。
@@ -55,7 +58,15 @@ ${standard ? `\n${standard}\n` : ""}
 - keyPoints 4-8 条，每条不超过 40 字
 - requirements 2-5 条；competencies 2-4 条
 - exercises 4 道，题面与答案中的公式用 \\( ... \\) 包裹的 LaTeX 行内公式
-${LATEX_RULES}`;
+${LATEX_RULES}${buildExcludeRule(exclude)}`;
+}
+
+/** 换一批时在提示词中注入已出过的题目，强制换角度、换数字、换情境 */
+function buildExcludeRule(exclude: string[]): string {
+  if (exclude.length === 0) return "";
+  return `\n## 换一批要求
+以下题目是刚刚出过的，新一批的 4 道题必须全部避开它们——换考查角度、换数字、换情境、换题型，禁止仅改数字或改说法的近似重复：
+${exclude.map((t, i) => `${i + 1}. ${t.slice(0, 120)}`).join("\n")}`;
 }
 
 function parseBlueprint(raw: string): LessonBlueprint | null {
@@ -90,15 +101,18 @@ export async function POST(req: NextRequest) {
   const unauthorized = await requireSession(req);
   if (unauthorized) return unauthorized;
 
-  const body = (await req.json()) as { lesson?: LessonContext };
+  const body = (await req.json()) as { lesson?: LessonContext; exclude?: string[] };
   const lesson = body.lesson;
   if (!lesson || (lesson.scene !== "middle" && lesson.scene !== "college") || !lesson.title) {
     return Response.json({ error: "缺少课时信息" }, { status: 400 });
   }
+  const exclude = Array.isArray(body.exclude)
+    ? body.exclude.filter((t): t is string => typeof t === "string" && t.trim().length > 0).slice(0, 12)
+    : [];
 
   try {
-    // 命中缓存直接返回（选课预热 / 重复开课场景秒出）
-    const key = cacheKey(lesson);
+    // 命中缓存直接返回（选课预热 / 重复开课 / 同一批换回场景秒出）
+    const key = cacheKey(lesson, exclude);
     const cached = blueprintCache.get(key);
     if (cached) return Response.json({ blueprint: cached, cached: true });
 
@@ -108,8 +122,8 @@ export async function POST(req: NextRequest) {
       const raw = await invokeText(
         client,
         [
-          { role: "system", content: buildPrompt(lesson) },
-          { role: "user", content: "请输出本课的课时蓝图 JSON" },
+          { role: "system", content: buildPrompt(lesson, exclude) },
+          { role: "user", content: exclude.length ? "请换一批全新的题目，输出本课的课时蓝图 JSON" : "请输出本课的课时蓝图 JSON" },
         ],
         0.3,
       );
