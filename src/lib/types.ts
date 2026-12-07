@@ -55,7 +55,7 @@ export interface AssistantMessage {
   timestamp: number;
 }
 
-export type BlueprintStatus = "idle" | "loading" | "ready" | "error";
+export type BlueprintStatus = "idle" | "loading" | "streaming" | "ready" | "error";
 
 export interface ClassSession {
   phase: "select" | "classroom" | "report";

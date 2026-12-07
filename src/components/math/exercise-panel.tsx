@@ -8,6 +8,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ThemePreset } from "@/lib/theme";
+import type { BlueprintStatus } from "@/lib/types";
+import { EXERCISES_PER_BATCH } from "@/lib/math/lesson-plan-stream";
 import type { ExercisePrompt, ExerciseSource, LessonBlueprint, LessonContext, SentExercise, TextbookExercise } from "@/lib/math/types";
 import { checkExercisePurpose } from "@/lib/math/text-check";
 import { formatTextbookExercise } from "@/lib/math/textbook-exercise-text";
@@ -24,7 +26,7 @@ interface ExercisePanelProps {
   theme: ThemePreset;
   lesson: LessonContext;
   blueprint: LessonBlueprint | null;
-  blueprintStatus: "idle" | "loading" | "ready" | "error";
+  blueprintStatus: BlueprintStatus;
   blueprintError?: string;
   onRequestBatch: () => void;
   sent: SentExercise[];
@@ -200,11 +202,13 @@ export function ExercisePanel({
 
       {tab === "bank" && bankCount > 0 && (
         <div className="flex shrink-0 items-center justify-between px-3 pt-2">
-          <span className="text-[11px] font-semibold" style={{ color: theme.mutedText }}>本批 {bankCount} 道</span>
+          <span role="status" className="text-[11px] font-semibold" style={{ color: theme.mutedText }}>
+            {blueprintStatus === "streaming" ? `已就绪 ${bankCount}/${EXERCISES_PER_BATCH} 道，可先发题` : `本批 ${bankCount} 道`}
+          </span>
           <button
             type="button"
             onClick={onRequestBatch}
-            disabled={blueprintStatus === "loading"}
+            disabled={blueprintStatus === "loading" || blueprintStatus === "streaming"}
             className="rounded-md border px-2 py-1 text-xs font-medium disabled:opacity-60"
             style={{ color: theme.accentColor, borderColor: theme.inputBorder }}
           >

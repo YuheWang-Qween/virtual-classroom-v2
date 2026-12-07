@@ -4,10 +4,11 @@ import { NextRequest } from "next/server";
 import { requireSession } from "@/lib/require-session";
 import { describeLesson, describeLessonScope } from "@/lib/math/scenes";
 import { materialReference } from "@/lib/math/lesson-materials";
+import { EXERCISES_PER_BATCH, type LessonPlanEvent } from "@/lib/math/lesson-plan-stream";
 import { buildStandardContext } from "@/lib/math/standards";
 import {
   createLLMClient,
-  invokeText,
+  MATH_MODEL,
   extractJson,
   asRecord,
   asString,
@@ -34,15 +35,20 @@ const ANGLES = [
   "侧重综合辨析：围绕易错点出判断改错题或综合性题目",
 ];
 
-const EXERCISES_PER_BATCH = 8;
 const MAX_BATCHES_PER_LESSON = 6;
 const PREGEN_EXTRA = 2;
 
+type BatchListener = (batch: LessonBlueprint) => void;
+type PendingBatch = {
+  result: Promise<LessonBlueprint | null>;
+  latest?: LessonBlueprint;
+  listeners: Set<BatchListener>;
+};
 type BatchStore = {
   batches: LessonBlueprint[];
   nextAngle: number;
   warming: boolean;
-  pending: Map<string, Promise<LessonBlueprint | null>>;
+  pending: Map<string, PendingBatch>;
 };
 const blueprintCache = new Map<string, BatchStore>();
 
@@ -161,32 +167,49 @@ async function generateBatch(
   excludedIds: Set<string>,
   angleIndex: number,
   plan: LessonBlueprint | undefined,
+  onProgress: BatchListener,
 ): Promise<LessonBlueprint | null> {
   let blueprint: LessonBlueprint | null = plan ? { ...plan, exercises: [] } : null;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const count = EXERCISES_PER_BATCH - (blueprint?.exercises.length ?? 0);
-    let raw: string;
-    try {
-      raw = await invokeText(client, [
-        { role: "system", content: buildPrompt(lesson, exclude, angleIndex + attempt, count, blueprint) },
-        ...materialReference(lesson.notes),
-        { role: "user", content: blueprint ? "请逐题输出新的练习区块。" : "请先输出本课要点，再逐题输出练习区块。" },
-      ], 0.3);
-    } catch (error) {
-      if (blueprint?.exercises.length) return blueprint;
-      if (attempt > 0 || !isTemporaryFailure(error)) throw error;
-      await delay(500);
-      continue;
-    }
-    const parsed = parseBlueprint(raw, blueprint);
-    if (!parsed) continue;
-    blueprint ??= { ...parsed, exercises: [] };
+  const collect = (raw: string, previous: LessonBlueprint | null): LessonBlueprint | null => {
+    const parsed = parseBlueprint(raw, previous);
+    if (!parsed) return previous;
+    const exercises = [...(previous?.exercises ?? [])];
     for (const exercise of parsed.exercises) {
       if (excludedIds.has(exercise.id)) continue;
       excludedIds.add(exercise.id);
       exclude.push(exercise.text);
-      blueprint.exercises.push(exercise);
-      if (blueprint.exercises.length === EXERCISES_PER_BATCH) return blueprint;
+      exercises.push(exercise);
+      if (exercises.length === EXERCISES_PER_BATCH) break;
+    }
+    const updated = { ...parsed, exercises };
+    if (exercises.length > (previous?.exercises.length ?? 0)) onProgress(updated);
+    return updated;
+  };
+  const endTag = "</exercise>";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const count = EXERCISES_PER_BATCH - (blueprint?.exercises.length ?? 0);
+    try {
+      const stream = client.stream([
+        { role: "system", content: buildPrompt(lesson, exclude, angleIndex + attempt, count, blueprint) },
+        ...materialReference(lesson.notes),
+        { role: "user", content: blueprint ? "请逐题输出新的练习区块。" : "请先输出本课要点，再逐题输出练习区块。" },
+      ], { model: MATH_MODEL, temperature: 0.3 });
+      let buffer = "";
+      for await (const chunk of stream) {
+        const searchFrom = Math.max(0, buffer.length - endTag.length + 1);
+        buffer += chunk.content?.toString() ?? "";
+        if (buffer.indexOf(endTag, searchFrom) < 0) continue;
+        const end = buffer.lastIndexOf(endTag) + endTag.length;
+        blueprint = collect(buffer.slice(0, end), blueprint);
+        if (blueprint?.exercises.length === EXERCISES_PER_BATCH) return blueprint;
+        buffer = buffer.slice(end);
+      }
+      if (buffer.trim()) blueprint = collect(buffer, blueprint);
+      if (blueprint?.exercises.length === EXERCISES_PER_BATCH) return blueprint;
+    } catch (error) {
+      if (blueprint?.exercises.length) return blueprint;
+      if (attempt > 0 || !isTemporaryFailure(error)) throw error;
+      await delay(500);
     }
   }
   return blueprint?.exercises.length ? blueprint : null;
@@ -198,7 +221,7 @@ function generateAndCache(
   store: BatchStore,
   exclude: string[],
   seenIds: ReadonlySet<string>,
-): Promise<LessonBlueprint | null> {
+): PendingBatch {
   const cachedExercises = store.batches.flatMap((batch) => batch.exercises);
   const excludedIds = new Set([...seenIds, ...cachedExercises.map((exercise) => exercise.id)]);
   const key = [...excludedIds].sort().join("|");
@@ -206,7 +229,11 @@ function generateAndCache(
   if (pending) return pending;
 
   const priorTexts = [...new Set([...cachedExercises.map((exercise) => exercise.text), ...exclude])];
-  const task = generateBatch(createLLMClient(req).client, lesson, priorTexts, excludedIds, store.nextAngle++, store.batches[0])
+  const listeners = new Set<BatchListener>();
+  const result = generateBatch(createLLMClient(req).client, lesson, priorTexts, excludedIds, store.nextAngle++, store.batches[0], (batch) => {
+    task.latest = batch;
+    for (const notify of listeners) notify(batch);
+  })
     .then((batch) => {
       if (batch) {
         store.batches.push(batch);
@@ -215,6 +242,7 @@ function generateAndCache(
       return batch;
     })
     .finally(() => store.pending.delete(key));
+  const task: PendingBatch = { result, listeners };
   store.pending.set(key, task);
   return task;
 }
@@ -232,7 +260,7 @@ function warmExtraBatches(
   void (async () => {
     try {
       for (let index = 0; index < count; index++) {
-        if (!await generateAndCache(req, lesson, store, exclude, seenIds)) break;
+        if (!await generateAndCache(req, lesson, store, exclude, seenIds).result) break;
       }
     } catch (error) {
       console.warn("[LessonPlan] 后台补批失败:", error instanceof Error ? error.message : String(error));
@@ -240,6 +268,57 @@ function warmExtraBatches(
       store.warming = false;
     }
   })();
+}
+
+class EmptyBatchError extends Error {}
+
+function batchFailure(error: unknown): { message: string; status: number } {
+  if (error instanceof EmptyBatchError) return { message: error.message, status: 502 };
+  console.error("[LessonPlan] 错误:", error instanceof Error ? error.message : String(error));
+  return isTemporaryFailure(error)
+    ? { message: "出题服务暂时繁忙，请稍后重试。", status: 503 }
+    : { message: "出题服务暂时不可用，请稍后重试。", status: 500 };
+}
+
+function streamBatch(task: PendingBatch, result: Promise<LessonBlueprint>): Response {
+  const encoder = new TextEncoder();
+  let connected = true;
+  let unsubscribe: (() => void) | undefined;
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: LessonPlanEvent) => {
+        if (connected) controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+      };
+      let delivered = 0;
+      const publish = (batch: LessonBlueprint) => {
+        const exercises = batch.exercises.slice(delivered);
+        if (!exercises.length) return;
+        delivered = batch.exercises.length;
+        send({ type: "exercises", blueprint: { ...batch, exercises } });
+      };
+      task.listeners.add(publish);
+      unsubscribe = () => task.listeners.delete(publish);
+      try {
+        if (task.latest) publish(task.latest);
+        await result;
+        send({ type: "done" });
+      } catch (error) {
+        send({ type: "error", error: batchFailure(error).message });
+      } finally {
+        unsubscribe();
+        if (connected) controller.close();
+      }
+    },
+    cancel() {
+      connected = false;
+      unsubscribe?.();
+    },
+  });
+  return new Response(stream, { headers: {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-store, no-transform",
+    "X-Accel-Buffering": "no",
+  } });
 }
 
 export async function POST(req: NextRequest) {
@@ -267,21 +346,22 @@ export async function POST(req: NextRequest) {
       unavailable.add(exercise.id);
       return true;
     });
-    const cached = available.length > 0;
-    const batch = cached
-      ? { ...store.batches[0], exercises: available.slice(0, EXERCISES_PER_BATCH) }
-      : await generateAndCache(req, lesson, store, exclude, seenIds);
-    if (!batch) return Response.json({ error: "这次没有得到新的完整题目，请重试。" }, { status: 502 });
-
-    if (cached || batch.exercises.length === EXERCISES_PER_BATCH) {
-      const spares = Math.floor(Math.max(0, available.length - batch.exercises.length) / EXERCISES_PER_BATCH);
+    if (available.length) {
+      const batch = { ...store.batches[0], exercises: available.slice(0, EXERCISES_PER_BATCH) };
+      const spares = Math.floor((available.length - batch.exercises.length) / EXERCISES_PER_BATCH);
       warmExtraBatches(req, lesson, store, exclude, seenIds, PREGEN_EXTRA - spares);
+      return Response.json({ blueprint: batch, cached: true });
     }
-    return Response.json({ blueprint: batch, cached });
+    const task = generateAndCache(req, lesson, store, exclude, seenIds);
+    const result = task.result.then((batch) => {
+      if (!batch) throw new EmptyBatchError("这次没有得到新的完整题目，请重试。");
+      if (batch.exercises.length === EXERCISES_PER_BATCH) warmExtraBatches(req, lesson, store, exclude, seenIds, PREGEN_EXTRA);
+      return batch;
+    });
+    if (req.headers.get("accept")?.includes("text/event-stream")) return streamBatch(task, result);
+    return Response.json({ blueprint: await result, cached: false });
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error("[LessonPlan] 错误:", message);
-    if (isTemporaryFailure(error)) return Response.json({ error: "出题服务暂时繁忙，请稍后重试。" }, { status: 503 });
-    return Response.json({ error: "出题服务暂时不可用，请稍后重试。" }, { status: 500 });
+    const { message, status } = batchFailure(error);
+    return Response.json({ error: message }, { status });
   }
 }
