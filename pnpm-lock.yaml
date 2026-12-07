@@ -15,8 +15,8 @@ importers:
         specifier: ^3.958.0
         version: 3.975.0(@aws-sdk/client-s3@3.975.0)
       '@christophervr/ole2':
-        specifier: 0.14.2
-        version: 0.14.2
+        specifier: 0.15.0
+        version: 0.15.0
       '@hookform/resolvers':
         specifier: ^5.2.2
         version: 5.2.2(react-hook-form@7.71.1(react@19.2.3))
@@ -589,8 +589,8 @@ packages:
   '@cfworker/json-schema@4.1.1':
     resolution: {integrity: sha512-gAmrUZSGtKc3AiBL71iNWxDsyUC5uMaKKGdvzYsBoTW/xi42JQHl7eKV2OYzCUqvc+D2RCcf7EXY2iCyFIk6og==}
 
-  '@christophervr/ole2@0.14.2':
-    resolution: {integrity: sha512-8qS4F8z2U0xxWLYl4CcnxW6p86DKfWE/g+xScABmekB1XZ13RGQDVSuvG/aot0aji77aBo3FzB+ByThID07h6A==}
+  '@christophervr/ole2@0.15.0':
+    resolution: {integrity: sha512-54BKpgXVbPSIJdC7Is/rCyt7SyNh9PYFwW0XEiW0MP0c5nBl2u+jcDbmAxZ2lnz6suozIoG/ttUACHWRwrCDBw==}
     engines: {node: '>=22'}
 
   '@date-fns/tz@1.4.1':
@@ -7172,7 +7172,7 @@ snapshots:
 
   '@cfworker/json-schema@4.1.1': {}
 
-  '@christophervr/ole2@0.14.2': {}
+  '@christophervr/ole2@0.15.0': {}
 
   '@date-fns/tz@1.4.1': {}
 
