@@ -114,8 +114,8 @@ importers:
         specifier: ^1.1.1
         version: 1.1.1(@types/react-dom@19.2.3(@types/react@19.2.10))(@types/react@19.2.10)(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       coze-coding-dev-sdk:
-        specifier: ^0.7.21
-        version: 0.7.21(openai@6.37.0(ws@8.19.0)(zod@4.3.6))(ws@8.19.0)
+        specifier: ^0.7.32
+        version: 0.7.32(openai@6.37.0(ws@8.19.0)(zod@4.3.6))(ws@8.19.0)
       date-fns:
         specifier: ^4.1.0
         version: 4.1.0
@@ -3627,8 +3627,8 @@ packages:
       typescript:
         optional: true
 
-  coze-coding-dev-sdk@0.7.21:
-    resolution: {integrity: sha512-yO+vhA4+4ksF6KzPqISFob9CaEC9SrXAzkwh6nVot42kVoKTaK170lKhs3W2tkxVW6ejA+bi71bDhae9wWgNog==}
+  coze-coding-dev-sdk@0.7.32:
+    resolution: {integrity: sha512-msyVSaZXcnW/dK7qaREeOqjj/kZtQSe7cH/OXhDf+/zjIvrUleRsSQrRFkIkwyuuze9oIEFBo0CC+/7x6YZpQA==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -9365,7 +9365,7 @@ snapshots:
 
   '@types/ws@8.18.1':
     dependencies:
-      '@types/node': 20.19.30
+      '@types/node': 20.19.40
 
   '@typescript-eslint/eslint-plugin@8.54.0(@typescript-eslint/parser@8.54.0(eslint@9.39.2(jiti@2.6.1))(typescript@5.9.3))(eslint@9.39.2(jiti@2.6.1))(typescript@5.9.3)':
     dependencies:
@@ -10001,7 +10001,7 @@ snapshots:
     optionalDependencies:
       typescript: 5.9.3
 
-  coze-coding-dev-sdk@0.7.21(openai@6.37.0(ws@8.19.0)(zod@4.3.6))(ws@8.19.0):
+  coze-coding-dev-sdk@0.7.32(openai@6.37.0(ws@8.19.0)(zod@4.3.6))(ws@8.19.0):
     dependencies:
       '@langchain/core': 1.1.45(openai@6.37.0(ws@8.19.0)(zod@4.3.6))(ws@8.19.0)
       '@langchain/openai': 1.4.5(@langchain/core@1.1.45(openai@6.37.0(ws@8.19.0)(zod@4.3.6))(ws@8.19.0))(ws@8.19.0)
