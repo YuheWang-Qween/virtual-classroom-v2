@@ -3,6 +3,7 @@ import path from "node:path";
 import transcriptions from "../../../content/question-bank/reviewed/text.json";
 import { findCollegeTextbook } from "@/lib/math/college-catalog";
 import { findVolume } from "@/lib/math/curriculum";
+import { normalizeExtractedTextbookExerciseText } from "@/lib/math/textbook-exercise-text";
 import type { SceneId, TextbookExercise } from "@/lib/math/types";
 
 const QUESTION_BANK_DIR = path.join(process.cwd(), "content", "question-bank");
@@ -31,7 +32,7 @@ export async function readTextbookExercises(volumeId: string): Promise<TextbookE
   if (!data) return null;
   const questions = JSON.parse(data.toString("utf8")) as TextbookExercise[];
   return questions.map((question) => {
-    const text = (reviewedText[question.id] ?? question.text ?? "").trim().replaceAll("\uE0B4", "平行四边形");
+    const text = reviewedText[question.id]?.trim() ?? normalizeExtractedTextbookExerciseText(question.text ?? "");
     return { ...question, text: text === "题面请看教材原图。" ? "" : text };
   });
 }

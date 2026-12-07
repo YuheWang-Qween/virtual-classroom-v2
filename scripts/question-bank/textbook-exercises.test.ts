@@ -3,12 +3,13 @@ import fileSystem from "node:fs/promises";
 import { beforeEach, test } from "node:test";
 import { LLMClient, type Message } from "coze-coding-dev-sdk";
 import { NextRequest } from "next/server";
+import { renderLatex, splitMath } from "@/components/math/math-text";
 import { POST as chat } from "@/app/api/chat/route";
 import { GET as list } from "@/app/api/question-bank/[volumeId]/route";
 import { POST as answer } from "@/app/api/question-bank/[volumeId]/[questionId]/route";
 import { SUPABASE_AUTH_COOKIE_NAME } from "@/lib/supabase-cookie-config";
 import { getTextbookExerciseCatalog, readTextbookExercises } from "@/lib/math/textbook-exercises";
-import { formatTextbookExercise } from "@/lib/math/textbook-exercise-text";
+import { formatTextbookExercise, normalizeExtractedTextbookExerciseText } from "@/lib/math/textbook-exercise-text";
 import { TEXTBOOK_FILES } from "@/lib/math/textbook-pages";
 import type { TextbookExercise } from "@/lib/math/types";
 
@@ -103,8 +104,72 @@ test("every indexed exercise has a valid lesson, a unique ID and a text prompt",
       assert.ok(question.text.trim(), question.id);
       assert.doesNotMatch(question.text, /请看教材原图|查看原图|data:image\/|!\[|<img\b|\\includegraphics|\.webp\b/i, question.id);
       assert.doesNotMatch(question.text, /第\s*[\d０-９]+\s*页/, question.id);
+      assert.doesNotMatch(question.text.replace(/[\n\t]/gu, ""), /[\p{Cc}\p{Co}\uFFFD]/u, question.id);
+      assert.doesNotMatch(question.text, /[烄烅烆烍烌烎ႁϧ᪝᪚᭧๊]/u, question.id);
+      for (const segment of splitMath(question.text)) {
+        if (segment.kind === "math") assert.doesNotMatch(renderLatex(segment.value, segment.display), /katex-error/u, question.id);
+        else assert.doesNotMatch(segment.value, /\\[()[\]]/u, question.id);
+      }
     });
   }
+});
+
+test("normalizes wrapped Chinese text without changing explicit math punctuation", () => {
+  assert.equal(
+    normalizeExtractedTextbookExerciseText("如图,在平面直角坐标系中有点\\(A(5,0)\\),求这两点间\n的距离."),
+    "如图，在平面直角坐标系中有点\\(A(5,0)\\)，求这两点间的距离。",
+  );
+  assert.equal(
+    normalizeExtractedTextbookExerciseText("向量OA→\n\uE5C6=a."),
+    "向量\\(\\overrightarrow{OA}\\)=a。",
+  );
+  const formula = String.raw`\[f(x,y)=\frac{n!}{2!}\qquad (x:y=2:1).\]`;
+  assert.equal(normalizeExtractedTextbookExerciseText(`验证:\n${formula}`), `验证：\n${formula}`);
+  assert.equal(normalizeExtractedTextbookExerciseText("点A(x,y)在区间[-2,1)内,求n!."), "点A(x,y)在区间[-2,1)内，求n!。");
+  assert.equal(normalizeExtractedTextbookExerciseText("比较.5与0.05."), "比较.5与0.05。");
+  assert.equal(normalizeExtractedTextbookExerciseText(`\u00001\u0000${formula}`), `\u00001\u0000${formula}`);
+  assert.equal(normalizeExtractedTextbookExerciseText("如下表:\n组别\nA\nB\nC\n1\n2\n3"), "如下表：\n组别\nA\nB\nC\n1\n2\n3");
+  assert.equal(normalizeExtractedTextbookExerciseText("销售量如下:\n甲组 12 13 14\n乙组 16 15 14"), "销售量如下：\n甲组 12 13 14\n乙组 16 15 14");
+});
+
+test("reviewed middle-school questions use clean textbook typography without figure-label OCR", async () => {
+  const questions = await readTextbookExercises("j8b");
+  assert.ok(questions);
+  const coordinateQuestion = questions.find((question) => question.id === "j8b-0064");
+  const pondQuestion = questions.find((question) => question.id === "j8b-0065");
+
+  assert.equal(coordinateQuestion?.text, "如图，在平面直角坐标系中有两点 \\(A(5,0)\\) 和 \\(B(0,4)\\)，求这两点间的距离。");
+  assert.equal(pondQuestion?.text, "如图，\\(A\\)、\\(B\\) 是池塘边上的两点，\\(C\\) 是与 \\(BA\\) 方向成直角的方向上一点，测得 \\(BC=60\\,\\mathrm{m}\\)，\\(AC=20\\,\\mathrm{m}\\)。求 \\(A\\)、\\(B\\) 两点间的距离（结果取整数）。");
+});
+
+test("reviewed source crops exclude page furniture and unrelated following-page text", async () => {
+  const elementary = await readTextbookExercises("j7a");
+  const symmetry = await readTextbookExercises("j9a");
+  const vectors = await readTextbookExercises("s2a");
+  const algebraQuestion = elementary?.find((question) => question.id === "j7a-0141");
+  const symmetryQuestion = symmetry?.find((question) => question.id === "j9a-0173");
+  const vectorQuestion = vectors?.find((question) => question.id === "s2a-0088");
+
+  assert.match(algebraQuestion?.text ?? "", /（4）甲、乙两地相距/);
+  assert.match(algebraQuestion?.text ?? "", /华罗庚纪念馆目前累计接待/);
+  assert.doesNotMatch(algebraQuestion?.text ?? "", /|ӨᎭ|专著和/);
+  assert.match(symmetryQuestion?.text ?? "", /蜂巢图案/);
+  assert.match(vectorQuestion?.text ?? "", /（3）当/);
+  assert.doesNotMatch(vectorQuestion?.text ?? "", /本章知识结构|必修课程/);
+});
+
+test("keeps grouping, fractional exponents, data columns and continuation questions in the served text", async () => {
+  const books = await Promise.all(["j7b", "j8b", "s1a", "ode4"].map(readTextbookExercises));
+  const text = new Map(books.flatMap((questions) => (questions ?? []).map((question) => [question.id, question.text] as const)));
+  const choices = text.get("j7b-0187") ?? "";
+  assert.deepEqual([...choices.matchAll(/^（([A-D])）/gmu)].map((match) => match[1]), ["A", "B", "C", "D"]);
+  assert.ok(choices.includes(String.raw`\begin{cases}x+6y=4\\3x-y=2.5\end{cases}`));
+  assert.ok(text.get("s1a-0165")?.includes(String.raw`a^{-\frac{3}{5}}`));
+  const sales = (text.get("j7b-0336") ?? "").split("\n").filter((line) => /^\d/u.test(line));
+  assert.deepEqual(sales.map((row) => row.split(/\s+/u).length), [12, 12, 12, 12]);
+  assert.match(text.get("s1a-0164") ?? "", /（1）将利润[\s\S]+（2）当月产量为何值时/);
+  assert.match(text.get("j8b-0079") ?? "", /\\frac\{1\}\{12\}/u);
+  assert.match(text.get("ode4-0018") ?? "", /（16）.*\\int_0\^x/u);
 });
 
 test("rejects unknown, cross-volume and malformed question IDs", async () => {

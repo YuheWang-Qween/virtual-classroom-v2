@@ -152,6 +152,11 @@
   text-align: left;
 }
 
+.textbook-stem .katex {
+  display: inline-block;
+  white-space: nowrap;
+}
+
 .math-unit-circle {
   background: url('/math-unit-circle.svg') center / contain no-repeat;
   pointer-events: none;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { MathText } from "@/components/math/math-text";
 import { MISSING_EXERCISE_TEXT, textbookExerciseLabel } from "@/lib/math/textbook-exercise-text";
 import type { TextbookExercise } from "@/lib/math/types";
@@ -23,6 +23,7 @@ type Scope = "lesson" | "chapter";
 const PAGE_SIZE = 8;
 
 export function TextbookExercisePicker({ theme, volumeId, lessonId, selectedId, sentIds, onSelect }: TextbookExercisePickerProps) {
+  const pickerId = useId();
   const [list, setList] = useState<ListState>({ status: "loading" });
   const [scope, setScope] = useState<Scope>("lesson");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -124,6 +125,7 @@ export function TextbookExercisePicker({ theme, volumeId, lessonId, selectedId, 
         const wasSent = sentIds.has(question.id);
         const label = textbookExerciseLabel(question);
         const answer = answers[question.id];
+        const stemId = `${pickerId}-${question.id}`;
         const answerOpen = openAnswerId === question.id;
         let answerLabel = "生成参考答案";
         if (answer?.status === "loading") answerLabel = "生成中…";
@@ -138,7 +140,7 @@ export function TextbookExercisePicker({ theme, volumeId, lessonId, selectedId, 
             <button
               type="button"
               aria-label={wasSent ? `${label}，已发` : label}
-              aria-description={question.text || MISSING_EXERCISE_TEXT}
+              aria-describedby={stemId}
               aria-pressed={selected}
               disabled={!question.text}
               className="block w-full space-y-1 px-2.5 py-2 text-left disabled:cursor-not-allowed"
@@ -152,10 +154,11 @@ export function TextbookExercisePicker({ theme, volumeId, lessonId, selectedId, 
                 {wasSent && <span style={statusStyle}>已发</span>}
               </span>
               <span
+                id={stemId}
                 className={`select-text break-words text-[13px] leading-relaxed ${selected ? "block overflow-x-auto" : "line-clamp-3"}`}
                 style={{ color: question.text ? theme.bodyText : theme.mutedText }}
               >
-                {question.text ? <MathText text={question.text} /> : MISSING_EXERCISE_TEXT}
+                {question.text ? <MathText text={question.text} className="textbook-stem" /> : MISSING_EXERCISE_TEXT}
               </span>
             </button>
             {selected && (

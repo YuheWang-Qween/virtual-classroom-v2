@@ -99,17 +99,171 @@ def clean(text: str) -> str:
     return re.sub(r"[ 　]+", " ", text).strip()
 
 
+def fraction_rules(page):
+    rules = {}
+    for drawing in page.get_drawings():
+        if len(drawing["items"]) != 1 or drawing["items"][0][0] != "l":
+            continue
+        rect = drawing["rect"]
+        if rect.height < 0.1 and 3 < rect.width < 65:
+            rules.setdefault(int(rect.y0), []).append(rect)
+    return rules
+
+
+def fraction_at_rule(chars, index, rule):
+    char, font, size = chars[index]
+    baseline = char["origin"][1]
+    numerator, denominator = [], []
+    for position, (other, other_font, other_size) in enumerate(chars):
+        center = (other["bbox"][0] + other["bbox"][2]) / 2
+        vertical = other["origin"][1] - baseline
+        if not rule.x0 <= center <= rule.x1 or not -1 <= vertical <= size * 0.82:
+            continue
+        if other_font != font or abs(other_size - size) > 0.2 or not re.fullmatch("[0-9]", clean(other["c"])):
+            return None
+        if abs(vertical / size) < 0.03:
+            numerator.append(position)
+        elif 0.47 < vertical / size < 0.74:
+            denominator.append(position)
+        else:
+            return None
+    positions = numerator + denominator
+    if not numerator or not denominator or positions != list(range(index, index + len(positions))):
+        return None
+    expected_width = size * (0.24 * max(len(numerator), len(denominator)) + 0.14)
+    if not 0.6 < rule.width / expected_width < 1.4:
+        return None
+    values = ["".join(clean(chars[position][0]["c"]) for position in row) for row in (numerator, denominator)]
+    return positions, r"\frac{%s}{%s}" % tuple(values)
+
+
+def numeric_fraction(chars, index, rules):
+    char, _, size = chars[index]
+    left, baseline = char["origin"]
+    center = (left + char["bbox"][2]) / 2
+    for height in range(int(baseline), int(baseline + size * 0.18) + 1):
+        for rule in rules.get(height, []):
+            if rule.x0 <= center <= rule.x1 and (found := fraction_at_rule(chars, index, rule)):
+                return found
+    return None
+
+
+def fractional_power(chars, index, positions, value):
+    start = index
+    if start and clean(chars[start - 1][0]["c"]) in ("-", "+"):
+        start -= 1
+    if not start:
+        return None
+    base, font, size = chars[start - 1]
+    if not font.startswith(("E-BX", "E-BZ")) or not re.fullmatch("[a-zA-Z0-9]", clean(base["c"])):
+        return None
+    top, _, small = chars[index]
+    bottom = chars[positions[-1]][0]
+    gap = (chars[start][0]["origin"][0] - base["bbox"][2]) / size
+    rise = (base["origin"][1] - bottom["origin"][1]) / size
+    if not (-0.30 < gap < 0.25 and 0.38 < small / size < 0.56 and 0.06 < rise < 0.36):
+        return None
+    if start < index:
+        sign = chars[start][0]
+        if not top["origin"][1] < sign["origin"][1] < bottom["origin"][1]:
+            return None
+        value = clean(sign["c"]) + value
+    base_start = start - 1
+    if clean(base["c"]).isdigit():
+        while base_start:
+            previous, previous_font, previous_size = chars[base_start - 1]
+            advance = (chars[base_start][0]["origin"][0] - previous["origin"][0]) / size
+            if previous_font != font or abs(previous_size - size) > 0.2 or not 0 < advance < 0.4:
+                break
+            if abs(previous["origin"][1] - base["origin"][1]) > 0.3 or not clean(previous["c"]).isdigit():
+                break
+            base_start -= 1
+    base_text = "".join(clean(chars[position][0]["c"]) for position in range(base_start, start))
+    return base_start, base_text + "^{" + value + "}"
+
+
+def digit_scripts(chars, output, covered):
+    for index, (char, font, size) in enumerate(chars):
+        if index == 0 or index in covered or index - 1 in covered or not font.startswith("E-BZ") or not re.fullmatch("[0-9]", clean(char["c"])):
+            continue
+        previous, previous_font, previous_size = chars[index - 1]
+        if not previous_font.startswith(("E-BX", "E-BZ")) or not re.fullmatch("[a-zA-Z0-9)]", clean(previous["c"])):
+            continue
+        offset = (char["origin"][1] - previous["origin"][1]) / previous_size
+        if not 0.48 < size / previous_size < 0.68 or abs(char["origin"][0] - previous["bbox"][2]) > previous_size * 0.3:
+            continue
+        if -0.35 < offset < -0.12:
+            digits = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+        elif 0.04 < offset < 0.3:
+            digits = "₀₁₂₃₄₅₆₇₈₉"
+        else:
+            continue
+        end = index + 1
+        while end < len(chars) and abs(chars[end][0]["origin"][1] - char["origin"][1]) < 0.45 and abs(chars[end][2] - size) < 0.2:
+            end += 1
+        if all(re.fullmatch("[0-9]", clean(chars[position][0]["c"])) and position not in covered for position in range(index, end)):
+            for position in range(index, end):
+                output[position] = digits[int(clean(chars[position][0]["c"]))]
+
+
+def separate_numeric_columns(chars, output, covered):
+    start = len(chars)
+    while start and re.fullmatch(r"[0-9.+-]?", clean(chars[start - 1][0]["c"])):
+        start -= 1
+    positions = [index for index in range(start, len(chars)) if clean(chars[index][0]["c"])]
+    if len(positions) < 3 or covered.intersection(positions):
+        return
+    first, _, size = chars[positions[0]]
+    columns = [[]]
+    for index in positions:
+        char, _, char_size = chars[index]
+        if abs(char_size - size) > 0.2 or abs(char["origin"][1] - first["origin"][1]) > size * 0.04:
+            return
+        if columns[-1] and char["origin"][0] - chars[columns[-1][-1]][0]["origin"][0] > size * 0.48:
+            columns.append([])
+        columns[-1].append(index)
+    if len(columns) < 3 or sum(len(column) > 1 for column in columns) < 2:
+        return
+    values = ["".join(clean(output[pos]) for pos in column) for column in columns]
+    if not all(re.fullmatch(r"[+-]?\d+(?:\.\d+)?", value) for value in values):
+        return
+    for column in columns if start else columns[1:]:
+        output[column[0]] = " " + output[column[0]]
+
+
+def positioned_math(spans, rules):
+    chars = [(char, span["font"], span["size"]) for span in spans for char in span["chars"]]
+    output = [char["c"] for char, _, _ in chars]
+    covered = set()
+    for index, (char, font, _) in enumerate(chars):
+        if index in covered or not font.startswith("E-BZ") or not re.fullmatch("[0-9]", clean(char["c"])):
+            continue
+        if found := numeric_fraction(chars, index, rules):
+            positions, value = found
+            start = index
+            power = fractional_power(chars, index, positions, value)
+            if power and not covered.intersection(range(power[0], index)):
+                start, value = power
+            end = positions[-1] + 1
+            output[start:end] = [r"\(" + value + r"\)"] + [""] * (end - start - 1)
+            covered.update(range(start, end))
+    digit_scripts(chars, output, covered)
+    separate_numeric_columns(chars, output, covered)
+    return clean("".join(output))
+
+
 def page_lines(page):
     """页面上的文本行：(y0, y1, x0, x1, 文本, 字体, 字号)。"""
     lines = []
-    for block in page.get_text("dict", flags=TEXT_FLAGS)["blocks"]:
+    rules = fraction_rules(page)
+    for block in page.get_text("rawdict", flags=TEXT_FLAGS)["blocks"]:
         for line in block.get("lines", []):
-            spans = [s for s in line["spans"] if s["text"].strip()]
+            spans = [span for span in line["spans"] if any(char["c"].strip() for char in span["chars"])]
             if not spans:
                 continue
-            raw = "".join(s["text"] for s in spans).strip()
+            raw = "".join(char["c"] for span in spans for char in span["chars"]).strip()
             x0, y0, x1, y1 = line["bbox"]
-            lines.append({"y0": y0, "y1": y1, "x0": x0, "x1": x1, "raw": raw, "text": clean(raw), "font": spans[0]["font"], "size": spans[0]["size"]})
+            lines.append({"y0": y0, "y1": y1, "x0": x0, "x1": x1, "raw": raw, "text": clean(raw), "display": positioned_math(spans, rules), "font": spans[0]["font"], "size": spans[0]["size"]})
     lines.sort(key=lambda l: (round(l["y0"] / 3), l["x0"]))
     return lines
 
@@ -421,7 +575,7 @@ def extract_book(vid, catalog, out_dir=OUT_DIR, index_only=False):
             if current is not None:
                 if len(current["lines"]) == 1 and "cx" not in current:
                     current["cx"] = l["x0"]  # 续行（第二行）缩进位置
-                current["texts"].append(text)
+                current["texts"].append(l["display"])
                 current["lines"].append((pno, l["y0"], l["y1"], l["x0"], l["x1"]))
         if section_break is not None:
             close_item(pno, section_break)

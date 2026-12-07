@@ -40,7 +40,7 @@
 "num": 4,
 "page": 9,
 "lessonId": "s2a-u1-l1",
-"text": "如图,已知四面体ABCD,E,F分别是BC,CD的中点.化简下\n列表达式,并在图中标出化简结果:\n+12(BD→\n-12(AB→\n(1)AB→\n+BC→\n+CD→\n(2)AB→\n+BC→\n);(3)AF→\n+AC→\n;\n).",
+"text": "如图,已知四面体ABCD,E,F分别是BC,CD的中点.化简下\n列表达式,并在图中标出化简结果:\n+\\(\\frac{1}{2}\\)(BD→\n-\\(\\frac{1}{2}\\)(AB→\n(1)AB→\n+BC→\n+CD→\n(2)AB→\n+BC→\n);(3)AF→\n+AC→\n;\n).",
 "hasFigure": true
 },
 {
@@ -62,7 +62,7 @@
 "num": 1,
 "page": 13,
 "lessonId": "s2a-u1-l2",
-"text": "如图,在正三棱柱ABCA1B1C1中,若AB=√2BB1,则AB1与\nB1\nBC1所成角的大小为().\n(Ａ)60°(Ｂ)90°(Ｃ)105°(Ｄ)75°\nA\nC",
+"text": "如图,在正三棱柱ABCA₁B₁C₁中,若AB=√2BB₁,则AB₁与\nB1\nBC₁所成角的大小为().\n(Ａ)60°(Ｂ)90°(Ｃ)105°(Ｄ)75°\nA\nC",
 "hasFigure": true
 },
 {
@@ -117,7 +117,7 @@
 "num": 2,
 "page": 14,
 "lessonId": "s2a-u1-l2",
-"text": "如图,已知平行六面体ABCDA′B′C′D′,化简下列表达式,并在图中标出化简结果:\n(1)AB→\n+BC→\n;(2)AB→\n+AD→\n+CC′→\n;\n(3)AB→\n+AD→\n+12CC′→\n;\n(4)13(AB→\n+AD→\n+AA′→\n).\nA",
+"text": "如图,已知平行六面体ABCDA′B′C′D′,化简下列表达式,并在图中标出化简结果:\n(1)AB→\n+BC→\n;(2)AB→\n+AD→\n+CC′→\n;\n(3)AB→\n+AD→\n+\\(\\frac{1}{2}\\)CC′→\n;\n(4)\\(\\frac{1}{3}\\)(AB→\n+AD→\n+AA′→\n).\nA",
 "hasFigure": true
 },
 {
@@ -150,7 +150,7 @@
 "num": 5,
 "page": 15,
 "lessonId": "s2a-u1-l2",
-"text": "如图,在平行六面体ABCDA1B1C1D1中,AC与BD的交点为M.设A1B1→\n=\n相等的向量是().\nb,A1A→\n=c,则下列向量中与B1M→\n(Ａ)-12a+12b+c(Ｂ)12a+12b+c\n(Ｃ)12a-12b+c\n(Ｄ)-12a-12b+c\nA\nDĄ\nCĄ\nD1\nC1\nH\nBĄ\nAĄ\nb\nB1\nA1\na\nE\nD\nc\nD\nC\nG\nC\nB\nD\nM\nF\nA\nA\nB\nC\nB",
+"text": "如图,在平行六面体ABCDA₁B₁C₁D₁中,AC与BD的交点为M.设A₁B₁→\n=\n相等的向量是().\nb,A₁A→\n=c,则下列向量中与B₁M→\n(Ａ)-\\(\\frac{1}{2}\\)a+\\(\\frac{1}{2}\\)b+c(Ｂ)\\(\\frac{1}{2}\\)a+\\(\\frac{1}{2}\\)b+c\n(Ｃ)\\(\\frac{1}{2}\\)a-\\(\\frac{1}{2}\\)b+c\n(Ｄ)-\\(\\frac{1}{2}\\)a-\\(\\frac{1}{2}\\)b+c\nA\nDĄ\nCĄ\nD1\nC1\nH\nBĄ\nAĄ\nb\nB1\nA1\na\nE\nD\nc\nD\nC\nG\nC\nB\nD\nM\nF\nA\nA\nB\nC\nB",
 "hasFigure": true
 },
 {
@@ -326,7 +326,7 @@
 "num": 5,
 "page": 20,
 "lessonId": "s2a-u1-l3",
-"text": "如图,在长方体ABCDA1B1C1D1中,M是AC与BD的交点.若D1A1=2,D1C1=2,\nD1D=3,求B1M的长.\nD\nC\nM\nA\nB\nB1\nA1\nC1\nD1\nD1\nB\nC1\nA\nA1\nC\nB1\nD",
+"text": "如图,在长方体ABCDA₁B₁C₁D₁中,M是AC与BD的交点.若D₁A₁=2,D₁C₁=2,\nD₁D=3,求B₁M的长.\nD\nC\nM\nA\nB\nB1\nA1\nC1\nD1\nD1\nB\nC1\nA\nA1\nC\nB1\nD",
 "hasFigure": true
 },
 {
@@ -337,7 +337,7 @@
 "num": 6,
 "page": 20,
 "lessonId": "s2a-u1-l3",
-"text": "如图,平行六面体ABCDA1B1C1D1的底面ABCD是菱形,且∠C1CB=∠C1CD=∠BCD=\n60°,CD=CC1,求证:CA1⊥平面C1BD.",
+"text": "如图,平行六面体ABCDA₁B₁C₁D₁的底面ABCD是菱形,且∠C₁CB=∠C₁CD=∠BCD=\n60°,CD=CC₁,求证:CA₁⊥平面C₁BD.",
 "hasFigure": true
 },
 {
@@ -348,7 +348,7 @@
 "num": 7,
 "page": 20,
 "lessonId": "s2a-u1-l3",
-"text": "如图,在棱长为1的正方体ABCDA1B1C1D1中,E,F分别为\nD1\nC1\nDD1,BD的中点,点G在CD上,且CG=14CD.\nB1\nA1\nE\n(1)求证:EF⊥B1C;\n(2)求EF与C1G所成角的余弦值.\nD\nC\nG",
+"text": "如图,在棱长为1的正方体ABCDA₁B₁C₁D₁中,E,F分别为\nD1\nC1\nDD₁,BD的中点,点G在CD上,且CG=\\(\\frac{1}{4}\\)CD.\nB1\nA1\nE\n(1)求证:EF⊥B₁C;\n(2)求EF与C₁G所成角的余弦值.\nD\nC\nG",
 "hasFigure": true
 },
 {
@@ -458,7 +458,7 @@
 "num": 5,
 "page": 27,
 "lessonId": "s2a-u1-l5",
-"text": "如图,在正方体ABCDA1B1C1D1中,M是AB的中点,求DB1与CM所成角的余弦值.",
+"text": "如图,在正方体ABCDA₁B₁C₁D₁中,M是AB的中点,求DB₁与CM所成角的余弦值.",
 "hasFigure": true
 },
 {
@@ -546,7 +546,7 @@
 "num": 8,
 "page": 28,
 "lessonId": "s2a-u1-l5",
-"text": "如图,在正方体ABCDA1B1C1D1中,M,N分别为棱A1A\nB1\nA1\n和B1B的中点,求CM和D1N所成角的余弦值.",
+"text": "如图,在正方体ABCDA₁B₁C₁D₁中,M,N分别为棱A₁A\nB1\nA1\n和B₁B的中点,求CM和D₁N所成角的余弦值.",
 "hasFigure": true
 },
 {
@@ -579,7 +579,7 @@
 "num": 2,
 "page": 34,
 "lessonId": "s2a-u1-l6",
-"text": "在平行六面体ABCDA1B1C1D1中,AB→\n=a,AD→\n=b,AA1→\n=c,O是BD1与B1D的交点.以\n｛a,b,c｝为空间的一个基底,求直线OA的一个方向向量.\n,14DC→",
+"text": "在平行六面体ABCDA₁B₁C₁D₁中,AB→\n=a,AD→\n=b,AA₁→\n=c,O是BD₁与B₁D的交点.以\n｛a,b,c｝为空间的一个基底,求直线OA的一个方向向量.\n,\\(\\frac{1}{4}\\)DC→",
 "hasFigure": false
 },
 {
@@ -590,7 +590,7 @@
 "num": 3,
 "page": 34,
 "lessonId": "s2a-u1-l6",
-"text": "在长方体ABCDA1B1C1D1中,AB=4,BC=3,CC1=2.以D为原点,以13DA→\n｛\n,\n12DD1→\n｝为空间的一个单位正交基底,建立空间直角坐标系Oxyz,求平面ACD1的一个法向量.",
+"text": "在长方体ABCDA₁B₁C₁D₁中,AB=4,BC=3,CC₁=2.以D为原点,以\\(\\frac{1}{3}\\)DA→\n｛\n,\n\\(\\frac{1}{2}\\)DD₁→\n｝为空间的一个单位正交基底,建立空间直角坐标系Oxyz,求平面ACD₁的一个法向量.",
 "hasFigure": false
 },
 {
@@ -623,7 +623,7 @@
 "num": 3,
 "page": 36,
 "lessonId": "s2a-u1-l6",
-"text": "如图,在正方体ABCDA1B1C1D1中,E,F分别是面AB1,面A1C1的中心.求证:EF∥平\n面ACD1.",
+"text": "如图,在正方体ABCDA₁B₁C₁D₁中,E,F分别是面AB₁,面A₁C₁的中心.求证:EF∥平\n面ACD₁.",
 "hasFigure": true
 },
 {
@@ -645,7 +645,7 @@
 "num": 2,
 "page": 38,
 "lessonId": "s2a-u1-l6",
-"text": "已知正方体ABCDA1B1C1D1的棱长为1,以D为原点,｛DA→\n,\nD1\nC1\nDC→\n,DD1→\n｝为单位正交基底建立空间直角坐标系.求证:A1C\nA1\nB1\n⊥BC1.\nD\nC\nE",
+"text": "已知正方体ABCDA₁B₁C₁D₁的棱长为1,以D为原点,｛DA→\n,\nD1\nC1\nDC→\n,DD₁→\n｝为单位正交基底建立空间直角坐标系.求证:A₁C\nA1\nB1\n⊥BC₁.\nD\nC\nE",
 "hasFigure": false
 },
 {
@@ -656,7 +656,7 @@
 "num": 3,
 "page": 38,
 "lessonId": "s2a-u1-l6",
-"text": "如图,在长方体ABCDA1B1C1D1中,AB=2,BC=CC1=1,\nF\nA\nB\nE是CD的中点,F是BC的中点.求证:平面EAD1⊥平\n\n面EFD1.",
+"text": "如图,在长方体ABCDA₁B₁C₁D₁中,AB=2,BC=CC₁=1,\nF\nA\nB\nE是CD的中点,F是BC的中点.求证:平面EAD₁⊥平\n\n面EFD₁.",
 "hasFigure": true
 },
 {
@@ -667,7 +667,7 @@
 "num": 1,
 "page": 40,
 "lessonId": "s2a-u1-l7",
-"text": "在棱长为1的正方体ABCDA1B1C1D1中,点A到平面B1C的距离等于\n;直线DC到平\n面AB1的距离等于\n;平面DA1到平面CB1的距离等于\n.",
+"text": "在棱长为1的正方体ABCDA₁B₁C₁D₁中,点A到平面B₁C的距离等于\n;直线DC到平\n面AB₁的距离等于\n;平面DA₁到平面CB₁的距离等于\n.",
 "hasFigure": false
 },
 {
@@ -678,7 +678,7 @@
 "num": 2,
 "page": 40,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在棱长为1的正方体ABCDA1B1C1D1中,E为线段DD1的中点,F为线段BB1的中点.\n(1)求点A1到直线B1E的距离;\n(2)求直线FC1到直线AE的距离;\n(3)求点A1到平面AB1E的距离;\n(4)求直线FC1到平面AB1E的距离.\nD1\nC1\nD1\nC1\nB1\nB1\nA1\nA1\nE\nF\nD\nD\nC\nC\nA\nA\nB\nB",
+"text": "如图,在棱长为1的正方体ABCDA₁B₁C₁D₁中,E为线段DD₁的中点,F为线段BB₁的中点.\n(1)求点A₁到直线B₁E的距离;\n(2)求直线FC₁到直线AE的距离;\n(3)求点A₁到平面AB₁E的距离;\n(4)求直线FC₁到平面AB₁E的距离.\nD1\nC1\nD1\nC1\nB1\nB1\nA1\nA1\nE\nF\nD\nD\nC\nC\nA\nA\nB\nB",
 "hasFigure": true
 },
 {
@@ -689,7 +689,7 @@
 "num": 3,
 "page": 40,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在棱长为1的正方体ABCDA1B1C1D1中,求平面A1DB与平面D1CB1的距离.",
+"text": "如图,在棱长为1的正方体ABCDA₁B₁C₁D₁中,求平面A₁DB与平面D₁CB₁的距离.",
 "hasFigure": true
 },
 {
@@ -700,7 +700,7 @@
 "num": 1,
 "page": 43,
 "lessonId": "s2a-u1-l7",
-"text": "在直三棱柱ABCA1B1C1中,∠BCA=90°,D1,F1分别是A1B1,A1C1的中点,BC=CA=\nCC1,则BD1与AF1所成角的余弦值是().\n(Ａ)√30\n10(Ｂ)12(Ｃ)√30\n15(Ｄ)√15\nA1\nA\n10",
+"text": "在直三棱柱ABCA₁B₁C₁中,∠BCA=90°,D₁,F₁分别是A₁B₁,A₁C₁的中点,BC=CA=\nCC₁,则BD₁与AF₁所成角的余弦值是().\n(Ａ)√30\n10(Ｂ)\\(\\frac{1}{2}\\)(Ｃ)√30\n15(Ｄ)√15\nA1\nA\n10",
 "hasFigure": false
 },
 {
@@ -711,7 +711,7 @@
 "num": 2,
 "page": 43,
 "lessonId": "s2a-u1-l7",
-"text": "PA,PB,PC是从点P出发的三条射线,每两条射线的夹角均为\n60°,那么直线PC与平面PAB所成角的余弦值是().\nC\nC1\n(Ａ)12\n(Ｂ)√22\n(Ｃ)√33\n(Ｄ)√63\nB\nB1",
+"text": "PA,PB,PC是从点P出发的三条射线,每两条射线的夹角均为\n60°,那么直线PC与平面PAB所成角的余弦值是().\nC\nC1\n(Ａ)\\(\\frac{1}{2}\\)\n(Ｂ)√22\n(Ｃ)√33\n(Ｄ)√63\nB\nB1",
 "hasFigure": false
 },
 {
@@ -722,7 +722,7 @@
 "num": 3,
 "page": 43,
 "lessonId": "s2a-u1-l7",
-"text": "如图,正三棱柱ABCA1B1C1的所有棱长都为2,求平面AA1B与\n平面A1BC1夹角的余弦值.\nA",
+"text": "如图,正三棱柱ABCA₁B₁C₁的所有棱长都为2,求平面AA₁B与\n平面A₁BC₁夹角的余弦值.\nA",
 "hasFigure": true
 },
 {
@@ -788,7 +788,7 @@
 "num": 2,
 "page": 46,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在直三棱柱ABCA1B1C1中,AB⊥AC,AB=AC=1,AA1=2.以A为原点,建立\n如图所示空间直角坐标系.\n(1)求平面BCC1B1的法向量;(2)求平面A1BC的法向量.\nz\nA1\nC1\nA\nB1\nF\nB\nD\nC\nA\ny\nB\nE\nC\nx",
+"text": "如图,在直三棱柱ABCA₁B₁C₁中,AB⊥AC,AB=AC=1,AA₁=2.以A为原点,建立\n如图所示空间直角坐标系.\n(1)求平面BCC₁B₁的法向量;(2)求平面A₁BC的法向量.\nz\nA1\nC1\nA\nB1\nF\nB\nD\nC\nA\ny\nB\nE\nC\nx",
 "hasFigure": true
 },
 {
@@ -799,7 +799,7 @@
 "num": 3,
 "page": 47,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在平行六面体ABCDA1B1C1D1中,E是AB的中点,F是C1D1的中点.求证:\nA1E∥CF.\nA\nD1\nF\nC1\nM\nB1\nA1\nP\nB\nD\nD\nC\nA\nE\nB\nC",
+"text": "如图,在平行六面体ABCDA₁B₁C₁D₁中,E是AB的中点,F是C₁D₁的中点.求证:\nA₁E∥CF.\nA\nD1\nF\nC1\nM\nB1\nA1\nP\nB\nD\nD\nC\nA\nE\nB\nC",
 "hasFigure": true
 },
 {
@@ -821,7 +821,7 @@
 "num": 5,
 "page": 47,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在正方体ABCDA1B1C1D1中,点E在BD上,且BE=13BD;点F在CB1上,且\nCF=13CB1.求证:(1)EF⊥BD;(2)EF⊥CB1.\nD1\nC1\nD1\nC1\nA1\nB1\nB1\nA1\nF\nO\nD\nD\nC\nC\nE\nE\nA\nA\nB\nB",
+"text": "如图,在正方体ABCDA₁B₁C₁D₁中,点E在BD上,且BE=\\(\\frac{1}{3}\\)BD;点F在CB₁上,且\nCF=\\(\\frac{1}{3}\\)CB₁.求证:(1)EF⊥BD;(2)EF⊥CB₁.\nD1\nC1\nD1\nC1\nA1\nB1\nB1\nA1\nF\nO\nD\nD\nC\nC\nE\nE\nA\nA\nB\nB",
 "hasFigure": true
 },
 {
@@ -832,7 +832,7 @@
 "num": 6,
 "page": 47,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在棱长为1的正方体ABCDA1B1C1D1中,O为正方形A1ABB1的中心,E为BC的\n中点,求点O到直线A1E的距离.",
+"text": "如图,在棱长为1的正方体ABCDA₁B₁C₁D₁中,O为正方形A₁ABB₁的中心,E为BC的\n中点,求点O到直线A₁E的距离.",
 "hasFigure": true
 },
 {
@@ -876,7 +876,7 @@
 "num": 10,
 "page": 48,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在正方体ABCDA1B1C1D1中,E,F,G,H,K,L分别是AB,BB1,B1C1,\nC1D1,D1D,DA各棱的中点.\n(1)求证:A1C⊥平面EFGHKL;\n(2)求DB1与平面EFGHKL所成角的余弦值.",
+"text": "如图,在正方体ABCDA₁B₁C₁D₁中,E,F,G,H,K,L分别是AB,BB₁,B₁C₁,\nC₁D₁,D₁D,DA各棱的中点.\n(1)求证:A₁C⊥平面EFGHKL;\n(2)求DB₁与平面EFGHKL所成角的余弦值.",
 "hasFigure": true
 },
 {
@@ -887,7 +887,7 @@
 "num": 11,
 "page": 48,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在长方体ABCDA1B1C1D1中,AB=2,BC=CC1=1,E是CD的中点.求证:\nB1E⊥平面AED1.\nD1\nC1\nD1\nC1\nG\nB1\nA1\nB1\nA1\nF\nP\nE\nD\nD\nC\nC\nE\nR\nA\nA\nB\nB",
+"text": "如图,在长方体ABCDA₁B₁C₁D₁中,AB=2,BC=CC₁=1,E是CD的中点.求证:\nB₁E⊥平面AED₁.\nD1\nC1\nD1\nC1\nG\nB1\nA1\nB1\nA1\nF\nP\nE\nD\nD\nC\nC\nE\nR\nA\nA\nB\nB",
 "hasFigure": true
 },
 {
@@ -898,7 +898,7 @@
 "num": 12,
 "page": 48,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在长方体ABCDA1B1C1D1中,点E,F,G分别在棱A1A,A1B1,A1D1上,\nA1E=A1F=A1G=1;点P,Q,R分别在棱CC1,CD,CB上,CP=CQ=CR=1.求\n证:平面EFG∥平面PQR.",
+"text": "如图,在长方体ABCDA₁B₁C₁D₁中,点E,F,G分别在棱A₁A,A₁B₁,A₁D₁上,\nA₁E=A₁F=A₁G=1;点P,Q,R分别在棱CC₁,CD,CB上,CP=CQ=CR=1.求\n证:平面EFG∥平面PQR.",
 "hasFigure": true
 },
 {
@@ -909,7 +909,7 @@
 "num": 13,
 "page": 49,
 "lessonId": "s2a-u1-l7",
-"text": "如图,已知正方体ABCDA1B1C1D1的棱长为1,E为CD的中点,求点D1到平面AEC1\n的距离.\nD1\nC1\nD1\nC1\nD1\nC1\nA1\nB1\nB1\nB1\nA1\nA1\nO\nM\nD\nE\nD\nD\nC\nC\nP\nC\nA\nA\nA\nB\nB\nB",
+"text": "如图,已知正方体ABCDA₁B₁C₁D₁的棱长为1,E为CD的中点,求点D₁到平面AEC₁\n的距离.\nD1\nC1\nD1\nC1\nD1\nC1\nA1\nB1\nB1\nB1\nA1\nA1\nO\nM\nD\nE\nD\nD\nC\nC\nP\nC\nA\nA\nA\nB\nB\nB",
 "hasFigure": true
 },
 {
@@ -920,7 +920,7 @@
 "num": 14,
 "page": 49,
 "lessonId": "s2a-u1-l7",
-"text": "如图,正方体ABCDA1B1C1D1的棱长为1,M是棱AA1的中点,O是BD1的中点.求\n证:OM分别与异面直线AA1,BD1垂直,并求OM的长.",
+"text": "如图,正方体ABCDA₁B₁C₁D₁的棱长为1,M是棱AA₁的中点,O是BD₁的中点.求\n证:OM分别与异面直线AA₁,BD₁垂直,并求OM的长.",
 "hasFigure": true
 },
 {
@@ -931,7 +931,7 @@
 "num": 15,
 "page": 49,
 "lessonId": "s2a-u1-l7",
-"text": "如图,已知正方体ABCDA1B1C1D1的棱长为1,Q为B1C1的中点,点P在棱AA1上,\nAP∶AA1=1∶3.求平面ABCD与平面BQP夹角的余弦值.",
+"text": "如图,已知正方体ABCDA₁B₁C₁D₁的棱长为1,Q为B₁C₁的中点,点P在棱AA₁上,\nAP∶AA₁=1∶3.求平面ABCD与平面BQP夹角的余弦值.",
 "hasFigure": true
 },
 {
@@ -942,7 +942,7 @@
 "num": 16,
 "page": 49,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在直三棱柱ABCA1B1C1中,∠BAC=90°,AB=AC=2,\nC1\nA1\nAA1=3.M是AB的中点,N是B1C1的中点,P是BC1与B1C\nN\nB1\n的交点.在线段A1N上是否存在点Q,使得PQ∥平面A1CM?",
+"text": "如图,在直三棱柱ABCA₁B₁C₁中,∠BAC=90°,AB=AC=2,\nC1\nA1\nAA₁=3.M是AB的中点,N是B₁C₁的中点,P是BC₁与B₁C\nN\nB1\n的交点.在线段A₁N上是否存在点Q,使得PQ∥平面A₁CM?",
 "hasFigure": true
 },
 {
@@ -953,7 +953,7 @@
 "num": 17,
 "page": 49,
 "lessonId": "s2a-u1-l7",
-"text": "在空间直角坐标系中,已知向量u=(a,b,c)(abc≠0),点\nP\nP0(x0,y0,z0),点P(x,y,z).\n(1)若直线l经过点P0,且以u为方向向量,P是直线l上的任意\nC\nA\nM\n一点,求证:x-x0\na=y-y0\nb=z-z0\nB\nc;\n\n(2)若平面α经过点P0,且以u为法向量,P是平面α内的任意一\n点,求证:a(x-x0)+b(y-y0)+c(z-z0)=0.",
+"text": "在空间直角坐标系中,已知向量u=(a,b,c)(abc≠0),点\nP\nP₀(x₀,y0,z₀),点P(x,y,z).\n(1)若直线l经过点P₀,且以u为方向向量,P是直线l上的任意\nC\nA\nM\n一点,求证:x-x₀\na=y-y0\nb=z-z₀\nB\nc;\n\n(2)若平面α经过点P₀,且以u为法向量,P是平面α内的任意一\n点,求证:a(x-x₀)+b(y-y0)+c(z-z₀)=0.",
 "hasFigure": false
 },
 {
@@ -975,7 +975,7 @@
 "num": 1,
 "page": 52,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在四面体OABC中,OA→\n=a,OB→\n=b,OC→\n=c.点M在OA上,且OM=2MA,N为\nBC中点,则MN→\n等于().\n(Ａ)12a-23b+12c(Ｂ)-23a+12b+12c(Ｃ)12a+12b-12c(Ｄ)23a+23b-12c\nO\nAĄ\nDĄ\nN\nBĄ\nCĄ\nM\nM\nP\nC\nA\nA\nD\nN\nB\nB\nC",
+"text": "如图,在四面体OABC中,OA→\n=a,OB→\n=b,OC→\n=c.点M在OA上,且OM=2MA,N为\nBC中点,则MN→\n等于().\n(Ａ)\\(\\frac{1}{2}\\)a-\\(\\frac{2}{3}\\)b+\\(\\frac{1}{2}\\)c(Ｂ)-\\(\\frac{2}{3}\\)a+\\(\\frac{1}{2}\\)b+\\(\\frac{1}{2}\\)c(Ｃ)\\(\\frac{1}{2}\\)a+\\(\\frac{1}{2}\\)b-\\(\\frac{1}{2}\\)c(Ｄ)\\(\\frac{2}{3}\\)a+\\(\\frac{2}{3}\\)b-\\(\\frac{1}{2}\\)c\nO\nAĄ\nDĄ\nN\nBĄ\nCĄ\nM\nM\nP\nC\nA\nA\nD\nN\nB\nB\nC",
 "hasFigure": true
 },
 {
@@ -997,7 +997,7 @@
 "num": 3,
 "page": 52,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在直三棱柱ABCA1B1C1中,∠ABC=90°,CB=1,CA=2,AA1√\n=6,M是CC1\n的中点.求证:AM⊥BA1.\nB1\nA1\nC1\nC1\nA1\nB1\nM\nB\nC\nA\nA\nB\nC",
+"text": "如图,在直三棱柱ABCA₁B₁C₁中,∠ABC=90°,CB=1,CA=2,AA₁√\n=6,M是CC₁\n的中点.求证:AM⊥BA₁.\nB1\nA1\nC1\nC1\nA1\nB1\nM\nB\nC\nA\nA\nB\nC",
 "hasFigure": true
 },
 {
@@ -1008,7 +1008,7 @@
 "num": 4,
 "page": 53,
 "lessonId": "s2a-u1-l7",
-"text": "如图,正三棱柱ABCA1B1C1的底面边长为a,侧棱长为√2a.\n(1)试建立适当的空间直角坐标系,并写出点A,B,A1,C1的坐标;\n(2)求AC1与侧面ABB1A1所成的角.",
+"text": "如图,正三棱柱ABCA₁B₁C₁的底面边长为a,侧棱长为√2a.\n(1)试建立适当的空间直角坐标系,并写出点A,B,A₁,C₁的坐标;\n(2)求AC₁与侧面ABB₁A₁所成的角.",
 "hasFigure": true
 },
 {
@@ -1041,7 +1041,7 @@
 "num": 7,
 "page": 53,
 "lessonId": "s2a-u1-l7",
-"text": "正三棱柱ABCA1B1C1的侧棱长为2,底面边长为1,M是BC的中点.在直线CC1上求一点\nN,使MN⊥AB1.",
+"text": "正三棱柱ABCA₁B₁C₁的侧棱长为2,底面边长为1,M是BC的中点.在直线CC₁上求一点\nN,使MN⊥AB₁.",
 "hasFigure": false
 },
 {
@@ -1052,7 +1052,7 @@
 "num": 8,
 "page": 53,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在棱长为1的正方体ABCDA1B1C1D1中,E,F,G分别是DD1,BD,BB1的中点.\n(1)求证:EF⊥CF;\n(2)求EF与CG所成角的余弦值;\n(3)求CE的长.\nC1\nD1\nC1\nA1\nB1\nM\nB1\nA1\nE\nN\nG\nC\nD\nC\nF\nA\nB\nA\nB",
+"text": "如图,在棱长为1的正方体ABCDA₁B₁C₁D₁中,E,F,G分别是DD₁,BD,BB₁的中点.\n(1)求证:EF⊥CF;\n(2)求EF与CG所成角的余弦值;\n(3)求CE的长.\nC1\nD1\nC1\nA1\nB1\nM\nB1\nA1\nE\nN\nG\nC\nD\nC\nF\nA\nB\nA\nB",
 "hasFigure": true
 },
 {
@@ -1063,7 +1063,7 @@
 "num": 9,
 "page": 53,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在直三棱柱ABCA1B1C1中,CA=CB=1,∠BCA=90°,AA1=2,M,N分别是\nA1B1,A1A的中点.\n(1)求BN的长;\n(2)求ｃｏｓ〈BA1→\n,CB1→\n〉的值;\n(3)求证:A1B⊥C1M.",
+"text": "如图,在直三棱柱ABCA₁B₁C₁中,CA=CB=1,∠BCA=90°,AA₁=2,M,N分别是\nA₁B₁,A₁A的中点.\n(1)求BN的长;\n(2)求ｃｏｓ〈BA₁→\n,CB₁→\n〉的值;\n(3)求证:A₁B⊥C₁M.",
 "hasFigure": true
 },
 {
@@ -1129,7 +1129,7 @@
 "num": 15,
 "page": 54,
 "lessonId": "s2a-u1-l7",
-"text": "如图,在四面体ABCD中,E,F,G,H分别是AB,BC,\nA\nCD,DA的中点.\nE\nH\n(1)求证:E,F,G,H四点共面;\nM\n(2)求证:BD∥平面EFGH;\nB\nD\nG\n(3)设M是EG和FH的交点,求证:对空间任意一点O,\nF\nC\n有OM→\n=14(OA→\n+OB→\n+OC→\n+OD→\n).",
+"text": "如图,在四面体ABCD中,E,F,G,H分别是AB,BC,\nA\nCD,DA的中点.\nE\nH\n(1)求证:E,F,G,H四点共面;\nM\n(2)求证:BD∥平面EFGH;\nB\nD\nG\n(3)设M是EG和FH的交点,求证:对空间任意一点O,\nF\nC\n有OM→\n=\\(\\frac{1}{4}\\)(OA→\n+OB→\n+OC→\n+OD→\n).",
 "hasFigure": true
 },
 {
@@ -1217,7 +1217,7 @@
 "num": 1,
 "page": 62,
 "lessonId": "s2a-u2-l2",
-"text": "判断下列各对直线是否平行或垂直:\n(1)经过A(2,3),B(-1,0)两点的直线l1,与经过点P(1,0)且斜率为1的直线l2;\n(2)经过C(3,1),D(-2,0)两点的直线l3,与经过点M(1,-4)且斜率为-5的直线l4.",
+"text": "判断下列各对直线是否平行或垂直:\n(1)经过A(2,3),B(-1,0)两点的直线l₁,与经过点P(1,0)且斜率为1的直线l₂;\n(2)经过C(3,1),D(-2,0)两点的直线l₃,与经过点M(1,-4)且斜率为-5的直线l₄.",
 "hasFigure": false
 },
 {
@@ -1283,7 +1283,7 @@
 "num": 5,
 "page": 63,
 "lessonId": "s2a-u2-l2",
-"text": "判断下列不同的直线l1与l2是否平行:\n(1)l1的斜率为2,l2经过A(1,2),B(4,8)两点;\n(2)l1经过P(3,3),Q(-5,3)两点,l2平行于x轴,但不经过P,Q两点;\n(3)l1经过M(-1,0),N(-5,-2)两点,l2经过R(-4,3),S(0,5)两点.",
+"text": "判断下列不同的直线l₁与l₂是否平行:\n(1)l₁的斜率为2,l₂经过A(1,2),B(4,8)两点;\n(2)l₁经过P(3,3),Q(-5,3)两点,l₂平行于x轴,但不经过P,Q两点;\n(3)l₁经过M(-1,0),N(-5,-2)两点,l₂经过R(-4,3),S(0,5)两点.",
 "hasFigure": false
 },
 {
@@ -1294,7 +1294,7 @@
 "num": 6,
 "page": 63,
 "lessonId": "s2a-u2-l2",
-"text": "判断下列直线l1与l2是否垂直:\n(1)l1的斜率为-23,l2经过点A(1,1),B0,-12\n(\n);\n(2)l1的倾斜角为45°,l2经过P(-2,-1),Q(3,-6)两点;\n(3)l1经过M(1,0),N(4,-5)两点,l2经过R(-6,0),S(-1,3)两点.",
+"text": "判断下列直线l₁与l₂是否垂直:\n(1)l₁的斜率为-\\(\\frac{2}{3}\\),l₂经过点A(1,1),B0,-\\(\\frac{1}{2}\\)\n(\n);\n(2)l₁的倾斜角为45°,l₂经过P(-2,-1),Q(3,-6)两点;\n(3)l₁经过M(1,0),N(4,-5)两点,l₂经过R(-6,0),S(-1,3)两点.",
 "hasFigure": false
 },
 {
@@ -1305,7 +1305,7 @@
 "num": 7,
 "page": 63,
 "lessonId": "s2a-u2-l2",
-"text": "过A(m2+2,m2-3),B(3-m-m2,2m)两点的直线l的倾斜角为45°,求m的值.",
+"text": "过A(m²+2,m²-3),B(3-m-m²,2m)两点的直线l的倾斜角为45°,求m的值.",
 "hasFigure": false
 },
 {
@@ -1382,7 +1382,7 @@
 "num": 4,
 "page": 67,
 "lessonId": "s2a-u2-l3",
-"text": "判断下列各对直线是否平行或垂直:\n(1)l1:y=12x+3,l2:y=12x-2;(2)l1:y=53x,l2:y=-35x.",
+"text": "判断下列各对直线是否平行或垂直:\n(1)l₁:y=\\(\\frac{1}{2}\\)x+3,l₂:y=\\(\\frac{1}{2}\\)x-2;(2)l₁:y=\\(\\frac{5}{3}\\)x,l₂:y=-\\(\\frac{3}{5}\\)x.",
 "hasFigure": false
 },
 {
@@ -1393,7 +1393,7 @@
 "num": 1,
 "page": 69,
 "lessonId": "s2a-u2-l4",
-"text": "求经过下列两点的直线的两点式方程:\n(1)P1(2,1),P2(0,-3);(2)A(0,5),B(5,0).",
+"text": "求经过下列两点的直线的两点式方程:\n(1)P₁(2,1),P₂(0,-3);(2)A(0,5),B(5,0).",
 "hasFigure": false
 },
 {
@@ -1426,7 +1426,7 @@
 "num": 1,
 "page": 71,
 "lessonId": "s2a-u2-l5",
-"text": "根据下列条件,写出直线的方程,并把它化为一般式:\n(1)经过点A(8,-2),斜率是-12;(2)经过点B(4,2),平行于x轴;\n(4)在x轴、y轴上的截距分别是32,-3.\n(3)经过点P1(3,-2),P2(5,-4);",
+"text": "根据下列条件,写出直线的方程,并把它化为一般式:\n(1)经过点A(8,-2),斜率是-\\(\\frac{1}{2}\\);(2)经过点B(4,2),平行于x轴;\n(4)在x轴、y轴上的截距分别是\\(\\frac{3}{2}\\),-3.\n(3)经过点P₁(3,-2),P₂(5,-4);",
 "hasFigure": false
 },
 {
@@ -1569,7 +1569,7 @@
 "num": 11,
 "page": 72,
 "lessonId": "s2a-u2-l5",
-"text": "设点P0(x0,y0)在直线Ax+By+C=0上,求证:这条直线的方程还可以写成\nA(x-x0)+B(y-y0)=0.",
+"text": "设点P₀(x₀,y0)在直线Ax+By+C=0上,求证:这条直线的方程还可以写成\nA(x-x₀)+B(y-y0)=0.",
 "hasFigure": false
 },
 {
@@ -1602,7 +1602,7 @@
 "num": 14,
 "page": 73,
 "lessonId": "s2a-u2-l5",
-"text": "已知直线l1,l2的方程分别是l1:A1x+B1y+C1=0(A1,B1不同时为0),l2:A2x+\nB2y+C2=0(A2,B2不同时为0),且A1A2+B1B2=0,求证:l1⊥l2.",
+"text": "已知直线l₁,l₂的方程分别是l₁:A₁x+B₁y+C₁=0(A₁,B₁不同时为0),l₂:A₂x+\nB₂y+C₂=0(A₂,B₂不同时为0),且A₁A₂+B₁B₂=0,求证:l₁⊥l₂.",
 "hasFigure": false
 },
 {
@@ -1624,7 +1624,7 @@
 "num": 1,
 "page": 77,
 "lessonId": "s2a-u2-l6",
-"text": "求下列两条直线的交点坐标,并画出图形:\n(1)l1:2x+3y=12,l2:x-2y=4;\n(2)l1:x=2,l2:3x+2y-12=0.",
+"text": "求下列两条直线的交点坐标,并画出图形:\n(1)l₁:2x+3y=12,l₂:x-2y=4;\n(2)l₁:x=2,l₂:3x+2y-12=0.",
 "hasFigure": false
 },
 {
@@ -1635,7 +1635,7 @@
 "num": 2,
 "page": 77,
 "lessonId": "s2a-u2-l6",
-"text": "判断下列各对直线的位置关系.如果相交,求出交点的坐标:\n(1)l1:2x-3y=7,l2:4x+2y=1;\n(2)l1:2x-6y+4=0,l2:y=x3+23;\n(3)l1:(√2-1)x+y=3,l2:x+(√2+1)y=2.",
+"text": "判断下列各对直线的位置关系.如果相交,求出交点的坐标:\n(1)l₁:2x-3y=7,l₂:4x+2y=1;\n(2)l₁:2x-6y+4=0,l₂:y=x3+\\(\\frac{2}{3}\\);\n(3)l₁:(√2-1)x+y=3,l₂:x+(√2+1)y=2.",
 "hasFigure": false
 },
 {
@@ -1723,7 +1723,7 @@
 "num": 1,
 "page": 84,
 "lessonId": "s2a-u2-l9",
-"text": "求下列两条平行直线间的距离:\ny\n(1)l1:2x+3y-8=0,l2:2x+3y+18=0;\n(2)l1:3x+4y=10,l2:3x+4y=0.\nB\nl2",
+"text": "求下列两条平行直线间的距离:\ny\n(1)l₁:2x+3y-8=0,l₂:2x+3y+18=0;\n(2)l₁:3x+4y=10,l₂:3x+4y=0.\nB\nl2",
 "hasFigure": false
 },
 {
@@ -1734,7 +1734,7 @@
 "num": 2,
 "page": 84,
 "lessonId": "s2a-u2-l9",
-"text": "已知两条平行直线l1:3x-4y+6=0与l2:3x-4y+C=0间的\nC\nA\n距离为3,求C的值.\nl3",
+"text": "已知两条平行直线l₁:3x-4y+6=0与l₂:3x-4y+C=0间的\nC\nA\n距离为3,求C的值.\nl3",
 "hasFigure": false
 },
 {
@@ -1745,7 +1745,7 @@
 "num": 3,
 "page": 84,
 "lessonId": "s2a-u2-l9",
-"text": "如图,已知直线l1:x-2y+1=0与直线l2:x-2y+4=0,在l1\nO\nx\nl1\n上任取一点A,在l2上任取一点B,连接AB,取AB的靠近点A\n\n的三等分点C,过点C作l1的平行线l3.求l1与l3间的距离.",
+"text": "如图,已知直线l₁:x-2y+1=0与直线l₂:x-2y+4=0,在l₁\nO\nx\nl1\n上任取一点A,在l₂上任取一点B,连接AB,取AB的靠近点A\n\n的三等分点C,过点C作l₁的平行线l₃.求l₁与l₃间的距离.",
 "hasFigure": true
 },
 {
@@ -1756,7 +1756,7 @@
 "num": 1,
 "page": 84,
 "lessonId": "s2a-u2-l9",
-"text": "判断下列各对直线的位置关系.如果相交,求出交点的坐标:\n(1)l1:2x-y+7=0,l2:x+y=1;\n(2)l1:x-3y-10=0,l2:y=x+5\n3;\n(3)l1:3x-5y+10=0,l2:9x-15y+30=0.",
+"text": "判断下列各对直线的位置关系.如果相交,求出交点的坐标:\n(1)l₁:2x-y+7=0,l₂:x+y=1;\n(2)l₁:x-3y-10=0,l₂:y=x+5\n3;\n(3)l₁:3x-5y+10=0,l₂:9x-15y+30=0.",
 "hasFigure": false
 },
 {
@@ -1910,7 +1910,7 @@
 "num": 15,
 "page": 85,
 "lessonId": "s2a-u2-l9",
-"text": "ABCD的四条边所在直线的方程分别是l1:x-4y+5=0,l2:2x+y-8=0,l3:x-4y\n+14=0,l4:2x+y+1=0,求ABCD的面积.",
+"text": "ABCD的四条边所在直线的方程分别是l₁:x-4y+5=0,l₂:2x+y-8=0,l₃:x-4y\n+14=0,l₄:2x+y+1=0,求ABCD的面积.",
 "hasFigure": false
 },
 {
@@ -1932,7 +1932,7 @@
 "num": 17,
 "page": 85,
 "lessonId": "s2a-u2-l9",
-"text": "已知0<x<1,0<y<1.\n(1)求证:x2+y\n√\n√\n√\n√\n22,并求\n2+x2+(1-y)\n2+(1-x)2+y\n2+(1-x)2+(1-y)\n2≥√\n使等式成立的条件.\n(2)说明上述不等式的几何意义.",
+"text": "已知0<x<1,0<y<1.\n(1)求证:x²+y\n√\n√\n√\n√\n22,并求\n2+x²+(1-y)\n2+(1-x)2+y\n2+(1-x)2+(1-y)\n2≥√\n使等式成立的条件.\n(2)说明上述不等式的几何意义.",
 "hasFigure": false
 },
 {
@@ -1954,7 +1954,7 @@
 "num": 2,
 "page": 90,
 "lessonId": "s2a-u2-l10",
-"text": "已知圆的标准方程是(x-3)2+(y+2)2=16,借助计算工具计算,判断下列各点在圆上、圆外,\n还是在圆内.\n(1)M1(4.30,-5.72);(2)M2(5.70,1.08);(3)M3(3,-6).",
+"text": "已知圆的标准方程是(x-3)2+(y+2)2=16,借助计算工具计算,判断下列各点在圆上、圆外,\n还是在圆内.\n(1)M₁(4.30,-5.72);(2)M₂(5.70,1.08);(3)M₃(3,-6).",
 "hasFigure": false
 },
 {
@@ -1965,7 +1965,7 @@
 "num": 3,
 "page": 90,
 "lessonId": "s2a-u2-l10",
-"text": "已知P1(4,9),P2(6,3)两点,求以线段P1P2为直径的圆的标准方程,并判断点M(6,9),\nN(3,3),Q(5,3)在圆上、圆内,还是在圆外.",
+"text": "已知P₁(4,9),P₂(6,3)两点,求以线段P₁P₂为直径的圆的标准方程,并判断点M(6,9),\nN(3,3),Q(5,3)在圆上、圆内,还是在圆外.",
 "hasFigure": false
 },
 {
@@ -1987,7 +1987,7 @@
 "num": 1,
 "page": 93,
 "lessonId": "s2a-u2-l11",
-"text": "求下列各圆的圆心坐标和半径:\n(1)x2+y2-6x=0;(2)x2+y2+2by=0;\ny\n(3)x2+y2-2ax√\n-23ay+3a2=0.\nD\nC",
+"text": "求下列各圆的圆心坐标和半径:\n(1)x²+y²-6x=0;(2)x²+y²+2by=0;\ny\n(3)x²+y²-2ax√\n-23ay+3a²=0.\nD\nC",
 "hasFigure": false
 },
 {
@@ -1998,7 +1998,7 @@
 "num": 2,
 "page": 93,
 "lessonId": "s2a-u2-l11",
-"text": "判断下列方程分别表示什么图形,并说明理由:\nE\n(1)x2+y2=0;(2)x2+y2-2x+4y-6=0;\nx\nA\nO\nB\n(3)x2+y2+2ax-b2=0.",
+"text": "判断下列方程分别表示什么图形,并说明理由:\nE\n(1)x²+y²=0;(2)x²+y²-2x+4y-6=0;\nx\nA\nO\nB\n(3)x²+y²+2ax-b²=0.",
 "hasFigure": false
 },
 {
@@ -2020,7 +2020,7 @@
 "num": 1,
 "page": 93,
 "lessonId": "s2a-u2-l11",
-"text": "求下列各圆的圆心坐标和半径,并画出它们的图形:\n(1)x2+y2-2x-5=0;(2)x2+y2+2x-4y-4=0;\n(3)x2+y2+2ax=0;(4)x2+y2-2by-2b2=0.",
+"text": "求下列各圆的圆心坐标和半径,并画出它们的图形:\n(1)x²+y²-2x-5=0;(2)x²+y²+2x-4y-4=0;\n(3)x²+y²+2ax=0;(4)x²+y²-2by-2b²=0.",
 "hasFigure": false
 },
 {
@@ -2064,7 +2064,7 @@
 "num": 5,
 "page": 93,
 "lessonId": "s2a-u2-l11",
-"text": "已知圆的一条直径的端点分别是A(x1,y1),B(x2,y2),求证此圆的方程是\n(x-x1)(x-x2)+(y-y1)(y-y2)=0.",
+"text": "已知圆的一条直径的端点分别是A(x₁,y1),B(x₂,y2),求证此圆的方程是\n(x-x₁)(x-x₂)+(y-y1)(y-y2)=0.",
 "hasFigure": false
 },
 {
@@ -2108,7 +2108,7 @@
 "num": 9,
 "page": 94,
 "lessonId": "s2a-u2-l11",
-"text": "已知动点M与两个定点O(0,0),A(3,0)的距离的比为12,求动点M的轨迹方程,并说\n明轨迹的形状.",
+"text": "已知动点M与两个定点O(0,0),A(3,0)的距离的比为\\(\\frac{1}{2}\\),求动点M的轨迹方程,并说\n明轨迹的形状.",
 "hasFigure": false
 },
 {
@@ -2130,7 +2130,7 @@
 "num": 1,
 "page": 98,
 "lessonId": "s2a-u2-l12",
-"text": "判断下列各组直线l与圆C的位置关系:\n(1)l:x-y+1=0,圆C:x2+y2=3;\n圆C:x2+y2-2x=0;\n(2)l:3x+4y+2=0,\n(3)l:x+y+3=0,\n圆C:x2+y2+2y=0.",
+"text": "判断下列各组直线l与圆C的位置关系:\n(1)l:x-y+1=0,圆C:x²+y²=3;\n圆C:x²+y²-2x=0;\n(2)l:3x+4y+2=0,\n(3)l:x+y+3=0,\n圆C:x²+y²+2y=0.",
 "hasFigure": false
 },
 {
@@ -2196,7 +2196,7 @@
 "num": 1,
 "page": 103,
 "lessonId": "s2a-u2-l13",
-"text": "已知圆C1:x2+y2=4,圆C2:x2+y2-8x-6y+16=0,判断圆C1与圆C2的位置关系.",
+"text": "已知圆C₁:x²+y²=4,圆C₂:x²+y²-8x-6y+16=0,判断圆C₁与圆C₂的位置关系.",
 "hasFigure": false
 },
 {
@@ -2207,7 +2207,7 @@
 "num": 2,
 "page": 103,
 "lessonId": "s2a-u2-l13",
-"text": "已知圆C1:x2+y2+2x+3y+1=0,圆C2:x2+y2+4x+3y+2=0,证明圆C1与圆C2相交,\n并求圆C1与圆C2的公共弦所在直线的方程.",
+"text": "已知圆C₁:x²+y²+2x+3y+1=0,圆C₂:x²+y²+4x+3y+2=0,证明圆C₁与圆C₂相交,\n并求圆C₁与圆C₂的公共弦所在直线的方程.",
 "hasFigure": false
 },
 {
@@ -2218,7 +2218,7 @@
 "num": 1,
 "page": 103,
 "lessonId": "s2a-u2-l13",
-"text": "判断直线4x-3y=50与圆x2+y2=100的位置关系.如果有公共点,求出公共点的坐标.",
+"text": "判断直线4x-3y=50与圆x²+y²=100的位置关系.如果有公共点,求出公共点的坐标.",
 "hasFigure": false
 },
 {
@@ -2240,7 +2240,7 @@
 "num": 3,
 "page": 103,
 "lessonId": "s2a-u2-l13",
-"text": "求直线l:3x-y-6=0被圆C:x2+y2-2x-4y=0截得的弦AB的长.",
+"text": "求直线l:3x-y-6=0被圆C:x²+y²-2x-4y=0截得的弦AB的长.",
 "hasFigure": false
 },
 {
@@ -2262,7 +2262,7 @@
 "num": 5,
 "page": 103,
 "lessonId": "s2a-u2-l13",
-"text": "求与圆C:x2+y2-x+2y=0关于直线l:x-y+1=0对称的圆的方程.",
+"text": "求与圆C:x²+y²-x+2y=0关于直线l:x-y+1=0对称的圆的方程.",
 "hasFigure": false
 },
 {
@@ -2284,7 +2284,7 @@
 "num": 7,
 "page": 103,
 "lessonId": "s2a-u2-l13",
-"text": "求经过点M(2,-2)以及圆x2+y2-6x=0与x2+y2=4交点的圆的方程.",
+"text": "求经过点M(2,-2)以及圆x²+y²-6x=0与x²+y²=4交点的圆的方程.",
 "hasFigure": false
 },
 {
@@ -2295,7 +2295,7 @@
 "num": 8,
 "page": 103,
 "lessonId": "s2a-u2-l13",
-"text": "求圆心在直线x-y-4=0上,并且经过圆x2+y2+6x-4=0与圆x2+y2+6y-28=0的交\n点的圆的方程.",
+"text": "求圆心在直线x-y-4=0上,并且经过圆x²+y²+6x-4=0与圆x²+y²+6y-28=0的交\n点的圆的方程.",
 "hasFigure": false
 },
 {
@@ -2306,7 +2306,7 @@
 "num": 9,
 "page": 103,
 "lessonId": "s2a-u2-l13",
-"text": "求圆x2+y2-4=0与圆x2+y2-4x+4y-12=0的公共弦的长.",
+"text": "求圆x²+y²-4=0与圆x²+y²-4x+4y-12=0的公共弦的长.",
 "hasFigure": false
 },
 {
@@ -2317,7 +2317,7 @@
 "num": 10,
 "page": 103,
 "lessonId": "s2a-u2-l13",
-"text": "求经过点M(3,-1),且与圆C:x2+y2+2x-6y+5=0相切\nC\n于点N(1,2)的圆的方程.",
+"text": "求经过点M(3,-1),且与圆C:x²+y²+2x-6y+5=0相切\nC\n于点N(1,2)的圆的方程.",
 "hasFigure": false
 },
 {
@@ -2339,7 +2339,7 @@
 "num": 12,
 "page": 103,
 "lessonId": "s2a-u2-l13",
-"text": "已知A(-2,-2),B(-2,6),C(4,-2)三点,点P在圆x2+y2=4上运动,求｜PA｜2+\n｜PB｜2+｜PC｜2的最大值和最小值.",
+"text": "已知A(-2,-2),B(-2,6),C(4,-2)三点,点P在圆x²+y²=4上运动,求｜PA｜2+\n｜PB｜2+｜PC｜2的最大值和最小值.",
 "hasFigure": false
 },
 {
@@ -2350,7 +2350,7 @@
 "num": 13,
 "page": 104,
 "lessonId": "s2a-u2-l13",
-"text": "已知圆x2+y2=4,直线l:y=x+b.b为何值时,圆上恰有三个点到直线l的距离都等于1?",
+"text": "已知圆x²+y²=4,直线l:y=x+b.b为何值时,圆上恰有三个点到直线l的距离都等于1?",
 "hasFigure": false
 },
 {
@@ -2361,7 +2361,7 @@
 "num": 14,
 "page": 104,
 "lessonId": "s2a-u2-l13",
-"text": "如图,圆x2+y2=8内有一点P0(-1,2),AB为过点P0且\ny\n倾斜角为α的弦.\nA\n(1)当α=135°时,求AB的长.\nP0\n(2)是否存在弦AB被点P0平分?若存在,写出直线AB的\nx\nO\n方程;若不存在,请说明理由.\nB",
+"text": "如图,圆x²+y²=8内有一点P₀(-1,2),AB为过点P₀且\ny\n倾斜角为α的弦.\nA\n(1)当α=135°时,求AB的长.\nP0\n(2)是否存在弦AB被点P₀平分?若存在,写出直线AB的\nx\nO\n方程;若不存在,请说明理由.\nB",
 "hasFigure": true
 },
 {
@@ -2449,7 +2449,7 @@
 "num": 7,
 "page": 107,
 "lessonId": "s2a-u2-l13",
-"text": "m为何值时,方程x2+y2-4x+2my+2m2-2m+1=0表示圆?并求半径最大时圆的方程.",
+"text": "m为何值时,方程x²+y²-4x+2my+2m²-2m+1=0表示圆?并求半径最大时圆的方程.",
 "hasFigure": false
 },
 {
@@ -2460,7 +2460,7 @@
 "num": 8,
 "page": 107,
 "lessonId": "s2a-u2-l13",
-"text": "判断圆x2+y2-6x+4y+12=0与圆x2+y2-14x-2y+14=0是否相切.",
+"text": "判断圆x²+y²-6x+4y+12=0与圆x²+y²-14x-2y+14=0是否相切.",
 "hasFigure": false
 },
 {
@@ -2493,7 +2493,7 @@
 "num": 11,
 "page": 107,
 "lessonId": "s2a-u2-l13",
-"text": "过点P(3,0)有一条直线l,它夹在两条直线l1:2x-y-2=0与l2:x+y+3=0之间的\n线段恰被点P平分,求直线l的方程.",
+"text": "过点P(3,0)有一条直线l,它夹在两条直线l₁:2x-y-2=0与l₂:x+y+3=0之间的\n线段恰被点P平分,求直线l的方程.",
 "hasFigure": false
 },
 {
@@ -2515,7 +2515,7 @@
 "num": 13,
 "page": 108,
 "lessonId": "s2a-u2-l13",
-"text": "求圆x2+y2-10x-10y=0与圆x2+y2-6x+2y-40=0的公共弦长.",
+"text": "求圆x²+y²-10x-10y=0与圆x²+y²-6x+2y-40=0的公共弦长.",
 "hasFigure": false
 },
 {
@@ -2526,7 +2526,7 @@
 "num": 14,
 "page": 108,
 "lessonId": "s2a-u2-l13",
-"text": "已知圆x2+y2=4与圆x2+y2+4x-4y+4=0关于直线l对称,求直线l的方程.",
+"text": "已知圆x²+y²=4与圆x²+y²+4x-4y+4=0关于直线l对称,求直线l的方程.",
 "hasFigure": false
 },
 {
@@ -2570,7 +2570,7 @@
 "num": 18,
 "page": 108,
 "lessonId": "s2a-u2-l13",
-"text": "求由曲线x2+y2=｜x｜+｜y｜围成的图形的面积.",
+"text": "求由曲线x²+y²=｜x｜+｜y｜围成的图形的面积.",
 "hasFigure": false
 },
 {
@@ -2603,7 +2603,7 @@
 "num": 1,
 "page": 114,
 "lessonId": "s2a-u3-l1",
-"text": "如果椭圆x2\n100+y2\n36=1上一点P与焦点F1的距离等于6,那么点P与另一个焦点F2的距离是.",
+"text": "如果椭圆x²\n100+y²\n36=1上一点P与焦点F₁的距离等于6,那么点P与另一个焦点F₂的距离是.",
 "hasFigure": false
 },
 {
@@ -2625,7 +2625,7 @@
 "num": 3,
 "page": 114,
 "lessonId": "s2a-u3-l1",
-"text": "经过椭圆x2\n25+y2\n16=1的右焦点F2作垂直于x轴的直线AB,交椭圆于A,B两点,F1是椭圆的左\n焦点.\n(1)求△AF1B的周长;\n(2)如果AB不垂直于x轴,△AF1B的周长有变化吗?为什么?",
+"text": "经过椭圆x²\n25+y²\n16=1的右焦点F₂作垂直于x轴的直线AB,交椭圆于A,B两点,F₁是椭圆的左\n焦点.\n(1)求△AF₁B的周长;\n(2)如果AB不垂直于x轴,△AF₁B的周长有变化吗?为什么?",
 "hasFigure": false
 },
 {
@@ -2658,7 +2658,7 @@
 "num": 2,
 "page": 117,
 "lessonId": "s2a-u3-l2",
-"text": "求下列椭圆的焦点坐标:\n(1)x2\n100+y2\nA1\nA2\n36=1;(2)2x2+y2=8.\nO\nx",
+"text": "求下列椭圆的焦点坐标:\n(1)x²\n100+y²\nA1\nA2\n36=1;(2)2x²+y²=8.\nO\nx",
 "hasFigure": false
 },
 {
@@ -2669,7 +2669,7 @@
 "num": 3,
 "page": 117,
 "lessonId": "s2a-u3-l2",
-"text": "求适合下列条件的椭圆的标准方程:\nB1\n(1)焦点在x轴上,a=6,e=13;(2)焦点在y轴上,c=3,e=35.",
+"text": "求适合下列条件的椭圆的标准方程:\nB1\n(1)焦点在x轴上,a=6,e=\\(\\frac{1}{3}\\);(2)焦点在y轴上,c=3,e=\\(\\frac{3}{5}\\).",
 "hasFigure": false
 },
 {
@@ -2680,7 +2680,7 @@
 "num": 4,
 "page": 117,
 "lessonId": "s2a-u3-l2",
-"text": "求适合下列条件的椭圆的标准方程:\n(1)经过P(-3,0),Q(0,-2)两点;(2)长轴长等于20,离心率等于35.",
+"text": "求适合下列条件的椭圆的标准方程:\n(1)经过P(-3,0),Q(0,-2)两点;(2)长轴长等于20,离心率等于\\(\\frac{3}{5}\\).",
 "hasFigure": false
 },
 {
@@ -2691,7 +2691,7 @@
 "num": 5,
 "page": 117,
 "lessonId": "s2a-u3-l2",
-"text": "比较下列每组中椭圆的形状,哪一个更接近于圆?为什么?\n(1)9x2+y2=36与x2\n16+y2\n12=1;(2)x2+9y2=36与x2\n6+y2\n10=1.\n①随着学习的深入你将体会到,虽然ba也能刻画椭圆的扁平程度,但ca中a,c是确定圆锥曲线的\n基本量,不仅能有效刻画两个焦点离开中心的程度,而且还蕴含着圆锥曲线几何特征的统一性.",
+"text": "比较下列每组中椭圆的形状,哪一个更接近于圆?为什么?\n(1)9x²+y²=36与x²\n16+y²\n12=1;(2)x²+9y²=36与x²\n6+y²\n10=1.\n①随着学习的深入你将体会到,虽然ba也能刻画椭圆的扁平程度,但ca中a,c是确定圆锥曲线的\n基本量,不仅能有效刻画两个焦点离开中心的程度,而且还蕴含着圆锥曲线几何特征的统一性.",
 "hasFigure": false
 },
 {
@@ -2702,7 +2702,7 @@
 "num": 1,
 "page": 119,
 "lessonId": "s2a-u3-l2",
-"text": "求下列直线与椭圆的交点坐标:\n(1)3x+10y-25=0,x2\n25+y2\n4=1;(2)3x-y+2=0,x2\n16+y2\n4=1.",
+"text": "求下列直线与椭圆的交点坐标:\n(1)3x+10y-25=0,x²\n25+y²\n4=1;(2)3x-y+2=0,x²\n16+y²\n4=1.",
 "hasFigure": false
 },
 {
@@ -2713,7 +2713,7 @@
 "num": 2,
 "page": 119,
 "lessonId": "s2a-u3-l2",
-"text": "经过椭圆x2\n2+y2=1的左焦点F1作倾斜角为60°的直线l,直线l与椭圆相交于A,B两点,求线\n段AB的长.",
+"text": "经过椭圆x²\n2+y²=1的左焦点F₁作倾斜角为60°的直线l,直线l与椭圆相交于A,B两点,求线\n段AB的长.",
 "hasFigure": false
 },
 {
@@ -2724,7 +2724,7 @@
 "num": 1,
 "page": 120,
 "lessonId": "s2a-u3-l2",
-"text": "如果点M(x,y)在运动过程中,总满足关系式\n√\n√\nx2+y-3\n(\n)\n2+x2+y+3\n(\n)\n2=10,\n那么点M的轨迹是什么曲线?为什么?写出它的方程.",
+"text": "如果点M(x,y)在运动过程中,总满足关系式\n√\n√\nx²+y-3\n(\n)\n2+x²+y+3\n(\n)\n2=10,\n那么点M的轨迹是什么曲线?为什么?写出它的方程.",
 "hasFigure": false
 },
 {
@@ -2746,7 +2746,7 @@
 "num": 3,
 "page": 120,
 "lessonId": "s2a-u3-l2",
-"text": "求下列椭圆的长轴和短轴长、离心率、焦点坐标、顶点坐标,并画出图形:\n(1)x2+4y2=16;(2)9x2+y2=81.",
+"text": "求下列椭圆的长轴和短轴长、离心率、焦点坐标、顶点坐标,并画出图形:\n(1)x²+4y²=16;(2)9x²+y²=81.",
 "hasFigure": false
 },
 {
@@ -2768,7 +2768,7 @@
 "num": 5,
 "page": 120,
 "lessonId": "s2a-u3-l2",
-"text": "已知P是椭圆x2\n5+y2\n4=1上的一点,且以点P及焦点F1,F2为顶点的三角形的面积等于1,\n求点P的坐标.",
+"text": "已知P是椭圆x²\n5+y²\n4=1上的一点,且以点P及焦点F₁,F₂为顶点的三角形的面积等于1,\n求点P的坐标.",
 "hasFigure": false
 },
 {
@@ -2790,7 +2790,7 @@
 "num": 7,
 "page": 120,
 "lessonId": "s2a-u3-l2",
-"text": "彗星“紫金山一号”是南京紫金山天文台发现的,它的运行轨道是以太阳\nO\n为一个焦点的椭圆.测得轨道的近日点(距离太阳最近的点)距太阳中心\n1.486天文单位,远日点(距离太阳最远的点)距太阳中心5.563天文单\n\n位(1天文单位是太阳到地球的平均距离,约1.5×108ｋｍ),且近日点、\n远日点及太阳中心在同一条直线上,求轨道的方程.",
+"text": "彗星“紫金山一号”是南京紫金山天文台发现的,它的运行轨道是以太阳\nO\n为一个焦点的椭圆.测得轨道的近日点(距离太阳最近的点)距太阳中心\n1.486天文单位,远日点(距离太阳最远的点)距太阳中心5.563天文单\n\n位(1天文单位是太阳到地球的平均距离,约1.5×10⁸ｋｍ),且近日点、\n远日点及太阳中心在同一条直线上,求轨道的方程.",
 "hasFigure": false
 },
 {
@@ -2812,7 +2812,7 @@
 "num": 9,
 "page": 120,
 "lessonId": "s2a-u3-l2",
-"text": "如图,DP⊥x轴,垂足为D,点M在DP的延长线上,且DM\ny\nDP\nM\n=32.当点P在圆x2+y2=4上运动时,求点M的轨迹方程,并说\nP\n明轨迹的形状.\nO\nD\nx",
+"text": "如图,DP⊥x轴,垂足为D,点M在DP的延长线上,且DM\ny\nDP\nM\n=\\(\\frac{3}{2}\\).当点P在圆x²+y²=4上运动时,求点M的轨迹方程,并说\nP\n明轨迹的形状.\nO\nD\nx",
 "hasFigure": true
 },
 {
@@ -2823,7 +2823,7 @@
 "num": 10,
 "page": 120,
 "lessonId": "s2a-u3-l2",
-"text": "一动圆与圆x2+y2+6x+5=0外切,同时与圆x2+y2-6x-91=0\n内切,求动圆圆心的轨迹方程,并说明它是什么曲线.",
+"text": "一动圆与圆x²+y²+6x+5=0外切,同时与圆x²+y²-6x-91=0\n内切,求动圆圆心的轨迹方程,并说明它是什么曲线.",
 "hasFigure": false
 },
 {
@@ -2834,7 +2834,7 @@
 "num": 11,
 "page": 121,
 "lessonId": "s2a-u3-l2",
-"text": "如图,矩形ABCD中,AB=2a,BC=2b(a>b>0).E,F,G,H分别是矩\n形四条边的中点,R,S,T是线段OF的四等分点,R′,S′,T′是线段CF的四等分点.\n证明直线ER与GR′、ES与GS′、ET与GT′的交点L,M,N都在椭圆x2\na2+y2\nb2=1(a>\nb>0)上.\ny\nD\nG\nC\nL\nM\nRĄ\nSĄ\nTĄ\nN\nH\nO\nR\nS\nT\nF\nx\nB\nA\nE",
+"text": "如图,矩形ABCD中,AB=2a,BC=2b(a>b>0).E,F,G,H分别是矩\n形四条边的中点,R,S,T是线段OF的四等分点,R′,S′,T′是线段CF的四等分点.\n证明直线ER与GR′、ES与GS′、ET与GT′的交点L,M,N都在椭圆x²\na²+y²\nb²=1(a>\nb>0)上.\ny\nD\nG\nC\nL\nM\nRĄ\nSĄ\nTĄ\nN\nH\nO\nR\nS\nT\nF\nx\nB\nA\nE",
 "hasFigure": true
 },
 {
@@ -2845,7 +2845,7 @@
 "num": 12,
 "page": 121,
 "lessonId": "s2a-u3-l2",
-"text": "已知地球运行的轨道是长半轴长a=1.50×108ｋｍ,离心率e=0.0192的椭圆,且太阳\n在这个椭圆的一个焦点上,求地球到太阳的最大和最小距离.",
+"text": "已知地球运行的轨道是长半轴长a=1.50×10⁸ｋｍ,离心率e=0.0192的椭圆,且太阳\n在这个椭圆的一个焦点上,求地球到太阳的最大和最小距离.",
 "hasFigure": false
 },
 {
@@ -2856,7 +2856,7 @@
 "num": 13,
 "page": 121,
 "lessonId": "s2a-u3-l2",
-"text": "已知椭圆x2\n25+y2\n9=1,直线l:4x-5y+40=0.椭圆上是否存在一点,使得:\n(1)它到直线l的距离最小?最小距离是多少?\n(2)它到直线l的距离最大?最大距离是多少?",
+"text": "已知椭圆x²\n25+y²\n9=1,直线l:4x-5y+40=0.椭圆上是否存在一点,使得:\n(1)它到直线l的距离最小?最小距离是多少?\n(2)它到直线l的距离最大?最大距离是多少?",
 "hasFigure": false
 },
 {
@@ -2867,7 +2867,7 @@
 "num": 14,
 "page": 121,
 "lessonId": "s2a-u3-l2",
-"text": "已知椭圆x2\n4+y2\n9=1,一组平行直线的斜率是32.\n(1)这组直线何时与椭圆有两个公共点?\n(2)当它们与椭圆有两个公共点时,证明这些直线被椭圆截得的线段的中点在同一条直\n线上.",
+"text": "已知椭圆x²\n4+y²\n9=1,一组平行直线的斜率是\\(\\frac{3}{2}\\).\n(1)这组直线何时与椭圆有两个公共点?\n(2)当它们与椭圆有两个公共点时,证明这些直线被椭圆截得的线段的中点在同一条直\n线上.",
 "hasFigure": false
 },
 {
@@ -2889,7 +2889,7 @@
 "num": 2,
 "page": 126,
 "lessonId": "s2a-u3-l3",
-"text": "求证:双曲线x2-15y2=15与椭圆x2\n25+y2\n9=1的焦点相同.",
+"text": "求证:双曲线x²-15y²=15与椭圆x²\n25+y²\n9=1的焦点相同.",
 "hasFigure": false
 },
 {
@@ -2900,7 +2900,7 @@
 "num": 3,
 "page": 126,
 "lessonId": "s2a-u3-l3",
-"text": "已知方程x2\n2+m-y2\nm+1=1表示双曲线,求m的取值范围.",
+"text": "已知方程x²\n2+m-y²\nm+1=1表示双曲线,求m的取值范围.",
 "hasFigure": false
 },
 {
@@ -2911,7 +2911,7 @@
 "num": 4,
 "page": 126,
 "lessonId": "s2a-u3-l3",
-"text": "双曲线x2\na2-y2\n12=1(a>0)的两个焦点分别是F1与F2,焦距为8;M是双曲线上的一点,且\nMF1=5,求MF2的值.",
+"text": "双曲线x²\na²-y²\n12=1(a>0)的两个焦点分别是F₁与F₂,焦距为8;M是双曲线上的一点,且\nMF₁=5,求MF₂的值.",
 "hasFigure": false
 },
 {
@@ -2922,7 +2922,7 @@
 "num": 1,
 "page": 129,
 "lessonId": "s2a-u3-l4",
-"text": "求下列双曲线的实轴和虚轴的长、顶点和焦点的坐标以及离心率:\n(1)x2-8y2=32;(2)9x2-y2=81;\n(3)x2-y2=-4;(4)x2\n49-y2\n25=-1.",
+"text": "求下列双曲线的实轴和虚轴的长、顶点和焦点的坐标以及离心率:\n(1)x²-8y²=32;(2)9x²-y²=81;\n(3)x²-y²=-4;(4)x²\n49-y²\n25=-1.",
 "hasFigure": false
 },
 {
@@ -2933,7 +2933,7 @@
 "num": 2,
 "page": 129,
 "lessonId": "s2a-u3-l4",
-"text": "求符合下列条件的双曲线的标准方程:\n(1)顶点在x轴上,两顶点间的距离是8,e=54;\n(2)焦点在y轴上,焦距是16,e=43.",
+"text": "求符合下列条件的双曲线的标准方程:\n(1)顶点在x轴上,两顶点间的距离是8,e=\\(\\frac{5}{4}\\);\n(2)焦点在y轴上,焦距是16,e=\\(\\frac{4}{3}\\).",
 "hasFigure": false
 },
 {
@@ -2944,7 +2944,7 @@
 "num": 3,
 "page": 129,
 "lessonId": "s2a-u3-l4",
-"text": "对称轴都在坐标轴上的等轴双曲线的一个焦点是F1(-6,0),求双曲线的标准方程和渐近线方程.",
+"text": "对称轴都在坐标轴上的等轴双曲线的一个焦点是F₁(-6,0),求双曲线的标准方程和渐近线方程.",
 "hasFigure": false
 },
 {
@@ -2966,7 +2966,7 @@
 "num": 1,
 "page": 131,
 "lessonId": "s2a-u3-l4",
-"text": "已知A,B两点的坐标分别是(-6,0),(6,0),直线AM,BM相交于点M,且它们的斜率之积\n是29.求点M的轨迹方程,并判断轨迹的形状.",
+"text": "已知A,B两点的坐标分别是(-6,0),(6,0),直线AM,BM相交于点M,且它们的斜率之积\n是\\(\\frac{2}{9}\\).求点M的轨迹方程,并判断轨迹的形状.",
 "hasFigure": false
 },
 {
@@ -2977,7 +2977,7 @@
 "num": 2,
 "page": 132,
 "lessonId": "s2a-u3-l4",
-"text": "求下列直线和双曲线的交点坐标:\n(1)2x-y-10=0,x2\n5=1;(2)4x-3y-16=0,x2\n20-y2\n25-y2\n16=1.",
+"text": "求下列直线和双曲线的交点坐标:\n(1)2x-y-10=0,x²\n5=1;(2)4x-3y-16=0,x²\n20-y²\n25-y²\n16=1.",
 "hasFigure": false
 },
 {
@@ -2988,7 +2988,7 @@
 "num": 3,
 "page": 132,
 "lessonId": "s2a-u3-l4",
-"text": "直线y=23x与双曲线x2\na2-y2\n8=1(a>0)相交于A,B两点,且A,B两点的横坐标之积为-9,\n求离心率e.",
+"text": "直线y=\\(\\frac{2}{3}\\)x与双曲线x²\na²-y²\n8=1(a>0)相交于A,B两点,且A,B两点的横坐标之积为-9,\n求离心率e.",
 "hasFigure": false
 },
 {
@@ -2999,7 +2999,7 @@
 "num": 1,
 "page": 132,
 "lessonId": "s2a-u3-l4",
-"text": "双曲线4x2-y2+64=0上一点P与它的一个焦点的距离等于1,那么点P与另一个焦点的距\n离等于.",
+"text": "双曲线4x²-y²+64=0上一点P与它的一个焦点的距离等于1,那么点P与另一个焦点的距\n离等于.",
 "hasFigure": false
 },
 {
@@ -3021,7 +3021,7 @@
 "num": 3,
 "page": 132,
 "lessonId": "s2a-u3-l4",
-"text": "已知下列双曲线的方程,求它的焦点坐标、离心率和渐近线方程:\n(1)16x2-9y2=144;(2)16x2-9y2=-144.\nP",
+"text": "已知下列双曲线的方程,求它的焦点坐标、离心率和渐近线方程:\n(1)16x²-9y²=144;(2)16x²-9y²=-144.\nP",
 "hasFigure": false
 },
 {
@@ -3065,7 +3065,7 @@
 "num": 7,
 "page": 132,
 "lessonId": "s2a-u3-l4",
-"text": "m,n为何值时,方程x2\nm+y2\nn=1表示下列曲线:\n(1)圆;(2)椭圆;(3)双曲线?",
+"text": "m,n为何值时,方程x²\nm+y²\nn=1表示下列曲线:\n(1)圆;(2)椭圆;(3)双曲线?",
 "hasFigure": false
 },
 {
@@ -3076,7 +3076,7 @@
 "num": 8,
 "page": 132,
 "lessonId": "s2a-u3-l4",
-"text": "求与椭圆x2\n49+y2\n24=1有公共焦点,且离心率e=54的双曲线的方程.",
+"text": "求与椭圆x²\n49+y²\n24=1有公共焦点,且离心率e=\\(\\frac{5}{4}\\)的双曲线的方程.",
 "hasFigure": false
 },
 {
@@ -3098,7 +3098,7 @@
 "num": 10,
 "page": 132,
 "lessonId": "s2a-u3-l4",
-"text": "设动点M与定点F(c,0)(c>0)的距离和M到定直线l:x=a2\nc的距离的比是ca(a<c),\n求动点M的轨迹方程,并说明轨迹的形状.",
+"text": "设动点M与定点F(c,0)(c>0)的距离和M到定直线l:x=a²\nc的距离的比是ca(a<c),\n求动点M的轨迹方程,并说明轨迹的形状.",
 "hasFigure": false
 },
 {
@@ -3120,7 +3120,7 @@
 "num": 12,
 "page": 133,
 "lessonId": "s2a-u3-l4",
-"text": "设椭圆x2\na2+y2\nb2=1(a>b>0)与双曲线x2\na2-y2\nb2=1的离心率分别为e1,e2,双曲线的渐近线\n255,求e1和e2的取值范围.\n的斜率小于√",
+"text": "设椭圆x²\na²+y²\nb²=1(a>b>0)与双曲线x²\na²-y²\nb²=1的离心率分别为e₁,e₂,双曲线的渐近线\n\\(\\frac{25}{5}\\),求e₁和e₂的取值范围.\n的斜率小于√",
 "hasFigure": false
 },
 {
@@ -3131,7 +3131,7 @@
 "num": 13,
 "page": 133,
 "lessonId": "s2a-u3-l4",
-"text": "已知双曲线x2-y2\n2=1,过点P(1,1)的直线l与双曲线相交于A,B两点,P能否是线段\nAB的中点?为什么?",
+"text": "已知双曲线x²-y²\n2=1,过点P(1,1)的直线l与双曲线相交于A,B两点,P能否是线段\nAB的中点?为什么?",
 "hasFigure": false
 },
 {
@@ -3142,7 +3142,7 @@
 "num": 14,
 "page": 133,
 "lessonId": "s2a-u3-l4",
-"text": "已知双曲线x2\n4-y2\n16=1与直线l:y=kx+m(k≠±2)有唯一的公共点M,过点M且与l\n垂直的直线分别交x轴、y轴于A(x,0),B(0,y)两点.当点M运动时,求点P(x,y)\n的轨迹方程,并说明轨迹是什么曲线.如果推广到一般双曲线,能得到什么相应的结论?",
+"text": "已知双曲线x²\n4-y²\n16=1与直线l:y=kx+m(k≠±2)有唯一的公共点M,过点M且与l\n垂直的直线分别交x轴、y轴于A(x,0),B(0,y)两点.当点M运动时,求点P(x,y)\n的轨迹方程,并说明轨迹是什么曲线.如果推广到一般双曲线,能得到什么相应的结论?",
 "hasFigure": false
 },
 {
@@ -3153,7 +3153,7 @@
 "num": 1,
 "page": 138,
 "lessonId": "s2a-u3-l5",
-"text": "根据下列条件写出抛物线的标准方程:\n(1)焦点是F(3,0);(2)准线方程是x=-14;(3)焦点到准线的距离是2.",
+"text": "根据下列条件写出抛物线的标准方程:\n(1)焦点是F(3,0);(2)准线方程是x=-\\(\\frac{1}{4}\\);(3)焦点到准线的距离是2.",
 "hasFigure": false
 },
 {
@@ -3164,7 +3164,7 @@
 "num": 2,
 "page": 138,
 "lessonId": "s2a-u3-l5",
-"text": "求下列抛物线的焦点坐标和准线方程:\n(1)y2=20x;(2)x2=12y;(3)2y2+5x=0;(4)x2+8y=0.",
+"text": "求下列抛物线的焦点坐标和准线方程:\n(1)y²=20x;(2)x²=\\(\\frac{1}{2}\\)y;(3)2y²+5x=0;(4)x²+8y=0.",
 "hasFigure": false
 },
 {
@@ -3175,7 +3175,7 @@
 "num": 3,
 "page": 138,
 "lessonId": "s2a-u3-l5",
-"text": "填空.\n(1)抛物线y2=2px(p>0)上一点M与焦点间的距离是aa>p2\n(),则点M到准线的距离是\n,点M的横坐标是;\n(2)抛物线y2=12x上与焦点的距离等于9的点的坐标是.",
+"text": "填空.\n(1)抛物线y²=2px(p>0)上一点M与焦点间的距离是aa>p2\n(),则点M到准线的距离是\n,点M的横坐标是;\n(2)抛物线y²=12x上与焦点的距离等于9的点的坐标是.",
 "hasFigure": false
 },
 {
@@ -3197,7 +3197,7 @@
 "num": 2,
 "page": 141,
 "lessonId": "s2a-u3-l6",
-"text": "在同一坐标系中画出下列抛物线,观察它们开口的大小,并说明抛物线开口大小与方程中x的系数\n的关系:\n(1)y2=12x;(2)y2=x;(3)y2=2x;(4)y2=4x.",
+"text": "在同一坐标系中画出下列抛物线,观察它们开口的大小,并说明抛物线开口大小与方程中x的系数\n的关系:\n(1)y²=\\(\\frac{1}{2}\\)x;(2)y²=x;(3)y²=2x;(4)y²=4x.",
 "hasFigure": false
 },
 {
@@ -3208,7 +3208,7 @@
 "num": 3,
 "page": 141,
 "lessonId": "s2a-u3-l6",
-"text": "过点M(2,0)作斜率为1的直线l,交抛物线y2=4x于A,B两点,求AB.",
+"text": "过点M(2,0)作斜率为1的直线l,交抛物线y²=4x于A,B两点,求AB.",
 "hasFigure": false
 },
 {
@@ -3219,7 +3219,7 @@
 "num": 4,
 "page": 141,
 "lessonId": "s2a-u3-l6",
-"text": "垂直于x轴的直线交抛物线y2=4x于A,B两点,且AB\n=43,求直线AB的方程.\n√",
+"text": "垂直于x轴的直线交抛物线y²=4x于A,B两点,且AB\n=43,求直线AB的方程.\n√",
 "hasFigure": false
 },
 {
@@ -3241,7 +3241,7 @@
 "num": 2,
 "page": 143,
 "lessonId": "s2a-u3-l6",
-"text": "点M(m,4)在抛物线y2=24x上,F为焦点,直线MF与准线相交于点N,求FN.",
+"text": "点M(m,4)在抛物线y²=24x上,F为焦点,直线MF与准线相交于点N,求FN.",
 "hasFigure": false
 },
 {
@@ -3252,7 +3252,7 @@
 "num": 3,
 "page": 143,
 "lessonId": "s2a-u3-l6",
-"text": "设抛物线x2=2py(p>0)上的点M与焦点F的距离为4,点M到y轴的距离为3√p,求抛物线\n的方程和点M的坐标.",
+"text": "设抛物线x²=2py(p>0)上的点M与焦点F的距离为4,点M到y轴的距离为3√p,求抛物线\n的方程和点M的坐标.",
 "hasFigure": false
 },
 {
@@ -3263,7 +3263,7 @@
 "num": 4,
 "page": 143,
 "lessonId": "s2a-u3-l6",
-"text": "两条直线y=kx和y=-kx分别与抛物线y2=2px(p>0)相交于不同于原点的A,B两点,k为\n何值时,直线AB经过抛物线的焦点?",
+"text": "两条直线y=kx和y=-kx分别与抛物线y²=2px(p>0)相交于不同于原点的A,B两点,k为\n何值时,直线AB经过抛物线的焦点?",
 "hasFigure": false
 },
 {
@@ -3285,7 +3285,7 @@
 "num": 1,
 "page": 143,
 "lessonId": "s2a-u3-l6",
-"text": "求下列抛物线的焦点坐标和准线方程:\n(1)x2=2y;(2)4x2+3y=0;(3)2y2+x=0;(4)y2-6x=0.",
+"text": "求下列抛物线的焦点坐标和准线方程:\n(1)x²=2y;(2)4x²+3y=0;(3)2y²+x=0;(4)y²-6x=0.",
 "hasFigure": false
 },
 {
@@ -3296,7 +3296,7 @@
 "num": 2,
 "page": 143,
 "lessonId": "s2a-u3-l6",
-"text": "填空题.\n(1)准线方程为x=2的抛物线的标准方程是;\n(2)抛物线y2=8x上与焦点的距离等于6的点的坐标是.",
+"text": "填空题.\n(1)准线方程为x=2的抛物线的标准方程是;\n(2)抛物线y²=8x上与焦点的距离等于6的点的坐标是.",
 "hasFigure": false
 },
 {
@@ -3307,7 +3307,7 @@
 "num": 3,
 "page": 143,
 "lessonId": "s2a-u3-l6",
-"text": "抛物线y2=2px(p>0)上一点M与焦点F的距离MF=2p,求点M的坐标.",
+"text": "抛物线y²=2px(p>0)上一点M与焦点F的距离MF=2p,求点M的坐标.",
 "hasFigure": false
 },
 {
@@ -3329,7 +3329,7 @@
 "num": 5,
 "page": 143,
 "lessonId": "s2a-u3-l6",
-"text": "如图,M是抛物线y2=4x上的一点,F是抛物线的焦点,以Fx为始边、FM为终边的角\n∠xFM=60°,求FM.\ny\ny\nB\nM\nO\nF\nx\nO\nF\nx\nA",
+"text": "如图,M是抛物线y²=4x上的一点,F是抛物线的焦点,以Fx为始边、FM为终边的角\n∠xFM=60°,求FM.\ny\ny\nB\nM\nO\nF\nx\nO\nF\nx\nA",
 "hasFigure": true
 },
 {
@@ -3340,7 +3340,7 @@
 "num": 6,
 "page": 143,
 "lessonId": "s2a-u3-l6",
-"text": "如图,直线y=x-2与抛物线y2=2x相交于A,B两点,求证:OA⊥OB.",
+"text": "如图,直线y=x-2与抛物线y²=2x相交于A,B两点,求证:OA⊥OB.",
 "hasFigure": true
 },
 {
@@ -3373,7 +3373,7 @@
 "num": 9,
 "page": 144,
 "lessonId": "s2a-u3-l6",
-"text": "从抛物线y2=2px(p>0)上各点向x轴作垂线段,求垂线段的中点的轨迹方程,并说明它是\n什么曲线.",
+"text": "从抛物线y²=2px(p>0)上各点向x轴作垂线段,求垂线段的中点的轨迹方程,并说明它是\n什么曲线.",
 "hasFigure": false
 },
 {
@@ -3384,7 +3384,7 @@
 "num": 10,
 "page": 144,
 "lessonId": "s2a-u3-l6",
-"text": "已知等边三角形的一个顶点位于原点,另外两个顶点在抛物线y2=2px(p>0)上,求这个\n等边三角形的边长.",
+"text": "已知等边三角形的一个顶点位于原点,另外两个顶点在抛物线y²=2px(p>0)上,求这个\n等边三角形的边长.",
 "hasFigure": false
 },
 {
@@ -3406,7 +3406,7 @@
 "num": 12,
 "page": 144,
 "lessonId": "s2a-u3-l6",
-"text": "已知抛物线的方程为y2=4x,点P(-2,1)在直线l上,直线l绕点P旋转,讨论直线l与\n抛物线y2=4x的公共点个数,并回答下列问题:\n(1)画出图形表示直线l与抛物线的各种位置关系,从图中你发现直线l与抛物线只有一个公\n共点时是什么情况?\n(2)y2=4x与直线l的方程组成的方程组解的个数与公共点的个数是什么关系?",
+"text": "已知抛物线的方程为y²=4x,点P(-2,1)在直线l上,直线l绕点P旋转,讨论直线l与\n抛物线y²=4x的公共点个数,并回答下列问题:\n(1)画出图形表示直线l与抛物线的各种位置关系,从图中你发现直线l与抛物线只有一个公\n共点时是什么情况?\n(2)y²=4x与直线l的方程组成的方程组解的个数与公共点的个数是什么关系?",
 "hasFigure": false
 },
 {
@@ -3417,7 +3417,7 @@
 "num": 13,
 "page": 144,
 "lessonId": "s2a-u3-l6",
-"text": "设抛物线y2=2px(p>0)的焦点为F,从点F发出的光线经过抛物线上的点M(不同于抛\n物线的顶点)反射,证明反射光线平行于抛物线的对称轴.",
+"text": "设抛物线y²=2px(p>0)的焦点为F,从点F发出的光线经过抛物线上的点M(不同于抛\n物线的顶点)反射,证明反射光线平行于抛物线的对称轴.",
 "hasFigure": false
 },
 {
@@ -3439,7 +3439,7 @@
 "num": 2,
 "page": 150,
 "lessonId": "s2a-u3-l6",
-"text": "选择题.\n(1)椭圆x2\n25+y2\n9=1与椭圆x2\n25-k+y2\n9-k=1(k<9)的().\n(Ａ)长轴长相等(Ｂ)短轴长相等\n(Ｃ)离心率相等\n(Ｄ)焦距相等\n(2)与圆x2+y2=1及圆x2+y2-8x+12=0都外切的圆的圆心在().\n(Ａ)椭圆上\n(Ｂ)双曲线的一支上\n(Ｃ)抛物线上\n(Ｄ)圆上",
+"text": "选择题.\n(1)椭圆x²\n25+y²\n9=1与椭圆x²\n25-k+y²\n9-k=1(k<9)的().\n(Ａ)长轴长相等(Ｂ)短轴长相等\n(Ｃ)离心率相等\n(Ｄ)焦距相等\n(2)与圆x²+y²=1及圆x²+y²-8x+12=0都外切的圆的圆心在().\n(Ａ)椭圆上\n(Ｂ)双曲线的一支上\n(Ｃ)抛物线上\n(Ｄ)圆上",
 "hasFigure": false
 },
 {
@@ -3450,7 +3450,7 @@
 "num": 3,
 "page": 150,
 "lessonId": "s2a-u3-l6",
-"text": "当α从0°到180°变化时,方程x2+y2ｃｏｓα=1表示的曲线的形状怎样变化?",
+"text": "当α从0°到180°变化时,方程x²+y²ｃｏｓα=1表示的曲线的形状怎样变化?",
 "hasFigure": false
 },
 {
@@ -3461,7 +3461,7 @@
 "num": 4,
 "page": 150,
 "lessonId": "s2a-u3-l6",
-"text": "已知直线y=kx-1与双曲线x2-y2=4没有公共点,求k的取值范围.",
+"text": "已知直线y=kx-1与双曲线x²-y²=4没有公共点,求k的取值范围.",
 "hasFigure": false
 },
 {
@@ -3472,7 +3472,7 @@
 "num": 5,
 "page": 150,
 "lessonId": "s2a-u3-l6",
-"text": "设抛物线的顶点为O,经过焦点且垂直于对称轴的直线交抛物线于B,C两点,经过抛物线上\n一点P且垂直于对称轴的直线与对称轴交于点Q.求证:PQ2=BCOQ.",
+"text": "设抛物线的顶点为O,经过焦点且垂直于对称轴的直线交抛物线于B,C两点,经过抛物线上\n一点P且垂直于对称轴的直线与对称轴交于点Q.求证:PQ²=BCOQ.",
 "hasFigure": false
 },
 {
@@ -3483,7 +3483,7 @@
 "num": 6,
 "page": 150,
 "lessonId": "s2a-u3-l6",
-"text": "已知等边三角形的一个顶点位于抛物线y2=2px(p>0)的焦点,另外两个顶点在抛物线上,\n求这个等边三角形的边长.",
+"text": "已知等边三角形的一个顶点位于抛物线y²=2px(p>0)的焦点,另外两个顶点在抛物线上,\n求这个等边三角形的边长.",
 "hasFigure": false
 },
 {
@@ -3494,7 +3494,7 @@
 "num": 7,
 "page": 150,
 "lessonId": "s2a-u3-l6",
-"text": "已知P是椭圆16x2+25y2=1600上的一点,且在x轴上方,F1,F2分别是椭圆的左、右焦\n点,直线PF2的斜率为√\n-43,求△PF1F2的面积.",
+"text": "已知P是椭圆16x²+25y²=1600上的一点,且在x轴上方,F1,F2分别是椭圆的左、右焦\n点,直线PF2的斜率为√\n-43,求△PF1F2的面积.",
 "hasFigure": false
 },
 {
@@ -3505,7 +3505,7 @@
 "num": 8,
 "page": 150,
 "lessonId": "s2a-u3-l6",
-"text": "如图,从椭圆x2\na2+y2\nb2=1(a>b>0)上一点P向x轴作垂线,\ny\nB\n垂足恰为左焦点F1.又点A是椭圆与x轴正半轴的交点,点B\nP\n是椭圆与y轴正半轴的交点,且AB∥OP,F1A√\n=10+5,\n√\nF1\nO\nF2\nA\nx\n求椭圆的方程.",
+"text": "如图,从椭圆x²\na²+y²\nb²=1(a>b>0)上一点P向x轴作垂线,\ny\nB\n垂足恰为左焦点F1.又点A是椭圆与x轴正半轴的交点,点B\nP\n是椭圆与y轴正半轴的交点,且AB∥OP,F1A√\n=10+5,\n√\nF1\nO\nF2\nA\nx\n求椭圆的方程.",
 "hasFigure": true
 },
 {
@@ -3527,7 +3527,7 @@
 "num": 10,
 "page": 151,
 "lessonId": "s2a-u3-l6",
-"text": "如图,已知直线与抛物线y2=2px(p>0)交于A,B两点,\ny\n且OA⊥OB,OD⊥AB交AB于点D,点D的坐标为(2,1),\nA\n求p的值.\nD",
+"text": "如图,已知直线与抛物线y²=2px(p>0)交于A,B两点,\ny\n且OA⊥OB,OD⊥AB交AB于点D,点D的坐标为(2,1),\nA\n求p的值.\nD",
 "hasFigure": true
 },
 {
@@ -3549,7 +3549,7 @@
 "num": 12,
 "page": 151,
 "lessonId": "s2a-u3-l6",
-"text": "在抛物线y2=4x上求一点P,使得点P到直线y=x+3的距\n\n离最短.",
+"text": "在抛物线y²=4x上求一点P,使得点P到直线y=x+3的距\n\n离最短.",
 "hasFigure": false
 },
 {
@@ -3560,7 +3560,7 @@
 "num": 13,
 "page": 151,
 "lessonId": "s2a-u3-l6",
-"text": "当m变化时,指出方程(m-1)x2+(3-m)y2=(m-1)(3-m)\n表示的曲线的形状.",
+"text": "当m变化时,指出方程(m-1)x²+(3-m)y²=(m-1)(3-m)\n表示的曲线的形状.",
 "hasFigure": false
 },
 {
@@ -3582,7 +3582,7 @@
 "num": 15,
 "page": 151,
 "lessonId": "s2a-u3-l6",
-"text": "综合应用抛物线和双曲线的光学性质,可以设计制造反射式天文望远镜.这种望远镜的特点\n是,镜筒可以很短而观察天体运动又很清楚.例如,某天文仪器厂设计制造的一种镜筒长为\n2ｍ的反射式望远镜,其光学系统的原理如图(中心截口示意图)所示.其中,一个反射镜\nPO1Q弧所在的曲线为抛物线,另一个反射镜MO2N弧所在的曲线为双曲线的一个分支.已\n知F1,F2是双曲线的两个焦点,其中F2同时又是抛物线的焦点,试根据图示尺寸(单位:\nｍｍ),分别求抛物线和双曲线的方程.\ny\nN\nF1\nO1\nO\nO2\nF2\nx\nM\nP\n1 763\n2080\n529",
+"text": "综合应用抛物线和双曲线的光学性质,可以设计制造反射式天文望远镜.这种望远镜的特点\n是,镜筒可以很短而观察天体运动又很清楚.例如,某天文仪器厂设计制造的一种镜筒长为\n2ｍ的反射式望远镜,其光学系统的原理如图(中心截口示意图)所示.其中,一个反射镜\nPO₁Q弧所在的曲线为抛物线,另一个反射镜MO₂N弧所在的曲线为双曲线的一个分支.已\n知F₁,F₂是双曲线的两个焦点,其中F₂同时又是抛物线的焦点,试根据图示尺寸(单位:\nｍｍ),分别求抛物线和双曲线的方程.\ny\nN\nF1\nO1\nO\nO2\nF2\nx\nM\nP\n1 763\n2080\n529",
 "hasFigure": true
 },
 {
@@ -3593,7 +3593,7 @@
 "num": 16,
 "page": 151,
 "lessonId": "s2a-u3-l6",
-"text": "过抛物线y2=2px(p>0)的焦点F作直线与抛物线交于A,B两点,以AB为直径画圆,\n观察它与抛物线的准线l的关系,你能得到什么结论?相应于椭圆、双曲线如何?你能证明\n你的结论吗?",
+"text": "过抛物线y²=2px(p>0)的焦点F作直线与抛物线交于A,B两点,以AB为直径画圆,\n观察它与抛物线的准线l的关系,你能得到什么结论?相应于椭圆、双曲线如何?你能证明\n你的结论吗?",
 "hasFigure": false
 }
 ]

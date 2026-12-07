@@ -62,7 +62,9 @@ python3 scripts/question-bank/scan.py /tmp/qb-catalog.json ode4 /tmp/ode4-ocr.js
 
 扫描册的题组范围、题号补正及补充图形位置见 `scripts/question-bank/scan-layout.json`，坐标为从 PDF 页左上角起算的千分比。提取器按册保存题文初稿和核对用裁图，去掉 `--out` 会重写所选册别的提取结果。核对后的题文按题号存放在 `content/question-bank/reviewed/text.json`，可用 LaTeX 录入公式、用文字补足图表条件。课堂优先读取这些校订，文字缺失时会提示暂不能发题。
 
-题库接口回归测试：`pnpm exec tsx --test scripts/question-bank/textbook-exercises.test.ts`，不依赖真实账号或 AI 凭据。
+有文字层的教材按分数线和字符的位置还原分数、上下标和数据列。运行 `pnpm exec tsx --test scripts/question-bank/textbook-exercises.test.ts` 可逐题检查公式渲染、缺字、题号和课时，并验证发题和参考答案读取相同的题文。
+
+按册查看需要对照原书的题号，见[教材习题格式复核](docs/教材习题格式复核.md)。更新题面后可运行 `pnpm exec tsx scripts/question-bank/audit-text.ts` 重新生成清单。
 
 ## 超星登录配置
 
