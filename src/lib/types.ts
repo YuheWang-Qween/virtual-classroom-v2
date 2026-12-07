@@ -71,6 +71,8 @@ export interface ClassSession {
   lesson: LessonContext | null;
   blueprint: LessonBlueprint | null;
   blueprintStatus: BlueprintStatus;
+  blueprintError?: string;
+  seenBankIds: string[];
   board: BoardEntry[];
   exercises: SentExercise[];
   /** 已发出的备选题 id */

@@ -7,7 +7,7 @@
 
 输出（供网站登录后读取）：
   content/question-bank/{册别}.json          题目列表
-  content/question-bank/img/{册别}/{题号}.webp 题目截图（含公式与插图，题面以截图为准）
+  content/question-bank/img/{册别}/{题号}.webp 题目截图（供维护时核对公式与插图）
 
 识别规则：
   - 题组开始：「练习」标签、「习题X.Y」、「复习参考题N」/「复习题N」

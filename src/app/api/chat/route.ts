@@ -8,7 +8,8 @@ import {
   getStudentIdentity,
 } from "@/lib/math/scenes";
 import { createLLMClient, extractJson, asRecord, asString, MATH_MODEL } from "@/lib/math/llm";
-import { getTextbookExerciseCatalog, readTextbookExerciseImage, textbookExerciseImageDataUrl } from "@/lib/math/textbook-exercises";
+import { formatTextbookExercise, MISSING_EXERCISE_TEXT } from "@/lib/math/textbook-exercise-text";
+import { getTextbookExerciseCatalog, readTextbookExercise } from "@/lib/math/textbook-exercises";
 import type { ExercisePrompt, HandKind, LessonContext } from "@/lib/math/types";
 
 export const runtime = "nodejs";
@@ -75,9 +76,9 @@ function buildSystemPrompt(body: ChatRequestBody, trigger: Trigger): string {
 - hands 为空数组`;
   } else if (trigger === "exercise") {
     triggerRule = `## 本次情况：讲授者发了一道题给全班
-${body.exercise?.textbookQuestionId ? "题目以当前消息所附的教材原图为准，包括其中的公式、图形和表格。" : `题目：${body.exercise?.text ?? body.message}`}
+${body.exercise?.textbookQuestionId ? "以当前消息中的教材题文和公式为准，不要补猜未给出的图形或表格条件。" : `题目：${body.exercise?.text ?? body.message}`}
 - 让 2-3 名学业水平不同的学生尝试作答，写出关键步骤和结果
-- 至少一人答对；学业一般的学生可以出现该学段的典型错误（错误要真实，不要离谱）
+- 条件充分时至少一人答对。学业一般的学生可以出现该学段的典型错误（错误要真实，不要离谱）
 - 题目条件不足或有歧义时，学生可以如实提出疑问，不要硬编答案
 - hands 为空数组`;
   } else {
@@ -255,7 +256,7 @@ export async function POST(req: NextRequest) {
   }
 
   const trigger: Trigger = body.trigger === "call_on" || body.trigger === "exercise" ? body.trigger : "lecture";
-  let textbookImage: Buffer | null = null;
+  let exerciseText = body.exercise?.text ?? body.message;
   const questionId = body.exercise?.textbookQuestionId;
   if (trigger === "exercise" && questionId !== undefined) {
     const { volumeId, lessonId, scene, collegeEntry } = body.lesson;
@@ -265,8 +266,10 @@ export async function POST(req: NextRequest) {
       || (scene === "college" && collegeEntry !== "catalog")) {
       return Response.json({ error: "缺少有效的教材习题信息" }, { status: 400 });
     }
-    textbookImage = await readTextbookExerciseImage(volumeId, questionId);
-    if (!textbookImage) return Response.json({ error: "未找到教材题图" }, { status: 404 });
+    const question = await readTextbookExercise(volumeId, questionId);
+    if (!question) return Response.json({ error: "未找到教材习题" }, { status: 404 });
+    if (!question.text) return Response.json({ error: MISSING_EXERCISE_TEXT }, { status: 422 });
+    exerciseText = formatTextbookExercise(question);
   }
   const calledId =
     trigger === "call_on" && body.calledStudentId && isValidStudent(body.calledStudentId)
@@ -291,17 +294,11 @@ export async function POST(req: NextRequest) {
   }
   const current =
     trigger === "exercise"
-      ? `讲授者发题：${body.exercise?.text ?? body.message}`
+      ? `讲授者发题：${exerciseText}`
       : trigger === "call_on"
         ? `讲授者点名：${STUDENTS.find((s) => s.id === calledId)?.name ?? ""}，请你说说`
         : `讲授者：${body.message}`;
-  messages.push({
-    role: "user",
-    content: textbookImage ? [
-      { type: "text", text: "讲授者发来一道教材习题，请按原图作答。" },
-      { type: "image_url", image_url: { url: textbookExerciseImageDataUrl(textbookImage), detail: "high" } },
-    ] : current,
-  });
+  messages.push({ role: "user", content: current });
 
   const { client } = createLLMClient(req);
   const encoder = new TextEncoder();

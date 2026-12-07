@@ -10,8 +10,9 @@ import { useEffect, useRef, useState } from "react";
 import type { ThemePreset } from "@/lib/theme";
 import type { ExercisePrompt, ExerciseSource, LessonBlueprint, LessonContext, SentExercise, TextbookExercise } from "@/lib/math/types";
 import { checkExercisePurpose } from "@/lib/math/text-check";
+import { formatTextbookExercise } from "@/lib/math/textbook-exercise-text";
 import { MathText } from "@/components/math/math-text";
-import { TextbookExercisePicker, textbookExerciseLabel } from "@/components/math/textbook-exercise-picker";
+import { TextbookExercisePicker } from "@/components/math/textbook-exercise-picker";
 
 export interface ExerciseDraft extends ExercisePrompt {
   source: ExerciseSource;
@@ -24,8 +25,8 @@ interface ExercisePanelProps {
   lesson: LessonContext;
   blueprint: LessonBlueprint | null;
   blueprintStatus: "idle" | "loading" | "ready" | "error";
-  onRetryBlueprint: () => void;
-  onRegenerateBlueprint: (exclude: string[]) => void;
+  blueprintError?: string;
+  onRequestBatch: () => void;
   sent: SentExercise[];
   sentBankIds: string[];
   onSend: (draft: ExerciseDraft) => void;
@@ -65,8 +66,8 @@ export function ExercisePanel({
   lesson,
   blueprint,
   blueprintStatus,
-  onRetryBlueprint,
-  onRegenerateBlueprint,
+  blueprintError,
+  onRequestBatch,
   sent,
   sentBankIds,
   onSend,
@@ -83,23 +84,21 @@ export function ExercisePanel({
   const [imageError, setImageError] = useState<string | null>(null);
   const [purpose, setPurpose] = useState("");
   const [purposeError, setPurposeError] = useState<string | null>(null);
-  const [regenerating, setRegenerating] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-
-  /** 换一批：把当前批次的题干传给后端去重生成；新一批到达后解除 loading 态 */
-  const handleRegenerate = () => {
-    if (!blueprint || blueprint.exercises.length === 0 || blueprintStatus === "loading") return;
-    setRegenerating(true);
-    setSelectedBankId(null);
-    setOpenAnswerId(null);
-    onRegenerateBlueprint(blueprint.exercises.map((e) => e.text));
-  };
-
-  const needPurpose = lesson.scene === "middle";
+  const listRef = useRef<HTMLDivElement>(null);
+  const bankCount = blueprint?.exercises.length ?? 0;
+  const firstBankId = blueprint?.exercises[0]?.id;
 
   useEffect(() => {
-    if (blueprintStatus === "ready" || blueprintStatus === "error") setRegenerating(false);
-  }, [blueprintStatus]);
+    if (tab === "bank" && listRef.current) listRef.current.scrollTop = 0;
+  }, [firstBankId, tab]);
+
+  const selectBankItem = (id: string) => {
+    setSelectedBankId(selectedBankId === id ? null : id);
+    setPurpose("");
+    setPurposeError(null);
+  };
+  const needPurpose = lesson.scene === "middle";
   const hasTextbook = Boolean(lesson.volumeId && lesson.lessonId) && (needPurpose || lesson.collegeEntry === "catalog");
   const tabs: Array<[Tab, string]> = [["bank", "备选题"], ["custom", "自备题"], ["image", "图片题"]];
   if (hasTextbook) tabs.splice(1, 0, ["textbook", "教材习题"]);
@@ -108,9 +107,9 @@ export function ExercisePanel({
   let currentDraft: ExerciseDraft | null = null;
   if (tab === "bank" && bankItem) {
     currentDraft = { text: bankItem.text, answer: bankItem.answer, source: "bank", bankId: bankItem.id };
-  } else if (tab === "textbook" && selectedTextbook) {
+  } else if (tab === "textbook" && selectedTextbook?.text) {
     currentDraft = {
-      text: `${textbookExerciseLabel(selectedTextbook)}（题面以原图为准）\n${selectedTextbook.text}`,
+      text: formatTextbookExercise(selectedTextbook),
       source: "textbook",
       textbookQuestionId: selectedTextbook.id,
     };
@@ -199,37 +198,39 @@ export function ExercisePanel({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-1.5" style={{ scrollbarWidth: "thin" }}>
+      {tab === "bank" && bankCount > 0 && (
+        <div className="flex shrink-0 items-center justify-between px-3 pt-2">
+          <span className="text-[11px] font-semibold" style={{ color: theme.mutedText }}>本批 {bankCount} 道</span>
+          <button
+            type="button"
+            onClick={onRequestBatch}
+            disabled={blueprintStatus === "loading"}
+            className="rounded-md border px-2 py-1 text-xs font-medium disabled:opacity-60"
+            style={{ color: theme.accentColor, borderColor: theme.inputBorder }}
+          >
+            {blueprintStatus === "loading" ? "换题中…" : blueprintStatus === "error" ? "重试换一批" : "换一批"}
+          </button>
+        </div>
+      )}
+
+      <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto px-3 py-2 space-y-1.5" style={{ scrollbarWidth: "thin" }}>
         {tab === "bank" && (
           <>
-            {blueprintStatus === "loading" && (
-              <p className="text-xs py-4 text-center" style={{ color: theme.mutedText }}>
-                {regenerating ? "正在换一批，生成新题目…" : "正在根据本课生成备选题…"}
+            {blueprintStatus === "loading" && bankCount === 0 && (
+              <p role="status" className="text-xs py-4 text-center" style={{ color: theme.mutedText }}>
+                正在根据本课生成备选题…
               </p>
             )}
             {blueprintStatus === "error" && (
-              <div className="text-xs py-4 text-center space-y-2" style={{ color: theme.mutedText }}>
-                <p>{regenerating ? "换一批失败，还是原来的题目。" : "备选题生成失败。"}</p>
-                <button type="button" onClick={onRetryBlueprint} className="underline" style={{ color: theme.accentColor }}>重试</button>
-              </div>
-            )}
-            {blueprintStatus === "ready" && blueprint && blueprint.exercises.length > 0 && (
-              <div className="flex items-center justify-between px-1 pb-0.5">
-                <span className="text-[11px] font-semibold" style={{ color: theme.mutedText }}>AI 备选题</span>
-                <button
-                  type="button"
-                  onClick={handleRegenerate}
-                  disabled={regenerating}
-                  className="text-[11px] underline disabled:opacity-50 disabled:no-underline"
-                  style={{ color: theme.accentColor }}
-                  title="重新生成一批不同的题目"
-                >
-                  换一批
-                </button>
+              <div role="alert" className="text-xs py-2 text-center space-y-2" style={{ color: theme.mutedText }}>
+                <p>{blueprintError ?? "备选题生成失败，请重试。"}{bankCount > 0 && " 仍可使用当前这批题。"}</p>
+                {bankCount === 0 && <button type="button" onClick={onRequestBatch} className="underline" style={{ color: theme.accentColor }}>重试</button>}
               </div>
             )}
             {blueprintStatus === "ready" && blueprint?.exercises.length === 0 && (
-              <p className="text-xs py-4 text-center" style={{ color: theme.mutedText }}>本课暂无备选题，可用自备题或图片题。</p>
+              <p className="text-xs py-4 text-center" style={{ color: theme.mutedText }}>
+                本课暂无备选题。 <button type="button" onClick={onRequestBatch} className="underline" style={{ color: theme.accentColor }}>重新生成</button>
+              </p>
             )}
             {blueprint?.exercises.map((ex, idx) => {
               const selected = selectedBankId === ex.id;
@@ -244,14 +245,14 @@ export function ExercisePanel({
                     color: theme.bodyText,
                     opacity: used && !selected ? 0.6 : 1,
                   }}
-                  onClick={() => setSelectedBankId(selected ? null : ex.id)}
+                  onClick={() => selectBankItem(ex.id)}
                   role="button"
                   tabIndex={0}
                   aria-pressed={selected}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
+                    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
                       e.preventDefault();
-                      setSelectedBankId(selected ? null : ex.id);
+                      selectBankItem(ex.id);
                     }
                   }}
                 >
@@ -288,7 +289,7 @@ export function ExercisePanel({
                 </div>
               );
             })}
-            {blueprintStatus === "ready" && (blueprint?.exercises.length ?? 0) > 0 && (
+            {bankCount > 0 && (
               <p className="text-[10px] pt-1" style={{ color: theme.mutedText, opacity: 0.75 }}>
                 备选题与参考答案由 AI 按本课生成，使用前请核对。
               </p>
@@ -385,7 +386,7 @@ export function ExercisePanel({
         {needPurpose && (
           <>
             <textarea
-              value={purpose}
+              value={currentDraft ? purpose : ""}
               onChange={(e) => {
                 setPurpose(e.target.value);
                 if (purposeError) setPurposeError(null);
@@ -394,11 +395,11 @@ export function ExercisePanel({
               placeholder={currentDraft ? "为什么在这里出这道题？想培养或检查什么能力？（必填）" : "先选择或输入一道题"}
               rows={2}
               aria-label="选题用意"
-              aria-invalid={purposeError ? true : undefined}
+              aria-invalid={currentDraft && purposeError ? true : undefined}
               className="w-full rounded-lg border px-2.5 py-1.5 text-[12px] leading-snug resize-none disabled:opacity-50"
-              style={{ ...inputStyle, borderColor: purposeError ? "#DC2626" : theme.inputBorder }}
+              style={{ ...inputStyle, borderColor: currentDraft && purposeError ? "#DC2626" : theme.inputBorder }}
             />
-            {purposeError && <p className="text-[11px]" style={{ color: "#DC2626" }} role="alert">{purposeError}</p>}
+            {currentDraft && purposeError && <p className="text-[11px]" style={{ color: "#DC2626" }} role="alert">{purposeError}</p>}
           </>
         )}
         <button

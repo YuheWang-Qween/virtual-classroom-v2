@@ -107,7 +107,7 @@ def extract_scans(book, catalog, ocr_path, out, index_only):
                             else:
                                 item_end = (tier_page, tier_top)
                 text = "\n".join(text_in(lines, item_start, item_end, settings[2] * 1000, settings[3] * 1000))
-                text = START.sub("", text, count=1).strip() or "题面请看教材原图。"
+                text = START.sub("", text, count=1).strip()
                 qid = f"{book}-{len(questions) + 1:04d}"
                 figures = layout["figures"].get(f"{first}:{top}:{num}", [])
                 if not index_only:

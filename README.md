@@ -40,7 +40,7 @@ pnpm build
 
 ## 教材习题
 
-「发题区 → 教材习题」覆盖内置的 11 册中学数学教材和大学《常微分方程（第四版）》。中学试讲或大学从教材目录开课时，可以按本课或本章选题；大学自拟知识点不显示教材题。题面以登录后可查看的教材原图为准。AI 参考答案按需生成，仅供讲授者核对，不会随题发给虚拟学生。
+「发题区 → 教材习题」覆盖内置的 11 册中学数学教材和大学《常微分方程（第四版）》。中学试讲或大学从教材目录开课时，可以按本课或本章选题。习题以文字和数学公式展示，选中后可展开全文。虚拟学生作答和按需生成的 AI 参考答案使用同一份题文。参考答案仅供讲授者查看。
 
 维护题库（需 PyMuPDF 和 Pillow）：
 
@@ -54,7 +54,7 @@ python3 scripts/question-bank/scan.py /tmp/qb-catalog.json j9b /tmp/j9b-ocr.json
 python3 scripts/question-bank/scan.py /tmp/qb-catalog.json ode4 /tmp/ode4-ocr.json --out /tmp/qb-review
 ```
 
-OCR 仅生成索引，扫描册题组范围、题号补正及补充图形位置见 `scripts/question-bank/scan-layout.json`；坐标为从 PDF 页左上角起算的千分比。题库输出按册保存至 `content/question-bank`，去掉 `--out` 会重写所选册别的索引和题图。建议在临时目录核对题号与裁图后再更新；部署不需要 OCR 工具。
+扫描册的题组范围、题号补正及补充图形位置见 `scripts/question-bank/scan-layout.json`，坐标为从 PDF 页左上角起算的千分比。提取器按册保存题文初稿和核对用裁图，去掉 `--out` 会重写所选册别的提取结果。核对后的题文按题号存放在 `content/question-bank/reviewed/text.json`，可用 LaTeX 录入公式、用文字补足图表条件。课堂优先读取这些校订，文字缺失时会提示暂不能发题。
 
 题库接口回归测试：`pnpm exec tsx --test scripts/question-bank/textbook-exercises.test.ts`，不依赖真实账号或 AI 凭据。
 

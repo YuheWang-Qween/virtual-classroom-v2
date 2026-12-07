@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
-import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import fileSystem from "node:fs/promises";
 import { beforeEach, test } from "node:test";
 import { LLMClient, type Message } from "coze-coding-dev-sdk";
 import { NextRequest } from "next/server";
 import { POST as chat } from "@/app/api/chat/route";
 import { GET as list } from "@/app/api/question-bank/[volumeId]/route";
-import { GET as image, POST as answer } from "@/app/api/question-bank/[volumeId]/[questionId]/route";
+import { POST as answer } from "@/app/api/question-bank/[volumeId]/[questionId]/route";
 import { SUPABASE_AUTH_COOKIE_NAME } from "@/lib/supabase-cookie-config";
 import { getTextbookExerciseCatalog, readTextbookExercises } from "@/lib/math/textbook-exercises";
+import { formatTextbookExercise } from "@/lib/math/textbook-exercise-text";
 import { TEXTBOOK_FILES } from "@/lib/math/textbook-pages";
 import type { TextbookExercise } from "@/lib/math/types";
 
@@ -16,8 +16,9 @@ const ORIGIN = "http://localhost";
 const AUTH_ORIGIN = "http://supabase.test";
 const USER_ID = "e9cd90f1-40e0-4de7-b96f-f02af65487e6";
 const QUESTION = "j7a-0015";
-const COLLEGE_QUESTION = "ode4-0001";
+const COLLEGE_QUESTION = "ode4-0012";
 const ANSWER = "模拟参考答案";
+const CLIENT_TEXT = "客户端替换的题干";
 
 const encoded = (data: unknown) => Buffer.from(JSON.stringify(data)).toString("base64url");
 const expiresAt = Math.floor(Date.now() / 1000) + 3600;
@@ -35,11 +36,20 @@ const volumeParams = (volumeId: string) => ({ params: Promise.resolve({ volumeId
 const questionParams = (volumeId = "j7a", questionId = QUESTION) => ({ params: Promise.resolve({ volumeId, questionId }) });
 const questionUrl = `/api/question-bank/j7a/${QUESTION}`;
 
-function assertOriginalImage(messages: Message[], bytes: Buffer) {
-  const content = messages.at(-1)?.content;
-  assert.ok(Array.isArray(content));
-  const attachment = content.find((part) => part.type === "image_url");
-  assert.equal(attachment?.image_url?.url, `data:image/webp;base64,${bytes.toString("base64")}`);
+async function listedQuestion(volumeId: string, lessonId: string, id: string): Promise<TextbookExercise> {
+  const response = await list(request(`/api/question-bank/${volumeId}?lessonId=${lessonId}`), volumeParams(volumeId));
+  assert.equal(response.status, 200);
+  const { questions } = (await response.json()) as { questions: TextbookExercise[] };
+  const question = questions.find((item) => item.id === id);
+  assert.ok(question, id);
+  return question;
+}
+
+function assertTextPrompt(messages: Message[], expected: string) {
+  assert.ok(messages.every((message) => typeof message.content === "string"));
+  assert.equal(messages.at(-1)?.content, expected);
+  assert.doesNotMatch(JSON.stringify(messages), /data:image\/|image_url|以原图为准/);
+  assert.ok(!JSON.stringify(messages).includes(CLIENT_TEXT));
 }
 
 beforeEach((context) => {
@@ -60,9 +70,8 @@ beforeEach((context) => {
   });
 });
 
-test("requires login to read exercise metadata, images, or answers", async () => {
+test("requires login to read textbook exercises or request answers", async () => {
   assert.equal((await list(request("/api/question-bank/j7a?lessonId=j7a-u1-l1", false), volumeParams("j7a"))).status, 401);
-  assert.equal((await image(request(questionUrl, false), questionParams())).status, 401);
   assert.equal((await answer(request(questionUrl, false, "POST"), questionParams())).status, 401);
 });
 
@@ -83,45 +92,39 @@ test("limits lists to the selected chapter in all textbook volumes", async () =>
   assert.equal((await list(request("/api/question-bank/unknown"), volumeParams("unknown"))).status, 404);
 });
 
-test("every indexed question has a unique ID, valid lesson and original WebP", async () => {
+test("every indexed exercise has a valid lesson, a unique ID and a text prompt", async () => {
   for (const [volumeId, volume] of Object.entries(TEXTBOOK_FILES)) {
     const questions = await readTextbookExercises(volumeId);
     assert.ok(questions?.length, `${volumeId}: missing index`);
-    const path = join("content", "question-bank", "img", volumeId);
-    const files = await readdir(path);
-    const names = questions.map((question, index) => {
+    questions.forEach((question, index) => {
       assert.equal(question.id, `${volumeId}-${String(index + 1).padStart(4, "0")}`);
       assert.ok(question.lessonId && Object.hasOwn(volume.pages, question.lessonId), question.id);
       assert.ok(Number.isInteger(question.page) && question.page >= volume.pages[question.lessonId], question.id);
-      return `${question.id}.webp`;
+      assert.ok(question.text.trim(), question.id);
+      assert.doesNotMatch(question.text, /请看教材原图|查看原图|data:image\/|!\[|<img\b|\\includegraphics|\.webp\b/i, question.id);
+      assert.doesNotMatch(question.text, /第\s*[\d０-９]+\s*页/, question.id);
     });
-    assert.deepEqual(files.sort(), names);
-    const sample = await readFile(join(path, names[0]));
-    assert.equal(sample.subarray(0, 4).toString(), "RIFF");
-    assert.equal(sample.subarray(8, 12).toString(), "WEBP");
   }
 });
 
-test("serves original WebP bytes for a known question in its own volume", async () => {
-  const response = await image(request(questionUrl), questionParams());
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-type"), "image/webp");
-  assert.deepEqual(Buffer.from(await response.arrayBuffer()), await readFile(`content/question-bank/img/j7a/${QUESTION}.webp`));
-  assert.equal((await image(request(questionUrl), questionParams("s1a", QUESTION))).status, 404);
-  assert.equal((await image(request(questionUrl), questionParams("j7a", "j7a-9999"))).status, 404);
-  assert.equal((await image(request(questionUrl), questionParams("j7a", "../j7a"))).status, 404);
+test("rejects unknown, cross-volume and malformed question IDs", async () => {
+  for (const params of [questionParams("s1a", QUESTION), questionParams("j7a", "j7a-9999"), questionParams("j7a", "../j7a")]) {
+    assert.equal((await answer(request(questionUrl, true, "POST"), params)).status, 404);
+  }
 });
 
-test("answers from the original image and sends no reference answer to virtual students", async (context) => {
-  const original = await readFile(`content/question-bank/img/j7a/${QUESTION}.webp`);
+test("answers and student replies use the displayed text without disclosing the reference answer", async (context) => {
+  const displayed = await listedQuestion("j7a", "j7a-u1-l1", QUESTION);
+  assert.match(displayed.text, /转盘型密码锁/);
+  const prompt = formatTextbookExercise(displayed);
   const invoke = context.mock.method(LLMClient.prototype, "invoke", async (messages: Message[]) => {
-    assertOriginalImage(messages, original);
+    assertTextPrompt(messages, prompt);
     return { content: ANSWER };
   });
   const stream = context.mock.method(LLMClient.prototype, "stream", async function* (messages: Message[]) {
-    assertOriginalImage(messages, original);
+    assertTextPrompt(messages, `讲授者发题：${prompt}`);
     assert.ok(!JSON.stringify(messages).includes(ANSWER));
-    yield { content: JSON.stringify({ replies: [{ speakerId: "s01", content: "我会先检查原图里的条件。" }], hands: [], mentor: "" }) };
+    yield { content: JSON.stringify({ replies: [{ speakerId: "s01", content: "我先按顺序记录转盘的转动方向。" }], hands: [], mentor: "" }) };
   });
 
   const answerResponse = await answer(request(questionUrl, true, "POST"), questionParams());
@@ -130,10 +133,10 @@ test("answers from the original image and sends no reference answer to virtual s
   assert.equal(invoke.mock.callCount(), 1);
 
   const body = {
-    message: "发一道教材题",
+    message: CLIENT_TEXT,
     trigger: "exercise",
     lesson: { scene: "middle", volumeId: "j7a", lessonId: "j7a-u1-l1", title: "有理数" },
-    exercise: { text: "发一道教材题", textbookQuestionId: QUESTION, answer: ANSWER },
+    exercise: { text: CLIENT_TEXT, textbookQuestionId: QUESTION, answer: ANSWER },
   };
   const chatResponse = await chat(request("/api/chat", true, "POST", body));
   assert.equal(chatResponse.status, 200);
@@ -145,29 +148,29 @@ test("answers from the original image and sends no reference answer to virtual s
   assert.equal(stream.mock.callCount(), 1);
 });
 
-test("college textbook questions use their original image and college-level answer prompt", async (context) => {
-  const original = await readFile(`content/question-bank/img/ode4/${COLLEGE_QUESTION}.webp`);
+test("college catalogue questions use the transcribed formula for both students and the college-level answer", async (context) => {
+  const lessonId = "ode4-c2-s1";
+  const displayed = await listedQuestion("ode4", lessonId, COLLEGE_QUESTION);
+  assert.ok(displayed.text.includes("\\int_0^x f(t)"));
+  const prompt = formatTextbookExercise(displayed);
   const url = `/api/question-bank/ode4/${COLLEGE_QUESTION}`;
   const params = questionParams("ode4", COLLEGE_QUESTION);
-  const response = await image(request(url), params);
-  assert.equal(response.status, 200);
-  assert.deepEqual(Buffer.from(await response.arrayBuffer()), original);
   context.mock.method(LLMClient.prototype, "invoke", async (messages: Message[]) => {
     assert.match(String(messages[0].content), /大学数学教师/);
-    assertOriginalImage(messages, original);
+    assertTextPrompt(messages, prompt);
     return { content: ANSWER };
   });
   const answerResponse = await answer(request(url, true, "POST"), params);
   assert.equal(answerResponse.status, 200);
 
   const stream = context.mock.method(LLMClient.prototype, "stream", async function* (messages: Message[]) {
-    assertOriginalImage(messages, original);
-    yield { content: JSON.stringify({ replies: [{ speakerId: "s01", content: "我会先判断方程的阶。" }], hands: [], mentor: "" }) };
+    assertTextPrompt(messages, `讲授者发题：${prompt}`);
+    yield { content: JSON.stringify({ replies: [{ speakerId: "s01", content: "我会先设一个函数表示这个积分。" }], hands: [], mentor: "" }) };
   });
   const body = {
     message: "发一道教材题",
     trigger: "exercise",
-    lesson: { scene: "college", collegeEntry: "catalog", volumeId: "ode4", lessonId: "ode4-c1-s2", title: "常微分方程基本概念" },
+    lesson: { scene: "college", collegeEntry: "catalog", volumeId: "ode4", lessonId, title: "变量分离方程" },
     exercise: { text: "教材习题", textbookQuestionId: COLLEGE_QUESTION },
   };
   const sent = await chat(request("/api/chat", true, "POST", body));
@@ -176,4 +179,22 @@ test("college textbook questions use their original image and college-level answ
   const topic = await chat(request("/api/chat", true, "POST", { ...body, lesson: { ...body.lesson, collegeEntry: "topic" } }));
   assert.equal(topic.status, 400);
   assert.equal(stream.mock.callCount(), 1);
+});
+
+test("a missing transcription can neither be sent nor answered using an image", async (context) => {
+  const question = await listedQuestion("j7a", "j7a-u1-l1", QUESTION);
+  const lesson = { scene: "middle", volumeId: "j7a", lessonId: question.lessonId, title: "有理数" };
+  for (const text of ["   ", "题面请看教材原图。"]) {
+    const read = context.mock.method(fileSystem, "readFile", async (path: string) => {
+      assert.ok(path.endsWith("/j7a.json"));
+      return Buffer.from(JSON.stringify([{ ...question, text }]));
+    });
+    assert.equal((await listedQuestion("j7a", "j7a-u1-l1", QUESTION)).text, "");
+    assert.equal((await answer(request(questionUrl, true, "POST"), questionParams())).status, 422);
+    const sent = await chat(request("/api/chat", true, "POST", {
+      trigger: "exercise", message: CLIENT_TEXT, lesson, exercise: { text: CLIENT_TEXT, textbookQuestionId: QUESTION },
+    }));
+    assert.equal(sent.status, 422);
+    read.mock.restore();
+  }
 });

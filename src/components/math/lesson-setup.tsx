@@ -10,7 +10,7 @@
 // 完成后交给上层进入「认识班级学生」
 // ============================================================
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -101,50 +101,6 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
       : collegeEntry === "catalog"
         ? Boolean(book && chapter && section)
         : topic.trim().length > 0;
-
-  // ---- 课时蓝图预热：选完课时立即后台生成，开课时命中服务端缓存秒出 ----
-  const warmedRef = useRef<string>("");
-  useEffect(() => {
-    let payload: Record<string, unknown> | null = null;
-    if (scene === "middle" && volume && unit && lesson) {
-      payload = {
-        scene: "middle",
-        stage,
-        volumeId: volume.id,
-        lessonId: lesson.id,
-        volumeLabel: `${volume.edition} ${volume.grade}${volume.volume}`,
-        unitTitle: unit.title,
-        lessonTitle: lesson.title,
-        isLegacyEdition: !volume.isCurrentEdition,
-        standard: CURRICULUM_STANDARDS[stage],
-        title: lesson.title,
-      };
-    } else if (scene === "college" && collegeEntry === "catalog" && book && chapter && section) {
-      const sectionTitle = `${section.no} ${section.title}`;
-      payload = {
-        scene: "college",
-        collegeEntry: "catalog",
-        volumeId: book.id,
-        lessonId: section.id,
-        volumeLabel: book.label,
-        unitTitle: chapter.title,
-        lessonTitle: sectionTitle,
-        sectionOutline: section.subsections,
-        isOptionalSection: section.optional,
-        title: sectionTitle,
-      };
-    }
-    if (!payload) return;
-    const p = payload as { scene: string; volumeId?: string; lessonId?: string; title: string };
-    const key = `${p.scene}|${p.volumeId ?? ""}|${p.lessonId ?? ""}|${p.title}`;
-    if (warmedRef.current === key) return;
-    warmedRef.current = key;
-    void fetch("/api/lesson-plan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lesson: payload }),
-    }).catch(() => undefined);
-  }, [scene, collegeEntry, stage, volume, unit, lesson, book, chapter, section]);
 
   /** 第 3 屏顶部显示的已选内容 */
   const chosenPath = scene === "middle"

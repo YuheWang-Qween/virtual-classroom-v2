@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { NextRequest } from "next/server";
 import { requireSession } from "@/lib/require-session";
 import { describeLesson } from "@/lib/math/scenes";
@@ -21,7 +23,7 @@ export const runtime = "nodejs";
 // 大学场景依据所选章节或自拟知识点拆解
 //
 // 多批预生成：首次生成一批后，后台异步再生成 2 批入缓存；「换一批」优先从缓存抽现成批次（秒出），
-// 批次用尽才现场生成并再补一批。每批按 ANGLES 轮换命题侧重，降低批间重复。
+// 每批按 ANGLES 轮换命题侧重，降低批间重复。
 // ============================================================
 
 /** 每批命题侧重（循环使用），让预生成的批次天然错开 */
@@ -31,22 +33,36 @@ const ANGLES = [
   "侧重综合辨析：围绕易错点出判断改错题或综合性题目",
 ];
 
-/** 每个课时最多预存批次数 */
+const EXERCISES_PER_BATCH = 8;
 const MAX_BATCHES_PER_LESSON = 6;
-/** 首次生成后后台预生成的额外批数 */
 const PREGEN_EXTRA = 2;
 
-type BatchStore = { batches: LessonBlueprint[]; issued: number };
-/** 进程级多批缓存：课时 key → 批次列表 + 已发放计数 */
+type BatchStore = {
+  batches: LessonBlueprint[];
+  nextAngle: number;
+  warming: boolean;
+  pending: Map<string, Promise<LessonBlueprint | null>>;
+};
 const blueprintCache = new Map<string, BatchStore>();
-/** 并发去重：同课时+同排除集的生成请求共享同一个 Promise，避免重复生成 */
-const inflight = new Map<string, Promise<LessonBlueprint | null>>();
 
-function baseKey(lesson: LessonContext): string {
-  return `${lesson.scene}|${lesson.volumeId ?? ""}|${lesson.lessonId ?? ""}|${lesson.title}`;
+function exerciseId(text: string): string {
+  const normalized = text.normalize("NFC").replace(/\s+/gu, "");
+  return `bank-${createHash("sha256").update(normalized).digest("hex").slice(0, 32)}`;
 }
 
-function buildPrompt(lesson: LessonContext, exclude: string[] = [], angleIndex = 0): string {
+function buildPrompt(lesson: LessonContext, exclude: string[], angleIndex: number, count: number, plan: LessonBlueprint | null): string {
+  const angle = ANGLES[angleIndex % ANGLES.length];
+  const exercises = `本批${angle}。请给出恰好 ${count} 道不同的练习，难度由易到难，答案写关键步骤。
+每道题单独写成一个完整区块，按以下格式逐题输出：
+<exercise><text>题干</text><answer>参考答案</answer><keyPoint>对应要点</keyPoint></exercise>
+区块中直接书写数学文本和 \\( ... \\) 公式。
+${LATEX_RULES}${buildExcludeRule(exclude)}`;
+  if (plan) {
+    return `请按以下课时和教学要点出课堂练习。
+${describeLesson(lesson)}
+教学要点：${plan.keyPoints.join("；")}
+${exercises}`;
+  }
   const sceneRule =
     lesson.scene === "middle"
       ? `你是中学数学教研员。请依据所给人教版教材课时，结合对应课程标准，判断本课时应该讲什么。
@@ -58,10 +74,9 @@ function buildPrompt(lesson: LessonContext, exclude: string[] = [], angleIndex =
 - 要点覆盖：定义（含条件）、概念含义/直观理解、关键性质或定理、推导/证明思路、典型例子与反例、应用
 - 学业要求写成「讲授者应能……」的可检验表述
 - 能力素养写本内容主要锻炼的数学能力
-- 备选题用于检验迁移：包含辨析判断、改错、计算/证明、应用各至少一道；每题给出严谨的参考答案`;
+- 备选题用于检验迁移：整批覆盖辨析判断、改错、计算/证明和应用；每题给出严谨的参考答案`;
 
   const standard = buildStandardContext(lesson, "plan");
-  const angleRule = `\n## 本批命题侧重\n${ANGLES[angleIndex % ANGLES.length]}（keyPoints/requirements/competencies 与其他批保持一致水平）`;
   return `${sceneRule}
 
 ## 课程信息
@@ -69,105 +84,158 @@ ${describeLesson(lesson)}
 ${standard ? `\n${standard}\n` : ""}
 
 ## 输出格式
-只输出一个 JSON 对象，不要任何解释或 markdown：
-{"keyPoints":["要点1",...],"requirements":["..."],"competencies":["..."],"exercises":[{"text":"题面","answer":"参考答案","keyPoint":"对应要点"}]}
+首行用 JSON 给出课时信息，各项用中文短句：
+{"keyPoints":["要点"],"requirements":["学业要求"],"competencies":["能力素养"]}
 - keyPoints 4-8 条，每条不超过 40 字
 - requirements 2-5 条；competencies 2-4 条
-- exercises 4 道，题面与答案中的公式用 \\( ... \\) 包裹的 LaTeX 行内公式
-${LATEX_RULES}${angleRule}${buildExcludeRule(exclude)}`;
+然后另起一行输出练习区块。
+${exercises}`;
 }
 
 /** 换一批时在提示词中注入已出过的题目，强制换角度、换数字、换情境 */
 function buildExcludeRule(exclude: string[]): string {
   if (exclude.length === 0) return "";
   return `\n## 换一批要求
-以下题目是刚刚出过的，新一批的 4 道题必须全部避开它们——换考查角度、换数字、换情境、换题型，禁止仅改数字或改说法的近似重复：
-${exclude.map((t, i) => `${i + 1}. ${t.slice(0, 120)}`).join("\n")}`;
+以下题目已经出过，请换考查角度、情境或题型，避免重复或仅改数字、改说法：
+${exclude.slice(-EXERCISES_PER_BATCH * 3).map((text, index) => `${index + 1}. ${text.slice(0, 160)}`).join("\n")}`;
 }
 
-function parseBlueprint(raw: string): LessonBlueprint | null {
-  const data = asRecord(extractJson(raw));
-  const keyPoints = asStringArray(data.keyPoints, 10, 120);
+function parseBlueprint(raw: string, plan: LessonBlueprint | null): LessonBlueprint | null {
+  const [header, ...sections] = raw.split("<exercise>");
+  const json = extractJson(header);
+  const data = asRecord(json);
+  const keyPoints = plan?.keyPoints ?? asStringArray(data.keyPoints, 10, 120);
   if (keyPoints.length === 0) return null;
-  const exercises: CandidateExercise[] = Array.isArray(data.exercises)
-    ? data.exercises
-        .map((item, idx) => {
-          const rec = asRecord(item);
-          const text = asString(rec.text, 800);
-          if (!text) return null;
-          return {
-            id: `bank-${idx + 1}`,
-            text,
-            answer: asString(rec.answer, 800) || undefined,
-            keyPoint: asString(rec.keyPoint, 120) || undefined,
-          };
-        })
-        .filter((e): e is NonNullable<typeof e> => e !== null)
-        .slice(0, 8)
-    : [];
+
+  const items = Array.isArray(json) ? json : data.exercises;
+  const records = Array.isArray(items) ? items.map(asRecord) : [];
+  for (const section of sections) {
+    const end = section.indexOf("</exercise>");
+    if (end < 0) continue;
+    const block = section.slice(0, end);
+    records.push({
+      text: block.match(/<text>([\s\S]*?)<\/text>/)?.[1],
+      answer: block.match(/<answer>([\s\S]*?)<\/answer>/)?.[1],
+      keyPoint: block.match(/<keyPoint>([\s\S]*?)<\/keyPoint>/)?.[1],
+    });
+  }
+  const exercises: CandidateExercise[] = [];
+  for (const record of records) {
+    const text = asString(record.text, 800);
+    const answer = asString(record.answer, 800);
+    if (text && answer) exercises.push({ id: exerciseId(text), text, answer, keyPoint: asString(record.keyPoint, 120) || undefined });
+  }
   return {
     keyPoints,
-    requirements: asStringArray(data.requirements, 6, 160),
-    competencies: asStringArray(data.competencies, 5, 160),
+    requirements: plan?.requirements ?? asStringArray(data.requirements, 6, 160),
+    competencies: plan?.competencies ?? asStringArray(data.competencies, 5, 160),
     exercises,
   };
 }
 
-function storeOf(key: string): BatchStore {
+function storeOf(lesson: LessonContext): BatchStore {
+  const key = JSON.stringify([lesson.scene, lesson.stage, lesson.volumeId, lesson.lessonId, describeLesson(lesson)]);
   let store = blueprintCache.get(key);
   if (!store) {
-    store = { batches: [], issued: 0 };
-    if (blueprintCache.size > 50) blueprintCache.clear();
+    store = { batches: [], nextAngle: 0, warming: false, pending: new Map() };
+    const oldest = blueprintCache.keys().next();
+    if (blueprintCache.size >= 50 && !oldest.done) blueprintCache.delete(oldest.value);
     blueprintCache.set(key, store);
   }
   return store;
 }
 
-/** 单次生成一批（不含重试），供现场生成与后台补批共用 */
+function isTemporaryFailure(error: unknown): boolean {
+  const { status: httpStatus, statusCode, code } = asRecord(error);
+  const status = httpStatus ?? statusCode;
+  if (typeof status === "number") return status === 408 || status === 429 || (status >= 500 && status < 600);
+  const message = error instanceof Error ? `${error.name} ${error.message}` : "";
+  return /\b(408|429|50[0234]|ETIMEDOUT|ECONNRESET|EAI_AGAIN|TimeoutError|timed? out|timeout|fetch failed|rate limit(?:ed)?)\b/i.test(`${code ?? ""} ${message}`);
+}
+
 async function generateBatch(
   client: ReturnType<typeof createLLMClient>["client"],
   lesson: LessonContext,
   exclude: string[],
+  excludedIds: Set<string>,
   angleIndex: number,
+  plan: LessonBlueprint | undefined,
 ): Promise<LessonBlueprint | null> {
-  const raw = await invokeText(
-    client,
-    [
-      { role: "system", content: buildPrompt(lesson, exclude, angleIndex) },
-      {
-        role: "user",
-        content: exclude.length
-          ? "请换一批全新的题目，输出本课的课时蓝图 JSON"
-          : "请输出本课的课时蓝图 JSON",
-      },
-    ],
-    0.3,
-  );
-  return parseBlueprint(raw);
+  let blueprint: LessonBlueprint | null = plan ? { ...plan, exercises: [] } : null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const count = EXERCISES_PER_BATCH - (blueprint?.exercises.length ?? 0);
+    let raw: string;
+    try {
+      raw = await invokeText(client, [
+        { role: "system", content: buildPrompt(lesson, exclude, angleIndex + attempt, count, blueprint) },
+        { role: "user", content: blueprint ? "请逐题输出新的练习区块。" : "请先输出本课要点，再逐题输出练习区块。" },
+      ], 0.3);
+    } catch (error) {
+      if (blueprint?.exercises.length) return blueprint;
+      if (attempt > 0 || !isTemporaryFailure(error)) throw error;
+      await delay(500);
+      continue;
+    }
+    const parsed = parseBlueprint(raw, blueprint);
+    if (!parsed) continue;
+    blueprint ??= { ...parsed, exercises: [] };
+    for (const exercise of parsed.exercises) {
+      if (excludedIds.has(exercise.id)) continue;
+      excludedIds.add(exercise.id);
+      exclude.push(exercise.text);
+      blueprint.exercises.push(exercise);
+      if (blueprint.exercises.length === EXERCISES_PER_BATCH) return blueprint;
+    }
+  }
+  return blueprint?.exercises.length ? blueprint : null;
 }
 
-/** 后台补批：静默生成并入库，失败只记日志不影响主流程 */
-function warmExtraBatches(
-  client: ReturnType<typeof createLLMClient>["client"],
+function generateAndCache(
+  req: NextRequest,
   lesson: LessonContext,
-  key: string,
+  store: BatchStore,
+  exclude: string[],
+  seenIds: ReadonlySet<string>,
+): Promise<LessonBlueprint | null> {
+  const cachedExercises = store.batches.flatMap((batch) => batch.exercises);
+  const excludedIds = new Set([...seenIds, ...cachedExercises.map((exercise) => exercise.id)]);
+  const key = [...excludedIds].sort().join("|");
+  const pending = store.pending.get(key);
+  if (pending) return pending;
+
+  const priorTexts = [...new Set([...cachedExercises.map((exercise) => exercise.text), ...exclude])];
+  const task = generateBatch(createLLMClient(req).client, lesson, priorTexts, excludedIds, store.nextAngle++, store.batches[0])
+    .then((batch) => {
+      if (batch) {
+        store.batches.push(batch);
+        if (store.batches.length > MAX_BATCHES_PER_LESSON) store.batches.shift();
+      }
+      return batch;
+    })
+    .finally(() => store.pending.delete(key));
+  store.pending.set(key, task);
+  return task;
+}
+
+function warmExtraBatches(
+  req: NextRequest,
+  lesson: LessonContext,
+  store: BatchStore,
+  exclude: string[],
+  seenIds: ReadonlySet<string>,
   count: number,
 ): void {
+  if (store.warming || count <= 0) return;
+  store.warming = true;
   void (async () => {
-    for (let i = 0; i < count; i++) {
-      const store = blueprintCache.get(key);
-      if (!store || store.batches.length >= MAX_BATCHES_PER_LESSON) return;
-      const angleIndex = store.batches.length;
-      try {
-        const batch = await generateBatch(client, lesson, [], angleIndex);
-        const current = blueprintCache.get(key);
-        if (batch && current && current.batches.length < MAX_BATCHES_PER_LESSON) {
-          current.batches.push(batch);
-          console.info(`[LessonPlan] 后台补批成功 | ${key} | 现有 ${current.batches.length} 批`);
-        }
-      } catch (error) {
-        console.warn(`[LessonPlan] 后台补批失败（忽略）: ${error instanceof Error ? error.message : String(error)}`);
+    try {
+      for (let index = 0; index < count; index++) {
+        if (!await generateAndCache(req, lesson, store, exclude, seenIds)) break;
       }
+    } catch (error) {
+      console.warn("[LessonPlan] 后台补批失败:", error instanceof Error ? error.message : String(error));
+    } finally {
+      store.warming = false;
     }
   })();
 }
@@ -176,58 +244,42 @@ export async function POST(req: NextRequest) {
   const unauthorized = await requireSession(req);
   if (unauthorized) return unauthorized;
 
-  const body = (await req.json()) as { lesson?: LessonContext; exclude?: string[] };
+  const body = (await req.json()) as { lesson?: LessonContext; exclude?: string[]; seenIds?: string[] };
   const lesson = body.lesson;
   if (!lesson || (lesson.scene !== "middle" && lesson.scene !== "college") || !lesson.title) {
     return Response.json({ error: "缺少课时信息" }, { status: 400 });
   }
-  const exclude = Array.isArray(body.exclude)
-    ? body.exclude.filter((t): t is string => typeof t === "string" && t.trim().length > 0).slice(0, 12)
-    : [];
-
-  const key = baseKey(lesson);
+  const exclude = asStringArray(body.exclude, EXERCISES_PER_BATCH * 3, 800);
+  const seenIds = new Set(exclude.map(exerciseId));
+  if (Array.isArray(body.seenIds)) {
+    for (const id of body.seenIds) {
+      if (typeof id === "string" && /^bank-[a-f0-9]{32}$/.test(id)) seenIds.add(id);
+    }
+  }
 
   try {
-    // 有未发放的预生成批 → 直接抽一批，秒出
-    const store = blueprintCache.get(key);
-    if (store && store.issued < store.batches.length) {
-      const batch = store.batches[store.issued];
-      store.issued += 1;
-      return Response.json({ blueprint: batch, cached: true });
-    }
+    const store = storeOf(lesson);
+    const unavailable = new Set(seenIds);
+    const available = store.batches.flatMap((batch) => batch.exercises).filter((exercise) => {
+      if (unavailable.has(exercise.id)) return false;
+      unavailable.add(exercise.id);
+      return true;
+    });
+    const cached = available.length > 0;
+    const batch = cached
+      ? { ...store.batches[0], exercises: available.slice(0, EXERCISES_PER_BATCH) }
+      : await generateAndCache(req, lesson, store, exclude, seenIds);
+    if (!batch) return Response.json({ error: "这次没有得到新的完整题目，请重试。" }, { status: 502 });
 
-    // 无可用批 → 现场生成（并发请求共享同一 Promise）
-    const inflightKey = `${key}|${exclude.map((t) => t.slice(0, 24)).join("~")}`;
-    let task = inflight.get(inflightKey);
-    if (!task) {
-      const { client } = createLLMClient(req);
-      task = (async () => {
-        // 失败或解析不出时重试一次
-        for (let attempt = 0; attempt < 2; attempt++) {
-          const batch = await generateBatch(client, lesson, exclude, store?.batches.length ?? 0);
-          if (batch) return batch;
-          console.warn(`[LessonPlan] 第 ${attempt + 1} 次解析失败`);
-        }
-        return null;
-      })();
-      inflight.set(inflightKey, task);
+    if (cached || batch.exercises.length === EXERCISES_PER_BATCH) {
+      const spares = Math.floor(Math.max(0, available.length - batch.exercises.length) / EXERCISES_PER_BATCH);
+      warmExtraBatches(req, lesson, store, exclude, seenIds, PREGEN_EXTRA - spares);
     }
-
-    const batch = await task.finally(() => inflight.delete(inflightKey));
-    if (!batch) return Response.json({ error: "课时要点生成失败" }, { status: 502 });
-
-    // 入库并发放（并发共享同一 Promise 时只入一次库）；同时后台预生成额外批次，让之后的「换一批」秒出
-    const current = storeOf(key);
-    if (current.batches.length === 0) current.batches.push(batch);
-    current.issued = Math.min(current.issued + 1, current.batches.length);
-    if (current.batches.length <= 1) {
-      const deficit = Math.min(PREGEN_EXTRA, MAX_BATCHES_PER_LESSON - current.batches.length);
-      if (deficit > 0) warmExtraBatches(createLLMClient(req).client, lesson, key, deficit);
-    }
-    return Response.json({ blueprint: batch, cached: false });
+    return Response.json({ blueprint: batch, cached });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     console.error("[LessonPlan] 错误:", message);
-    return Response.json({ error: message }, { status: 500 });
+    if (isTemporaryFailure(error)) return Response.json({ error: "出题服务暂时繁忙，请稍后重试。" }, { status: 503 });
+    return Response.json({ error: "出题服务暂时不可用，请稍后重试。" }, { status: 500 });
   }
 }

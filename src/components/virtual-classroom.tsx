@@ -8,7 +8,7 @@ import { BoardPanel } from "@/components/math/board-panel";
 import { ExercisePanel, type ExerciseDraft } from "@/components/math/exercise-panel";
 import { SCENES, describeLesson } from "@/lib/math/scenes";
 import { MONOLOGUE_ALERT_MS, MONOLOGUE_REPEAT_MS, MAX_VISIBLE_ALERTS } from "@/lib/math/mentor-config";
-import type { ExercisePrompt, HandKind, LessonContext, MentorAlert, RaisedHand, SentExercise } from "@/lib/math/types";
+import type { ExercisePrompt, HandKind, LessonBlueprint, LessonContext, MentorAlert, RaisedHand, SentExercise } from "@/lib/math/types";
 import type { ClassMessage, ClassSession } from "@/lib/types";
 import { STUDENTS } from "@/lib/students";
 import { ThemeSelector, THEME_PRESETS, FONT_OPTIONS, FONT_SIZE_OPTIONS, type ThemePreset } from "@/lib/theme";
@@ -36,12 +36,26 @@ function createEmptySession(): ClassSession {
         lesson: null,
         blueprint: null,
         blueprintStatus: "idle",
+        seenBankIds: [],
         board: [],
         exercises: [],
         sentBankIds: [],
         hands: [],
         alerts: [],
     };
+}
+
+async function fetchBlueprint(lesson: LessonContext, exclude: string[] = [], seenIds: string[] = []): Promise<LessonBlueprint> {
+    const response = await fetch("/api/lesson-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lesson, exclude, seenIds }),
+    });
+    if (response.status === 401) throw new Error("登录已过期，请重新登录后再试。");
+    if (response.status === 504) throw new Error("等待出题超时，请重试。");
+    const data = await response.json().catch(() => null) as { blueprint?: LessonBlueprint; error?: string } | null;
+    if (!response.ok || !data?.blueprint) throw new Error(data?.error || "出题服务暂时不可用，请稍后重试。");
+    return data.blueprint;
 }
 
 function newId(prefix: string): string {
@@ -234,6 +248,7 @@ function SelectScreen(
     const handleContentDone = (lesson: LessonContext) => {
         setPendingLesson(lesson);
         setStep("class");
+        void fetchBlueprint(lesson).catch(() => undefined);
     };
 
     const handleStart = () => {
@@ -1041,30 +1056,28 @@ export default function HomePage({ user }: VirtualClassroomProps) {
             : prev);
     }, []);
 
-    const loadBlueprint = useCallback(async (lesson: LessonContext, exclude: string[] = []) => {
-        setSession(prev => prev.lesson === lesson ? { ...prev, blueprintStatus: "loading" } : prev);
+    const blueprintRequestRef = useRef<LessonContext | null>(null);
+    const loadBlueprint = useCallback(async (lesson: LessonContext, exclude: string[] = [], seenIds: string[] = []) => {
+        if (blueprintRequestRef.current === lesson) return;
+        blueprintRequestRef.current = lesson;
+        setSession(prev => prev.lesson === lesson ? { ...prev, blueprintStatus: "loading", blueprintError: undefined } : prev);
         try {
-            const res = await fetch("/api/lesson-plan", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ lesson, exclude }),
-            });
-            const data = await res.json();
-            if (!res.ok || !data.blueprint) throw new Error(data.error || "生成失败");
-            setSession(prev => prev.lesson === lesson ? { ...prev, blueprint: data.blueprint, blueprintStatus: "ready" } : prev);
+            const batch = await fetchBlueprint(lesson, exclude, seenIds);
+            setSession(prev => prev.lesson === lesson ? {
+                ...prev,
+                blueprint: prev.blueprint ? { ...prev.blueprint, exercises: batch.exercises } : batch,
+                seenBankIds: [...prev.seenBankIds, ...batch.exercises.map(exercise => exercise.id)],
+                blueprintStatus: "ready",
+            } : prev);
         } catch (err) {
             console.error("[课时蓝图] 失败:", err);
-            setSession(prev => prev.lesson === lesson ? { ...prev, blueprintStatus: "error" } : prev);
+            let detail = err instanceof Error ? err.message : "请稍后重试。";
+            if (err instanceof TypeError) detail = "连接出题服务失败，请检查网络后重试。";
+            setSession(prev => prev.lesson === lesson ? { ...prev, blueprintStatus: "error", blueprintError: detail } : prev);
+        } finally {
+            if (blueprintRequestRef.current === lesson) blueprintRequestRef.current = null;
         }
     }, []);
-
-    /** 换一批备选题：带着当前批次题干去重生成新一批（保留旧蓝图，成功后整批替换） */
-    const regenerateBlueprint = useCallback((exclude: string[]) => {
-        const lesson = sessionRef.current?.lesson;
-        if (!lesson) return;
-        setSession(prev => prev.lesson === lesson ? { ...prev, blueprintStatus: "loading" } : prev);
-        void loadBlueprint(lesson, exclude);
-    }, [loadBlueprint]);
 
     const handleStartClass = useCallback((lesson: LessonContext) => {
         if (window.matchMedia("(width < 64rem)").matches) {
@@ -1868,10 +1881,10 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                             lesson={session.lesson}
                             blueprint={session.blueprint}
                             blueprintStatus={session.blueprintStatus}
-                            onRetryBlueprint={() => {
-                                if (session.lesson) void loadBlueprint(session.lesson);
+                            blueprintError={session.blueprintError}
+                            onRequestBatch={() => {
+                                if (session.lesson) void loadBlueprint(session.lesson, session.blueprint?.exercises.map(exercise => exercise.text), session.seenBankIds);
                             }}
-                            onRegenerateBlueprint={regenerateBlueprint}
                             sent={session.exercises}
                             sentBankIds={session.sentBankIds}
                             onSend={handleSendExercise}
