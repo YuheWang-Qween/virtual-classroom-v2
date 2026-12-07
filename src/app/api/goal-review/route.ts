@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { LLMClient, Config, HeaderUtils } from "coze-coding-dev-sdk";
 import { requireSession } from "@/lib/require-session";
 import { buildStandardContext } from "@/lib/math/standards";
+import { materialReference } from "@/lib/math/lesson-materials";
 import type { LessonContext } from "@/lib/math/types";
 
 export const runtime = "nodejs";
@@ -65,6 +66,7 @@ ${goal}
 
     const chatMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
       { role: "system", content: systemPrompt },
+      ...materialReference(lesson.notes),
       { role: "user", content: "请批阅这条育人目标。" },
     ];
 

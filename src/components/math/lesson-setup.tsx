@@ -10,8 +10,9 @@
 // 完成后交给上层进入「认识班级学生」
 // ============================================================
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import Image from "next/image";
+import { Upload } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
@@ -36,6 +37,8 @@ import type { LessonContext, SceneId } from "@/lib/math/types";
 import { SceneIcon } from "@/components/math/scene-icon";
 import { PAPER, PaperSteps } from "@/components/math/paper";
 import { getTextbookLink } from "@/lib/math/textbook-pages";
+import { appendMaterial, MATERIAL_ACCEPT, MATERIAL_CHAR_LIMIT, MATERIAL_FILE_MB } from "@/lib/math/lesson-materials";
+import { readLessonMaterial } from "@/lib/math/read-lesson-material";
 
 const TOPIC_EXAMPLES = ["极限", "导数的定义", "一致连续", "线性无关", "特征值与特征向量", "条件概率"];
 
@@ -72,8 +75,11 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const [chapterId, setChapterId] = useState<string>("");
   const [sectionId, setSectionId] = useState<string>("");
   // ---- 通用 ----
-  const [notes, setNotes] = useState("");
+  const [material, setMaterial] = useState<{ text: string; feedback: string[] }>({ text: "", feedback: [] });
+  const notes = material.text;
   const [notesOpen, setNotesOpen] = useState(false);
+  const [readingFile, setReadingFile] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
   // ---- 对应课标弹窗 ----
   const [standardOpen, setStandardOpen] = useState(false);
   const [standardLoading, setStandardLoading] = useState(false);
@@ -115,7 +121,29 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
           ? ["自拟知识点", topic.trim()]
           : [];
 
+  const importMaterials = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+    if (!files.length || readingFile) return;
+    setMaterial((current) => ({ ...current, feedback: [] }));
+    for (const file of files) {
+      setReadingFile(file.name);
+      try {
+        const content = await readLessonMaterial(file);
+        setMaterial((current) => {
+          const result = appendMaterial(current.text, file.name, content);
+          return { text: result.text, feedback: [...current.feedback, `${file.name} · ${result.notice ?? "已导入"}`] };
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "读取失败，请重试。";
+        setMaterial((current) => ({ ...current, feedback: [...current.feedback, `${file.name} · ${message}`] }));
+      }
+    }
+    setReadingFile("");
+  };
+
   const handleFinish = () => {
+    if (readingFile) return;
     if (scene === "middle") {
       if (!volume || !unit || !lesson) return;
       const check = checkTeachingGoal(goal);
@@ -225,7 +253,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
       const res = await fetch("/api/goal-review", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lesson: lessonPayload, goal: text }),
+        body: JSON.stringify({ lesson: { ...lessonPayload, notes: notes.trim() || undefined }, goal: text }),
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -542,7 +570,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                     <button
                       type="button"
                       onClick={runGoalReview}
-                      disabled={!goal.trim() || goalReviewing}
+                      disabled={!goal.trim() || goalReviewing || Boolean(readingFile)}
                       className="rounded-lg border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
                       style={{ borderColor: `${theme.accentColor}4D`, color: theme.accentColor }}
                       aria-label="让 AI 批阅你写的育人目标"
@@ -613,14 +641,40 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
             {notesOpen ? (
               <div className="space-y-2">
                 <StepTitle theme={theme} title="补充材料（可选）" />
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <input ref={fileInput} type="file" multiple accept={MATERIAL_ACCEPT} onChange={importMaterials} disabled={Boolean(readingFile)} className="hidden" aria-label="选择补充材料文件" />
+                  <button
+                    type="button"
+                    onClick={() => fileInput.current?.click()}
+                    disabled={Boolean(readingFile)}
+                    className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-60"
+                    style={{ borderColor: theme.inputBorder, background: theme.inputBg, color: theme.accentColor }}
+                  >
+                    <Upload className="size-4" aria-hidden="true" /> 上传文件
+                  </button>
+                  <span className="text-xs" style={{ color: theme.mutedText }}>PDF、Word、PPT、TXT、Markdown，可多选，单个文件上限 {MATERIAL_FILE_MB} MB</span>
+                </div>
+                <label htmlFor="setup-notes" className="block text-sm" style={{ color: theme.bodyText }}>材料正文</label>
                 <Textarea
                   id="setup-notes"
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="可粘贴教材原文、讲稿要点或任课教师的要求，帮助 AI 更准确地判断应讲内容"
-                  className="min-h-[80px] resize-none rounded-xl text-sm leading-relaxed"
+                  maxLength={MATERIAL_CHAR_LIMIT}
+                  onChange={(event) => {
+                    const text = event.target.value;
+                    setMaterial((current) => ({ ...current, text }));
+                  }}
+                  placeholder="直接输入或粘贴讲稿、例题、课件要点。上传的文件正文也会追加在这里，可继续编辑。"
+                  className="min-h-24 resize-y rounded-xl text-sm leading-relaxed"
                   style={inputStyle}
                 />
+                <div className="flex flex-wrap justify-between gap-2 text-xs" style={{ color: theme.mutedText }}>
+                  <span>文件在本机提取文字，开课前可在此核对正文和公式。</span>
+                  <span>{notes.length.toLocaleString("zh-CN")} / {MATERIAL_CHAR_LIMIT.toLocaleString("zh-CN")} 字</span>
+                </div>
+                <div role="status" className="space-y-1 break-words text-xs" style={{ color: theme.bodyText }}>
+                  {material.feedback.map((message, index) => <p key={index}>{message}</p>)}
+                  {readingFile && <p>正在读取「{readingFile}」…</p>}
+                </div>
               </div>
             ) : (
               <button
@@ -669,7 +723,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
           <button
             type="button"
             onClick={handleFinish}
-            disabled={(scene === "middle" && !goal.trim()) || isStarting}
+            disabled={(scene === "middle" && !goal.trim()) || isStarting || Boolean(readingFile)}
             data-testid="start-class"
             className="ml-auto min-w-28 rounded px-3 py-3 text-sm font-bold shadow-md hover:shadow-lg transition-shadow disabled:opacity-50 disabled:cursor-not-allowed sm:px-12 sm:text-base"
             style={{ background: PAPER.rust, color: "#fff", fontFamily: PAPER.serif }}

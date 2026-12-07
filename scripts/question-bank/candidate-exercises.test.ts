@@ -93,6 +93,22 @@ test("prewarming and starting a lesson share a batch and fill only the missing e
   await setImmediate();
 });
 
+test("the same lesson uses distinct reference material for each generated set", async (context) => {
+  const references = ["冷却模型例题", "种群增长例题"];
+  context.mock.method(LLMClient.prototype, "invoke", async (messages: Message[]) => {
+    const reference = references.find((text) => messages.some((message) => message.role === "user" && String(message.content).includes(text)));
+    assert.ok(reference);
+    assert.ok(!String(messages[0].content).includes(reference));
+    return output(stems(reference));
+  });
+  for (const notes of references) {
+    const lesson: LessonContext = { scene: "college", title: "数学建模与微分方程", notes };
+    const { blueprint } = await batchFrom(await requestBatch(lesson));
+    assert.ok(blueprint.exercises.every((exercise) => exercise.text.includes(notes)));
+  }
+  await setImmediate();
+});
+
 test("a failed swap leaves the previous batch usable and a retry still excludes it", async (context) => {
   const lesson: LessonContext = { scene: "college", title: "条件概率" };
   let texts = stems("旧批");

@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import LoginButton from '@/components/login-button';
 import VirtualClassroom from '@/components/virtual-classroom';
 import { getChaoxingLoginOptions } from '@/lib/chaoxing-client';
+import { COURSE_SUBTITLE, COURSE_TITLE } from '@/lib/math/course-identity';
 import { getSessionUser } from '@/lib/supabase-auth';
 
 function LoginScreen() {
@@ -16,8 +17,8 @@ function LoginScreen() {
         <span aria-hidden="true" className="math-unit-circle absolute top-4 right-3 h-14 w-20 sm:top-5 sm:right-5 sm:h-18 sm:w-28" />
         <img src="/school-badge.png" alt="唐山师范学院校徽" className="mb-4 size-16 drop-shadow-lg" />
         <p className="text-sm tracking-[0.18em] text-stone-500">唐山师范学院</p>
-        <h1 className="mt-2 font-serif text-3xl font-bold text-[#3d2218]">数学虚拟课堂</h1>
-        <p className="mb-8 mt-3 text-sm text-stone-500">AI 教学模拟平台 · 请选择登录身份</p>
+        <h1 className="mt-2 font-serif text-2xl font-bold text-[#3d2218] sm:text-4xl">{COURSE_TITLE}</h1>
+        <p className="mb-8 mt-2 text-sm tracking-[0.06em] text-[#76503f] sm:text-base">{COURSE_SUBTITLE}</p>
         <LoginButton {...getChaoxingLoginOptions()} />
       </main>
     </div>

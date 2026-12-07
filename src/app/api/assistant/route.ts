@@ -3,6 +3,8 @@ import { LLMClient, Config, HeaderUtils } from "coze-coding-dev-sdk";
 import { STUDENTS, getAllStudentsSystemPrompt } from "@/lib/students";
 import { requireSession } from "@/lib/require-session";
 import { buildStandardContext } from "@/lib/math/standards";
+import { describeLessonScope } from "@/lib/math/scenes";
+import { materialReference } from "@/lib/math/lesson-materials";
 import type { LessonContext } from "@/lib/math/types";
 
 export const runtime = "nodejs";
@@ -53,7 +55,7 @@ export async function POST(request: NextRequest) {
 ${teachingStyle}
 
 ## 课程信息
-${textbook}
+${lesson ? describeLessonScope(lesson) : textbook}
 
 ${standard ? `${standard}\n\n` : ""}## 班级学生信息
 ${studentsInfo}
@@ -70,6 +72,7 @@ ${classHistory || "(暂无对话记录)"}
     // 构建消息列表
     const chatMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
       { role: "system", content: systemPrompt },
+      ...materialReference(lesson?.notes),
     ];
 
     // 加入历史对话（最近10轮）

@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { NextRequest } from "next/server";
 import { requireSession } from "@/lib/require-session";
-import { describeLesson } from "@/lib/math/scenes";
+import { describeLesson, describeLessonScope } from "@/lib/math/scenes";
+import { materialReference } from "@/lib/math/lesson-materials";
 import { buildStandardContext } from "@/lib/math/standards";
 import {
   createLLMClient,
@@ -59,7 +60,7 @@ function buildPrompt(lesson: LessonContext, exclude: string[], angleIndex: numbe
 ${LATEX_RULES}${buildExcludeRule(exclude)}`;
   if (plan) {
     return `请按以下课时和教学要点出课堂练习。
-${describeLesson(lesson)}
+${describeLessonScope(lesson)}
 教学要点：${plan.keyPoints.join("；")}
 ${exercises}`;
   }
@@ -80,7 +81,7 @@ ${exercises}`;
   return `${sceneRule}
 
 ## 课程信息
-${describeLesson(lesson)}
+${describeLessonScope(lesson)}
 ${standard ? `\n${standard}\n` : ""}
 
 ## 输出格式
@@ -134,7 +135,7 @@ function parseBlueprint(raw: string, plan: LessonBlueprint | null): LessonBluepr
 }
 
 function storeOf(lesson: LessonContext): BatchStore {
-  const key = JSON.stringify([lesson.scene, lesson.stage, lesson.volumeId, lesson.lessonId, describeLesson(lesson)]);
+  const key = createHash("sha256").update(JSON.stringify([lesson.scene, lesson.stage, lesson.volumeId, lesson.lessonId, describeLesson(lesson)])).digest("hex");
   let store = blueprintCache.get(key);
   if (!store) {
     store = { batches: [], nextAngle: 0, warming: false, pending: new Map() };
@@ -168,6 +169,7 @@ async function generateBatch(
     try {
       raw = await invokeText(client, [
         { role: "system", content: buildPrompt(lesson, exclude, angleIndex + attempt, count, blueprint) },
+        ...materialReference(lesson.notes),
         { role: "user", content: blueprint ? "请逐题输出新的练习区块。" : "请先输出本课要点，再逐题输出练习区块。" },
       ], 0.3);
     } catch (error) {

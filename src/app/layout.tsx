@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
 import { Inspector } from 'react-dev-inspector';
+import { COURSE_TITLE } from '@/lib/math/course-identity';
 import 'katex/dist/katex.min.css';
 import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: '唐山师范学院虚拟课堂',
-    template: '%s | 虚拟课堂',
+    default: `${COURSE_TITLE} · 唐山师范学院`,
+    template: `%s | ${COURSE_TITLE}`,
   },
   description:
     '唐山师范学院数学虚拟课堂 — 中学数学（初中 / 高中）试讲与大学数学讲解训练。面向12名AI虚拟学生语音授课，接受理解检查与多角度追问。',

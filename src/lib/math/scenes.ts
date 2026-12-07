@@ -8,6 +8,7 @@
 import type { Subject } from "@/lib/subjects";
 import type { LessonContext, SceneId } from "@/lib/math/types";
 import { STAGE_LABELS, STANDARD_VERIFIED } from "@/lib/math/curriculum";
+import { MATERIAL_CHAR_LIMIT } from "@/lib/math/lesson-materials";
 
 export interface SceneConfig {
   id: SceneId;
@@ -66,6 +67,12 @@ export const SCENES: Record<SceneId, SceneConfig> = {
 
 /** 课程内容描述（供 prompt 与记录使用） */
 export function describeLesson(lesson: LessonContext): string {
+  const scope = describeLessonScope(lesson);
+  const notes = typeof lesson.notes === "string" ? lesson.notes.trim().slice(0, MATERIAL_CHAR_LIMIT) : "";
+  return notes ? `${scope}\n讲授者补充材料：\n${notes}` : scope;
+}
+
+export function describeLessonScope(lesson: LessonContext): string {
   if (lesson.scene === "middle") {
     const lines = [
       `场景：中学数学试讲（${lesson.stage ? STAGE_LABELS[lesson.stage] : "中学"}）`,
@@ -75,7 +82,6 @@ export function describeLesson(lesson: LessonContext): string {
       `对照课标${lesson.stage && STANDARD_VERIFIED[lesson.stage] ? "" : "（待核对）"}：${lesson.standard ?? "未指定"}`,
       `讲授者课前写的育人目标：${lesson.goal ?? "（未填写）"}`,
     ];
-    if (lesson.notes) lines.push(`讲授者补充材料：\n${lesson.notes}`);
     return lines.join("\n");
   }
   const lines = ["场景：大学数学专业课讲解"];
@@ -89,7 +95,6 @@ export function describeLesson(lesson: LessonContext): string {
     );
     if (lesson.sectionOutline?.length) lines.push(`本节小节（讲解范围以此为准）：${lesson.sectionOutline.join("；")}`);
   }
-  if (lesson.notes) lines.push(`讲授者补充材料：\n${lesson.notes}`);
   return lines.join("\n");
 }
 

@@ -14,7 +14,8 @@ import {
   injectCharts,
   type StudentSpeakerStat,
 } from "@/lib/report-charts";
-import { describeLesson } from "@/lib/math/scenes";
+import { describeLessonScope } from "@/lib/math/scenes";
+import { materialReference } from "@/lib/math/lesson-materials";
 import { buildStandardContext } from "@/lib/math/standards";
 import type { LessonContext, SentExercise } from "@/lib/math/types";
 
@@ -101,7 +102,7 @@ export async function POST(request: NextRequest) {
   const keyPoints = Array.isArray(body.keyPoints) ? body.keyPoints.filter((k) => typeof k === "string").slice(0, 12) : [];
   const exercises = Array.isArray(body.exercises) ? body.exercises.slice(0, 30) : [];
   const review = buildReviewRequirements(lesson, keyPoints, exercises);
-  const courseInfo = lesson ? describeLesson(lesson) : `教材内容：${textbook}`;
+  const courseInfo = lesson ? describeLessonScope(lesson) : `教材内容：${textbook}`;
   // 课堂时长以下课请求到达时刻为准，报告生成与学情分析耗时不算进课堂时长
   const endTime = Date.now();
 
@@ -238,6 +239,7 @@ HTML要求：
 
     const chatMessages = [
       { role: "system" as const, content: systemPrompt },
+      ...materialReference(lesson?.notes),
       { role: "user" as const, content: "请生成课堂报告" },
     ];
 

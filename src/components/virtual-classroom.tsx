@@ -6,6 +6,7 @@ import { LessonSetup } from "@/components/math/lesson-setup";
 import { PaperCard, PaperHeader, PaperSteps, PAPER, toPaperTheme } from "@/components/math/paper";
 import { BoardPanel } from "@/components/math/board-panel";
 import { ExercisePanel, type ExerciseDraft } from "@/components/math/exercise-panel";
+import { COURSE_SUBTITLE, COURSE_TITLE } from "@/lib/math/course-identity";
 import { SCENES, describeLesson } from "@/lib/math/scenes";
 import { MONOLOGUE_ALERT_MS, MONOLOGUE_REPEAT_MS, MAX_VISIBLE_ALERTS } from "@/lib/math/mentor-config";
 import type { ExercisePrompt, HandKind, LessonBlueprint, LessonContext, MentorAlert, RaisedHand, SentExercise } from "@/lib/math/types";
@@ -139,26 +140,26 @@ function SplashScreen({ onComplete, theme }: { onComplete: () => void; theme: Th
             </div>
 
             <div className="relative z-10 flex flex-col items-center" style={{ paddingTop: "24vh" }}>
-                <div className="flex flex-col items-center gap-3">
+                <div className="flex flex-col items-center gap-3 px-4 text-center">
                     <div
-                        className="text-4xl md:text-5xl font-serif font-bold select-none"
+                        className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold select-none"
                         style={{
                             animation: "fadeInUp 0.8s ease-out forwards",
                             color: theme.onBgTitle,
                             textShadow: `0 2px 14px ${theme.onBgShadow}, 0 0 46px ${theme.onBgShadow}`,
                         }}
                     >
-                        数学虚拟课堂
+                        {COURSE_TITLE}
                     </div>
                     <div
-                        className="text-xs md:text-sm uppercase select-none"
+                        className="text-sm md:text-base tracking-[0.06em] select-none"
                         style={{
                             animation: "fadeInUp 0.8s ease-out 0.2s both",
                             color: theme.onBgSub,
                             textShadow: `0 1px 8px ${theme.onBgShadow}`,
                         }}
                     >
-                        Mathematics Virtual Classroom
+                        {COURSE_SUBTITLE}
                     </div>
                 </div>
             </div>

@@ -6,6 +6,7 @@
 // ============================================================
 
 import type { ReactNode } from "react";
+import { COURSE_SUBTITLE, COURSE_TITLE } from "@/lib/math/course-identity";
 import type { ThemePreset } from "@/lib/theme";
 
 export const PAPER = {
@@ -68,17 +69,17 @@ export function PaperHeader({ compact = false }: { compact?: boolean }) {
     <div className={`flex items-center justify-between gap-3 ${compact ? "pb-3" : "pb-4"} shrink-0`} style={{ borderBottom: `1px solid ${PAPER.line}` }}>
       <div className="min-w-0">
         <h1 className={`${compact ? "text-xl sm:text-2xl md:text-3xl" : "text-2xl sm:text-3xl md:text-[40px]"} leading-tight font-bold select-none`} style={{ fontFamily: PAPER.serif, color: PAPER.ink }}>
-          数学虚拟课堂
+          {COURSE_TITLE}
         </h1>
         {!compact && (
-          <p className="mt-2.5 text-xs md:text-sm tracking-[0.2em] select-none" style={{ fontFamily: PAPER.serif, color: PAPER.muted }}>
-            唐山师范学院 · 数学教学模拟训练
+          <p className="mt-2 text-sm md:text-base tracking-[0.06em] select-none" style={{ fontFamily: PAPER.serif, color: PAPER.muted }}>
+            {COURSE_SUBTITLE}
           </p>
         )}
       </div>
       <span aria-hidden="true" className={`math-unit-circle ml-auto hidden shrink-0 sm:block ${compact ? "h-10 w-16" : "h-16 w-28"}`} />
       <div
-        className={`shrink-0 ${compact ? "w-11 h-11 text-xs" : "w-14 h-14 md:w-16 md:h-16 text-sm md:text-[15px]"} rounded-lg flex items-center justify-center text-center font-bold leading-tight select-none`}
+        className={`hidden shrink-0 min-[375px]:flex ${compact ? "w-11 h-11 text-xs" : "w-14 h-14 md:w-16 md:h-16 text-sm md:text-[15px]"} rounded-lg items-center justify-center text-center font-bold leading-tight select-none`}
         style={{ border: `2.5px solid ${PAPER.seal}`, color: PAPER.seal, fontFamily: PAPER.serif, transform: "rotate(-6deg)" }}
         aria-hidden="true"
       >

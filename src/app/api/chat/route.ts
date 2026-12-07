@@ -3,11 +3,12 @@ import type { Message } from "coze-coding-dev-sdk";
 import { STUDENTS, getFastSpeakerIds } from "@/lib/students";
 import { requireSession } from "@/lib/require-session";
 import {
-  describeLesson,
+  describeLessonScope,
   getSceneInteractionRules,
   getStudentIdentity,
 } from "@/lib/math/scenes";
 import { createLLMClient, extractJson, asRecord, asString, MATH_MODEL } from "@/lib/math/llm";
+import { materialReference } from "@/lib/math/lesson-materials";
 import { formatTextbookExercise, MISSING_EXERCISE_TEXT } from "@/lib/math/textbook-exercise-text";
 import { getTextbookExerciseCatalog, readTextbookExercise } from "@/lib/math/textbook-exercises";
 import type { ExercisePrompt, HandKind, LessonContext } from "@/lib/math/types";
@@ -94,7 +95,7 @@ C. 讲授者刚讲完一个完整概念 / 例题 / 有意义的片段，但没�
   return `你在模拟一节数学课里的虚拟学生。
 
 ## 课程信息
-${describeLesson(lesson)}
+${describeLessonScope(lesson)}
 
 ## 本课应讲要点（参考，用于判断讲到哪里、学生会在哪里卡住）
 ${keyPoints}
@@ -286,6 +287,7 @@ export async function POST(req: NextRequest) {
 
   const messages: Message[] = [
     { role: "system", content: systemPrompt },
+    ...materialReference(body.lesson.notes),
   ];
   for (const msg of (body.history ?? []).slice(-14)) {
     if (msg.role === "teacher") messages.push({ role: "user", content: `讲授者：${msg.content}` });
