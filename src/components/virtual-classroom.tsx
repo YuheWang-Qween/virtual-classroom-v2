@@ -15,7 +15,7 @@ import { STUDENTS } from "@/lib/students";
 import { ThemeSelector, THEME_PRESETS, FONT_OPTIONS, FONT_SIZE_OPTIONS, type ThemePreset } from "@/lib/theme";
 
 const THEMES = Object.values(THEME_PRESETS);
-import ClassroomView from "@/components/classroom-view";
+import ClassroomView, { type ClassroomVideoControls } from "@/components/classroom-view";
 import { TeacherPanel } from "@/components/teacher-panel";
 import SessionBadge from "@/components/session-badge";
 import type { SessionUser } from "@/lib/supabase-auth";
@@ -1028,9 +1028,7 @@ export default function HomePage({ user }: VirtualClassroomProps) {
     /** 学生回复流水线的顺序播放链（保证先到先播） */
     const replyChainRef = useRef<Promise<void>>(Promise.resolve());
 
-    const videoControlRef = useRef<{
-        unmute: () => void;
-    } | null>(null);
+    const videoControlRef = useRef<ClassroomVideoControls | null>(null);
 
     // ---- 数学课堂：最新会话快照（供异步回调读取）与独讲计时 ----
     const sessionRef = useRef(session);
@@ -1467,6 +1465,7 @@ export default function HomePage({ user }: VirtualClassroomProps) {
             sentBankIds: draft.bankId ? [...prev.sentBankIds, draft.bankId] : prev.sentBankIds,
             messages: [...prev.messages, teacherMsg],
         }));
+        videoControlRef.current?.playExercise();
         markInteraction();
         void requestStudents({
             message: teacherMsg.content,
@@ -1777,6 +1776,7 @@ export default function HomePage({ user }: VirtualClassroomProps) {
     }
 
     const classroomTheme = THEME_PRESETS.find(t => t.id === themeId) || THEME_PRESETS[0];
+    const classroomScene = session.lesson && SCENES[session.lesson.scene];
 
     return (
         <div className="h-screen w-screen flex overflow-hidden bg-background">
@@ -1825,7 +1825,8 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                     fetchTtsRef={fetchTtsRef}
                     ttsHoldRef={ttsHoldRef}
                     videoControlRef={videoControlRef}
-                    videoSrc={session.lesson ? SCENES[session.lesson.scene].classroomVideo : undefined} />
+                    videoSrc={classroomScene?.classroomVideo}
+                    exerciseVideoSrc={classroomScene?.exerciseVideo} />
 
                 {/* 当前课时 */}
                 {session.lesson && (

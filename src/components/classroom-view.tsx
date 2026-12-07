@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useEffect, useState } from "react";
+import { useCallback, useRef, useEffect, useImperativeHandle, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { STUDENTS, type Student } from "@/lib/students";
 import type { ClassMessage } from "@/lib/types";
@@ -24,26 +24,49 @@ declare global {
 // 浏览器策略：muted+autoPlay可自动播放，用户交互后取消静音
 // ============================================================
 
-const DEFAULT_VIDEO_URL = '/classroom-middle.mp4';
+const DEFAULT_VIDEO_URL = '/classroom-middle-lesson.mp4?v=20261207';
 
-function ClassroomVideo({ videoControlRef, src }: { videoControlRef?: React.MutableRefObject<{ unmute: () => void } | null>; src: string }) {
+export interface ClassroomVideoControls {
+  unmute: () => void;
+  playExercise: () => void;
+}
+
+interface ClassroomVideoProps {
+  videoControlRef?: React.Ref<ClassroomVideoControls>;
+  src: string;
+  exerciseSrc?: string;
+}
+
+function ClassroomVideo({ videoControlRef, src, exerciseSrc }: ClassroomVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const exerciseRef = useRef<HTMLVideoElement>(null);
+  const [showExercise, setShowExercise] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  // 暴露取消静音方法给父组件（通过"开始上课"按钮触发）
-  useEffect(() => {
-    if (videoControlRef) {
-      videoControlRef.current = {
-        unmute: () => {
-          if (videoRef.current) {
-            videoRef.current.muted = false;
-            videoRef.current.play().catch(() => {});
-          }
-        },
-      };
-    }
-  }, [videoControlRef]);
+  const resumeLesson = useCallback(() => {
+    setShowExercise(false);
+    const lesson = videoRef.current;
+    if (lesson?.paused && !lesson.error) void lesson.play().catch(() => {});
+  }, []);
+
+  useImperativeHandle(videoControlRef, () => ({
+    unmute: () => {
+      const lesson = videoRef.current;
+      if (!lesson) return;
+      lesson.muted = false;
+      if (exerciseRef.current?.paused !== false) void lesson.play().catch(() => {});
+    },
+    playExercise: () => {
+      const clip = exerciseRef.current;
+      if (!clip) return;
+      if (clip.error) clip.load();
+      clip.currentTime = 0;
+      void clip.play().catch(() => {
+        if (exerciseRef.current === clip && clip.paused) resumeLesson();
+      });
+    },
+  }), [resumeLesson]);
 
   return (
     <div className="absolute inset-0 w-full h-full bg-muted">
@@ -100,6 +123,23 @@ function ClassroomVideo({ videoControlRef, src }: { videoControlRef?: React.Muta
           </div>
         </div>
       )}
+      {exerciseSrc && (
+        <video
+          ref={exerciseRef}
+          src={exerciseSrc}
+          className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${showExercise ? "opacity-100" : "opacity-0"}`}
+          muted
+          playsInline
+          preload="none"
+          aria-hidden="true"
+          onPlaying={() => {
+            videoRef.current?.pause();
+            setShowExercise(true);
+          }}
+          onEnded={resumeLesson}
+          onError={resumeLesson}
+        />
+      )}
     </div>
   );
 }
@@ -118,9 +158,10 @@ interface ClassroomViewProps {
   fetchTtsRef: React.MutableRefObject<((studentId: string, text: string) => Promise<string | null>) | null>;
   /** TTS 批次锁：父组件在"一轮多学生流水线"期间持有，防止中途提前恢复监听 */
   ttsHoldRef?: React.MutableRefObject<{ hold: () => void; release: () => void } | null>;
-  videoControlRef?: React.MutableRefObject<{ unmute: () => void } | null>;
+  videoControlRef?: React.Ref<ClassroomVideoControls>;
   /** 课堂背景视频（按场景切换：中学 / 大学），缺省用中学课堂视频 */
   videoSrc?: string;
+  exerciseVideoSrc?: string;
 }
 
 export default function ClassroomView({
@@ -134,6 +175,7 @@ export default function ClassroomView({
   ttsHoldRef,
   videoControlRef,
   videoSrc = DEFAULT_VIDEO_URL,
+  exerciseVideoSrc,
 }: ClassroomViewProps) {
   // ===== 底层音频资源 =====
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -856,7 +898,7 @@ export default function ClassroomView({
   return (
     <div className="relative h-full w-full overflow-hidden bg-black">
       {/* 视频层：独立循环播放（无遮罩，画面直接呈现） */}
-      <ClassroomVideo key={videoSrc} videoControlRef={videoControlRef} src={videoSrc} />
+      <ClassroomVideo key={videoSrc} videoControlRef={videoControlRef} src={videoSrc} exerciseSrc={exerciseVideoSrc} />
 
       {/* 当前发言指示器 */}
       {speakingStudent && (

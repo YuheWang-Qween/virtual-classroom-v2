@@ -10,6 +10,7 @@
 - **12 名 AI 学生**：6 男 6 女，各有独立性格、学习能力、语言风格与专属 TTS 音色，按 4×3 座次表分布
 - **多角色课堂对话**：每轮 2~4 名学生自发回复（LLM 驱动），支持点名提问、发言频率均衡控制
 - **语音闭环**：Web Audio VAD 自动断句 → ASR 识别 → LLM 生成学生回复 → 按学生音色 TTS 播报
+- 在中学或大学数学课堂点击「发给学生」，会静音播放对应学段的学生做题视频，播完自动接回讲课画面。再次发题会从头播放。
 - **AI 助教**：左栏文本问答，可读取教材、全部课堂对话与学生画像，提供教学建议
 - **下课报告**：HTML 格式完整报告，含参与度分析、教学评价与改进建议
 - **3 套主题**：晨光校园 / 书香雅苑 / 薄暮校园，各绑定专属实景背景与配色
@@ -99,7 +100,8 @@ src/
 public/
 ├── avatars/                     # 12 名学生 3D 形象头像
 ├── subjects/                    # 8 学科圆形图标
-├── classroom-video.mp4          # 教室循环背景视频
+├── classroom-middle-lesson.mp4 / classroom-college.mp4   # 中学、大学讲课画面
+├── classroom-middle-exercise.mp4 / classroom-college-exercise.mp4   # 中学、大学发题画面（原片）
 ├── bg-morning.jpg / bg-scholar.jpg / campus-bg.jpg   # 主题背景
 └── school-badge.png             # 校徽
 ```

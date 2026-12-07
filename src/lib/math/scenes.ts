@@ -18,6 +18,7 @@ export interface SceneConfig {
   focus: string;
   /** 课堂中间画面的背景视频 */
   classroomVideo: string;
+  exerciseVideo?: string;
   subject: Subject;
 }
 
@@ -28,7 +29,8 @@ export const SCENES: Record<SceneId, SceneConfig> = {
     shortName: "中学数学",
     description: "初中 / 高中：按人教版教材选课时，面向虚拟学生试讲一节课",
     focus: "关注你如何组织教学、检查学生是否真的学会",
-    classroomVideo: "/classroom-middle.mp4?v=hd3",
+    classroomVideo: "/classroom-middle-lesson.mp4?v=20261207",
+    exerciseVideo: "/classroom-middle-exercise.mp4",
     subject: {
       id: "math-middle",
       name: "中学数学",
@@ -48,7 +50,8 @@ export const SCENES: Record<SceneId, SceneConfig> = {
     shortName: "大学数学",
     description: "大学数学专业课：从教材选一节或自拟知识点，向虚拟同学讲清楚",
     focus: "关注你自己是否真正理解、能否应对多角度追问",
-    classroomVideo: "/classroom-college.mp4?v=user720",
+    classroomVideo: "/classroom-college.mp4?v=20261207-7464",
+    exerciseVideo: "/classroom-college-exercise.mp4",
     subject: {
       id: "math-college",
       name: "大学数学",
