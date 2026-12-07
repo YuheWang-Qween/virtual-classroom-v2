@@ -28,7 +28,8 @@ export interface LessonContext {
   collegeEntry?: "catalog" | "topic";
   /** 大学：自行输入的知识点，如「极限」 */
   topic?: string;
-  /** 大学：从教材目录选的节所含小节（讲解范围） */
+  teachingPoint?: string;
+  /** 大学：讲整节时使用的教材小节目录 */
   sectionOutline?: string[];
   /** 大学：所选节是否为教材标 * 的选学内容 */
   isOptionalSection?: boolean;

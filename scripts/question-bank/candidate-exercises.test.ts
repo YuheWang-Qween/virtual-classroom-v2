@@ -5,7 +5,10 @@ import { AuthClient } from "@supabase/supabase-js";
 import { LLMClient, type Message } from "coze-coding-dev-sdk";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/lesson-plan/route";
+import { findCollegeTextbook, getCollegeLessonOptions } from "@/lib/math/college-catalog";
 import { readLessonPlan } from "@/lib/math/lesson-plan-stream";
+import { describeLessonScope } from "@/lib/math/scenes";
+import { getTextbookLink } from "@/lib/math/textbook-pages";
 import type { LessonBlueprint, LessonContext } from "@/lib/math/types";
 
 beforeEach((context) => {
@@ -45,6 +48,54 @@ async function batchFrom(response: Response): Promise<{ blueprint: LessonBluepri
   assert.equal(response.status, 200);
   return response.json();
 }
+
+test("every ODE section offers individual teaching points and its original whole-section scope", () => {
+  const book = findCollegeTextbook("ode4");
+  assert.ok(book);
+  const ids = new Set<string>();
+  for (const chapter of book.chapters) {
+    for (const section of chapter.sections) {
+      const options = getCollegeLessonOptions(book, chapter, section);
+      const points = options.filter((option) => option.lesson.teachingPoint);
+      const whole = options.find((option) => !option.lesson.teachingPoint);
+      assert.ok(points.length > 1 && whole, section.no);
+      assert.deepEqual(points.map((point) => point.label), section.suggestedTopics ?? section.subsections);
+      assert.deepEqual(whole.lesson.sectionOutline, section.subsections);
+      assert.ok(getTextbookLink(book.id, section.id)?.page);
+      for (const option of options) {
+        assert.ok(!ids.has(option.id));
+        ids.add(option.id);
+        assert.equal(option.lesson.lessonId, section.id);
+        assert.equal(option.lesson.isOptionalSection, section.optional);
+      }
+      for (const { label, lesson } of points) {
+        assert.equal(lesson.title, label);
+        assert.equal(lesson.sectionOutline, undefined);
+        assert.ok(describeLessonScope(lesson).includes(`只试讲「${label}」`));
+      }
+    }
+  }
+});
+
+test("sibling teaching points with the same section ID get separate prompts and cached exercises", async (context) => {
+  const book = findCollegeTextbook("ode4");
+  assert.ok(book);
+  const chapter = book.chapters[1];
+  const [first, second] = getCollegeLessonOptions(book, chapter, chapter.sections[0]);
+  mockOutput(context, async (messages) => {
+    const scope = String(messages[0].content);
+    const active = [first, second].filter((point) => scope.includes(`只试讲「${point.label}」`));
+    assert.equal(active.length, 1);
+    return output(stems(active[0].label));
+  });
+  for (const point of [first, second]) {
+    const { blueprint, cached } = await batchFrom(await requestBatch(point.lesson));
+    assert.equal(cached, false);
+    assert.deepEqual(blueprint.exercises.map((exercise) => exercise.text), stems(point.label));
+    assert.ok((await batchFrom(await requestBatch(point.lesson))).cached);
+    await setImmediate();
+  }
+});
 
 test("a cold lesson exposes complete questions before the model finishes and replays them to late subscribers", async (context) => {
   const lesson: LessonContext = { scene: "college", title: "分离变量法" };

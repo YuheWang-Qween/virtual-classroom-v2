@@ -48,7 +48,7 @@ export const SCENES: Record<SceneId, SceneConfig> = {
     id: "college",
     name: "大学数学",
     shortName: "大学数学",
-    description: "大学数学专业课：从教材选一节或自拟知识点，向虚拟同学讲清楚",
+    description: "从教材选择或自拟一个知识点，向虚拟同学讲清楚",
     focus: "关注你自己是否真正理解、能否应对多角度追问",
     classroomVideo: "/classroom-college.mp4?v=20261207-7464",
     exerciseVideo: "/classroom-college-exercise.mp4",
@@ -96,7 +96,11 @@ export function describeLessonScope(lesson: LessonContext): string {
       `章：${lesson.unitTitle ?? "未指定"}`,
       `节：${lesson.lessonTitle ?? lesson.title}${lesson.isOptionalSection ? "（教材标 * 的选学内容）" : ""}`,
     );
-    if (lesson.sectionOutline?.length) lines.push(`本节小节（讲解范围以此为准）：${lesson.sectionOutline.join("；")}`);
+    if (lesson.teachingPoint) {
+      lines.push(`本次只试讲「${lesson.teachingPoint}」。备课、出题、追问和评价都围绕这一知识点。`);
+    } else if (lesson.sectionOutline?.length) {
+      lines.push(`本节小节（讲解范围以此为准）：${lesson.sectionOutline.join("；")}`);
+    }
   }
   return lines.join("\n");
 }

@@ -5,7 +5,7 @@
 //   第 1 屏：选择入口（中学数学 / 大学数学）
 //   第 2 屏：选择讲授内容
 //            中学：学段 + 三栏（册别 → 单元 → 课时）
-//            大学：内置教材三栏（教材 → 章 → 节）或自拟知识点
+//            大学：教材 → 章 → 节 → 试讲知识点，或自拟知识点
 //   第 3 屏：中学必填育人目标；两种场景都可选填补充材料
 // 完成后交给上层进入「认识班级学生」
 // ============================================================
@@ -32,7 +32,7 @@ import {
 } from "@/lib/math/curriculum";
 import { SCENES } from "@/lib/math/scenes";
 import { checkTeachingGoal, GOAL_EXAMPLES } from "@/lib/math/text-check";
-import { COLLEGE_TEXTBOOKS, findCollegeTextbook } from "@/lib/math/college-catalog";
+import { COLLEGE_TEXTBOOKS, findCollegeTextbook, getCollegeLessonOptions } from "@/lib/math/college-catalog";
 import type { LessonContext, SceneId } from "@/lib/math/types";
 import { SceneIcon } from "@/components/math/scene-icon";
 import { PAPER, PaperSteps } from "@/components/math/paper";
@@ -74,6 +74,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const [bookId, setBookId] = useState<string>(COLLEGE_TEXTBOOKS[0]?.id ?? "");
   const [chapterId, setChapterId] = useState<string>("");
   const [sectionId, setSectionId] = useState<string>("");
+  const [scopeId, setScopeId] = useState("");
   // ---- 通用 ----
   const [material, setMaterial] = useState<{ text: string; feedback: string[] }>({ text: "", feedback: [] });
   const notes = material.text;
@@ -100,12 +101,14 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const book = findCollegeTextbook(bookId);
   const chapter = book?.chapters.find((c) => c.id === chapterId);
   const section = chapter?.sections.find((s) => s.id === sectionId);
+  const scopeOptions = book && chapter && section ? getCollegeLessonOptions(book, chapter, section) : [];
+  const catalogLesson = scopeOptions.find((option) => option.id === scopeId)?.lesson;
 
   const contentReady =
     scene === "middle"
       ? Boolean(volume && unit && lesson)
       : collegeEntry === "catalog"
-        ? Boolean(book && chapter && section)
+        ? Boolean(catalogLesson)
         : topic.trim().length > 0;
 
   /** 第 3 屏顶部显示的已选内容 */
@@ -114,8 +117,8 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
         ? [`${STAGE_LABELS[stage]} · ${volume.grade}${volume.volume}`, unit.title, lesson.title]
         : []
       : collegeEntry === "catalog"
-        ? book && chapter && section
-          ? [book.title, chapter.title, `${section.optional ? "*" : ""}${section.no} ${section.title}`]
+        ? book && chapter && section && catalogLesson
+          ? [book.title, chapter.title, `${section.optional ? "*" : ""}${section.no} ${section.title}`, catalogLesson.teachingPoint ?? "讲整节"]
           : []
         : topic.trim()
           ? ["自拟知识点", topic.trim()]
@@ -168,21 +171,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
       return;
     }
     if (collegeEntry === "catalog") {
-      if (!book || !chapter || !section) return;
-      const sectionTitle = `${section.no} ${section.title}`;
-      onStart({
-        scene: "college",
-        collegeEntry: "catalog",
-        volumeId: book.id,
-        lessonId: section.id,
-        volumeLabel: book.label,
-        unitTitle: chapter.title,
-        lessonTitle: sectionTitle,
-        sectionOutline: section.subsections,
-        isOptionalSection: section.optional,
-        title: sectionTitle,
-        notes: notes.trim() || undefined,
-      });
+      if (catalogLesson) onStart({ ...catalogLesson, notes: notes.trim() || undefined });
       return;
     }
     const t = topic.trim();
@@ -434,7 +423,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
               <StepTitle
                 theme={theme}
                 title="选择讲解内容"
-                hint={collegeEntry === "catalog" ? "依次点选教材、章、节" : "输入一个想讲的知识点"}
+                hint={collegeEntry === "catalog" ? "选定章节后，选择一个试讲知识点，也可以讲整节。" : "输入一个想讲的知识点"}
               />
               <Segmented
                 theme={theme}
@@ -449,58 +438,68 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
             </div>
             {collegeEntry === "catalog" ? (
               <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex min-w-0 items-center gap-2 text-xs font-semibold" style={{ color: theme.mutedText }}>
+                    教材
+                    <select
+                      data-testid="col-book"
+                      value={bookId}
+                      onChange={(event) => {
+                        setBookId(event.target.value);
+                        setChapterId("");
+                        setSectionId("");
+                        setScopeId("");
+                      }}
+                      className="min-w-0 rounded-lg border px-2 py-1.5 text-sm" style={inputStyle}
+                    >
+                      {COLLEGE_TEXTBOOKS.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                    </select>
+                  </label>
+                  {book && <TextbookButton theme={theme} volumeId={book.id} itemId={section?.id} label={section ? "查看本节教材" : "查看电子课本"} />}
+                </div>
                 <ThreeColumns theme={theme}>
-                  <PickColumn
-                    theme={theme}
-                    title="教材"
-                    testId="col-book"
-                    items={COLLEGE_TEXTBOOKS.map((b) => ({ id: b.id, label: b.title }))}
-                    selectedId={bookId}
-                    onSelect={(id) => {
-                      setBookId(id);
-                      setChapterId("");
-                      setSectionId("");
-                    }}
-                  />
                   <PickColumn
                     theme={theme}
                     title="章"
                     testId="col-chapter"
+                    mobileSelect
                     items={book?.chapters.map((c) => ({ id: c.id, label: c.title })) ?? []}
                     selectedId={chapterId}
                     emptyText="先选教材"
                     onSelect={(id) => {
+                      if (chapterId === id) return;
                       setChapterId(id);
                       setSectionId("");
+                      setScopeId("");
                     }}
                   />
                   <PickColumn
                     theme={theme}
                     title="节"
                     testId="col-section"
+                    mobileSelect
                     items={chapter?.sections.map((s) => ({ id: s.id, label: `${s.optional ? "*" : ""}${s.no} ${s.title}` })) ?? []}
                     selectedId={sectionId}
                     emptyText="先选章"
-                    onSelect={setSectionId}
+                    onSelect={(id) => {
+                      if (sectionId === id) return;
+                      setSectionId(id);
+                      setScopeId("");
+                    }}
+                  />
+                  <PickColumn
+                    theme={theme}
+                    title={section?.suggestedTopics ? "建议知识点" : section ? "教材小节" : "试讲知识点"}
+                    testId="col-teaching-point"
+                    items={scopeOptions}
+                    selectedId={scopeId}
+                    emptyText="先选节"
+                    onSelect={setScopeId}
                   />
                 </ThreeColumns>
                 {book && (
-                  <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <p className="text-[11px] leading-snug" style={{ color: theme.mutedText }}>
-                      {book.label}{section?.optional ? " · 本节为教材标 * 的选学内容" : ""}
-                    </p>
-                    <TextbookButton
-                      theme={theme}
-                      volumeId={book.id}
-                      itemId={section?.id}
-                      label={section ? `查看教材 · ${section.no} ${section.title}` : `查看${book.title}电子课本`}
-                    />
-                  </div>
-                )}
-                {section && section.subsections.length > 0 && (
-                  <p className="text-xs leading-relaxed rounded-lg px-3 py-2" style={{ background: theme.accentLight, color: theme.bodyText }}>
-                    <span className="font-semibold" style={{ color: theme.titleColor }}>本节包含：</span>
-                    {section.subsections.join("；")}
+                  <p className="text-[11px] leading-snug" style={{ color: theme.mutedText }}>
+                    {book.label}{section?.optional ? " · 本节为教材标 * 的选学内容" : ""}
                   </p>
                 )}
               </>
@@ -715,7 +714,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
               ? scene === "middle"
                 ? "请先选择课时"
                 : collegeEntry === "catalog"
-                  ? "请先选择一节"
+                  ? "请选择试讲范围"
                   : "请先输入知识点"
               : "下一步"}
           </button>
@@ -867,6 +866,7 @@ function PickColumn({
   onSelect,
   emptyText,
   testId,
+  mobileSelect = false,
 }: {
   theme: ThemePreset;
   title: string;
@@ -875,11 +875,25 @@ function PickColumn({
   onSelect: (id: string) => void;
   emptyText?: string;
   testId: string;
+  mobileSelect?: boolean;
 }) {
   return (
     <div className="flex flex-col min-h-0 border-b sm:border-b-0 sm:border-r last:border-0" style={{ borderColor: theme.inputBorder }}>
       <p className="px-3 pt-2.5 pb-1.5 text-[11px] font-semibold shrink-0" style={{ color: theme.mutedText }}>{title}</p>
-      <div className="h-[208px] overflow-y-auto pb-1.5" role="listbox" aria-label={title} data-testid={testId} style={{ scrollbarWidth: "thin" }}>
+      {mobileSelect && (
+        <select
+          aria-label={title}
+          value={selectedId}
+          disabled={!items.length}
+          onChange={(event) => onSelect(event.target.value)}
+          className="mx-3 mb-2 min-w-0 rounded-md border px-2 py-2 text-sm sm:hidden"
+          style={{ background: theme.inputBg, color: theme.bodyText, borderColor: theme.inputBorder }}
+        >
+          <option value="" disabled>{items.length ? `选择${title}` : emptyText}</option>
+          {items.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      )}
+      <div className={`${mobileSelect ? "hidden sm:block" : ""} h-[208px] overflow-y-auto pb-1.5`} role="listbox" aria-label={title} data-testid={testId} style={{ scrollbarWidth: "thin" }}>
         {items.length === 0 ? (
           <p className="px-3 py-6 text-xs text-center" style={{ color: theme.mutedText, opacity: 0.7 }}>{emptyText}</p>
         ) : (

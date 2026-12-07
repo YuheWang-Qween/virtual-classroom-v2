@@ -307,6 +307,7 @@ export function ExercisePanel({
               theme={theme}
               volumeId={lesson.volumeId}
               lessonId={lesson.lessonId}
+              lessonScopeLabel={lesson.teachingPoint ? "本节" : "本课"}
               selectedId={selectedTextbook?.id}
               sentIds={new Set(sent.flatMap((exercise) => exercise.textbookQuestionId ? [exercise.textbookQuestionId] : []))}
               onSelect={(question) => {

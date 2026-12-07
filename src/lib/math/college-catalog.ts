@@ -1,8 +1,9 @@
 // ============================================================
-// 大学数学专业课内置教材目录（功能清单第 3 项：从内置教材目录中选一整节）
-// 结构：教材 → 章 → 节（§）；每节附小节标题，作为讲解范围交给 AI。
+// 大学数学专业课内置教材目录，可按教材小节、建议知识点或整节试讲。
 // 标 optional 的节为教材中带 * 的选学内容。
 // ============================================================
+
+import type { LessonContext } from "@/lib/math/types";
 
 export interface CollegeSection {
   id: string;
@@ -13,6 +14,7 @@ export interface CollegeSection {
   optional?: boolean;
   /** 小节标题，如「2.1.1 变量分离方程」 */
   subsections: string[];
+  suggestedTopics?: string[];
 }
 
 export interface CollegeChapter {
@@ -29,7 +31,7 @@ export interface CollegeTextbook {
   chapters: CollegeChapter[];
 }
 
-type RawSection = [no: string, title: string, subsections: string[], optional?: boolean];
+type RawSection = [no: string, title: string, points: string[] | { suggestedTopics: string[] }, optional?: boolean];
 
 function buildTextbook(id: string, title: string, label: string, chapters: Array<[string, RawSection[]]>): CollegeTextbook {
   return {
@@ -39,12 +41,13 @@ function buildTextbook(id: string, title: string, label: string, chapters: Array
     chapters: chapters.map(([chapterTitle, sections], ci) => ({
       id: `${id}-c${ci + 1}`,
       title: chapterTitle,
-      sections: sections.map(([no, sectionTitle, subsections, optional], si) => ({
+      sections: sections.map(([no, sectionTitle, points, optional], si) => ({
         id: `${id}-c${ci + 1}-s${si + 1}`,
         no,
         title: sectionTitle,
         optional: optional ?? false,
-        subsections,
+        subsections: Array.isArray(points) ? points : [],
+        suggestedTopics: Array.isArray(points) ? undefined : points.suggestedTopics,
       })),
     })),
   };
@@ -58,12 +61,12 @@ const ODE_4TH = buildTextbook(
   "王高雄等编《常微分方程》第四版 · 高等教育出版社 2020",
   [
     ["第一章 绪论", [
-      ["§1.1", "常微分方程模型", []],
+      ["§1.1", "常微分方程模型", { suggestedTopics: ["用基尔霍夫定律建立电路方程", "单摆运动方程与小角度近似", "人口增长模型与环境容量"] }],
       ["§1.2", "常微分方程基本概念和学习常微分方程的重要性", ["1.2.1 常微分方程基本概念", "1.2.2 学习常微分方程的重要性"]],
     ]],
     ["第二章 一阶微分方程的初等解法", [
       ["§2.1", "变量分离方程与变量变换", ["2.1.1 变量分离方程", "2.1.2 可化为变量分离方程的类型", "2.1.3 应用举例"]],
-      ["§2.2", "线性微分方程与常数变易法", []],
+      ["§2.2", "线性微分方程与常数变易法", { suggestedTopics: ["一阶齐次线性方程的通解", "用常数变易法求非齐次方程的通解", "用变量代换解伯努利方程"] }],
       ["§2.3", "恰当微分方程与积分因子", ["2.3.1 恰当微分方程", "2.3.2 积分因子"]],
       ["§2.4", "一阶隐式微分方程与参数表示", ["2.4.1 可以解出 y（或 x）的方程", "2.4.2 不显含 y（或 x）的方程"]],
     ]],
@@ -96,7 +99,7 @@ const ODE_4TH = buildTextbook(
     ]],
     ["第八章 边值问题", [
       ["§8.1", "边值问题的可解性和待定系数法", ["8.1.1 边值问题的概念和可解性", "8.1.2 待定系数法"]],
-      ["§8.2", "格林函数", []],
+      ["§8.2", "格林函数", { suggestedTopics: ["格林函数的连续性与一阶导数的跳跃", "根据边界条件构造格林函数", "用格林函数表示非齐次边值问题的解"] }],
       ["§8.3", "本征值和本征函数", ["8.3.1 本征值和本征函数", "8.3.2 自伴的本征值问题"]],
     ]],
   ],
@@ -106,4 +109,32 @@ export const COLLEGE_TEXTBOOKS: CollegeTextbook[] = [ODE_4TH];
 
 export function findCollegeTextbook(id: string): CollegeTextbook | undefined {
   return COLLEGE_TEXTBOOKS.find((t) => t.id === id);
+}
+
+export function getCollegeLessonOptions(book: CollegeTextbook, chapter: CollegeChapter, section: CollegeSection): Array<{
+  id: string;
+  label: string;
+  lesson: LessonContext;
+}> {
+  const sectionTitle = `${section.no} ${section.title}`;
+  const base: LessonContext = {
+    scene: "college",
+    collegeEntry: "catalog",
+    volumeId: book.id,
+    lessonId: section.id,
+    volumeLabel: book.label,
+    unitTitle: chapter.title,
+    lessonTitle: sectionTitle,
+    isOptionalSection: section.optional,
+    title: sectionTitle,
+  };
+  const points = section.suggestedTopics ?? section.subsections;
+  return [
+    ...points.map((point, index) => ({
+      id: `${section.id}-p${index + 1}`,
+      label: point,
+      lesson: { ...base, teachingPoint: point, title: point },
+    })),
+    { id: section.id, label: "讲整节", lesson: { ...base, sectionOutline: section.subsections } },
+  ];
 }

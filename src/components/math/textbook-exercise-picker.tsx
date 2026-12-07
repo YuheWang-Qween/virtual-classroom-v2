@@ -11,6 +11,7 @@ interface TextbookExercisePickerProps {
   theme: ThemePreset;
   volumeId: string;
   lessonId: string;
+  lessonScopeLabel: "本课" | "本节";
   selectedId?: string;
   sentIds: Set<string>;
   onSelect: (question: TextbookExercise | null) => void;
@@ -22,7 +23,7 @@ type Scope = "lesson" | "chapter";
 
 const PAGE_SIZE = 8;
 
-export function TextbookExercisePicker({ theme, volumeId, lessonId, selectedId, sentIds, onSelect }: TextbookExercisePickerProps) {
+export function TextbookExercisePicker({ theme, volumeId, lessonId, lessonScopeLabel, selectedId, sentIds, onSelect }: TextbookExercisePickerProps) {
   const pickerId = useId();
   const [list, setList] = useState<ListState>({ status: "loading" });
   const [scope, setScope] = useState<Scope>("lesson");
@@ -97,7 +98,7 @@ export function TextbookExercisePicker({ theme, volumeId, lessonId, selectedId, 
   const byLesson = list.questions.filter((question) => question.lessonId === lessonId);
   const questions = scope === "lesson" ? byLesson : list.questions;
   const scopes = [
-    { id: "lesson", label: "本课", count: byLesson.length },
+    { id: "lesson", label: lessonScopeLabel, count: byLesson.length },
     { id: "chapter", label: "本章", count: list.questions.length },
   ] as const;
 
@@ -118,7 +119,7 @@ export function TextbookExercisePicker({ theme, volumeId, lessonId, selectedId, 
         ))}
       </div>
       {questions.length === 0 && (
-        <p className="py-4 text-center text-xs" style={statusStyle}>{scope === "lesson" ? "本课暂无教材习题。" : "本章暂无教材习题。"}</p>
+        <p className="py-4 text-center text-xs" style={statusStyle}>{scope === "lesson" ? lessonScopeLabel : "本章"}暂无教材习题。</p>
       )}
       {questions.slice(0, visibleCount).map((question) => {
         const selected = selectedId === question.id;
