@@ -1,6 +1,6 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { ExternalLink, Sparkles } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { MathText } from "@/components/math/math-text";
 import { MISSING_EXERCISE_TEXT, textbookExerciseLabel } from "@/lib/math/textbook-exercise-text";
@@ -161,10 +161,19 @@ export function TextbookExercisePicker({ theme, volumeId, lessonId, selectedId, 
                 {question.text ? <MathText text={question.text} className="textbook-stem" /> : MISSING_EXERCISE_TEXT}
               </span>
             </button>
-            {selected && (
-              <div className="space-y-1.5 px-2 pb-2">
-                {question.hasFigure && <p className="text-[11px]" style={statusStyle}>本题涉及图表。若文字条件不足，可在「自备题」中补充后再发。</p>}
-                <div className="text-[11px]" style={{ color: theme.accentColor }}>
+            <div className="space-y-1.5 px-2.5 pb-2">
+              {selected && question.hasFigure && <p className="text-[11px]" style={statusStyle}>本题涉及图表。若文字条件不足，可在「自备题」中补充后再发。</p>}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]" style={{ color: theme.accentColor }}>
+                <a
+                  href={`${volumeUrl}/${encodeURIComponent(question.id)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`查看原图（${label}，在新标签页打开）`}
+                  className="inline-flex items-center gap-1 underline"
+                >
+                  <ExternalLink className="size-3" aria-hidden="true" /> 查看原图
+                </a>
+                {selected && (
                   <button
                     type="button"
                     aria-expanded={answerOpen}
@@ -175,16 +184,16 @@ export function TextbookExercisePicker({ theme, volumeId, lessonId, selectedId, 
                     <Sparkles className="size-3" aria-hidden="true" />
                     {answerLabel}
                   </button>
-                </div>
-                {answerOpen && answer?.status === "error" && <p role="alert" className="text-[11px]" style={{ color: "#DC2626" }}>{answer.message}</p>}
-                {answerOpen && answer?.status === "ready" && (
-                  <div className="space-y-1 border-t pt-1.5 text-xs" style={{ borderColor: theme.inputBorder, color: theme.bodyText }}>
-                    <p className="text-[10px]" style={statusStyle}>AI 生成，仅供参考。</p>
-                    <div className="overflow-x-auto"><MathText text={answer.answer} /></div>
-                  </div>
                 )}
               </div>
-            )}
+              {selected && answerOpen && answer?.status === "error" && <p role="alert" className="text-[11px]" style={{ color: "#DC2626" }}>{answer.message}</p>}
+              {selected && answerOpen && answer?.status === "ready" && (
+                <div className="space-y-1 border-t pt-1.5 text-xs" style={{ borderColor: theme.inputBorder, color: theme.bodyText }}>
+                  <p className="text-[10px]" style={statusStyle}>AI 生成，仅供参考。</p>
+                  <div className="overflow-x-auto"><MathText text={answer.answer} /></div>
+                </div>
+              )}
+            </div>
           </div>
         );
       })}

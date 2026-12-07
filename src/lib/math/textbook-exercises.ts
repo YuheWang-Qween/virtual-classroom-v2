@@ -42,3 +42,9 @@ export async function readTextbookExercise(volumeId: string, questionId: string)
   const questions = await readTextbookExercises(volumeId);
   return questions?.find((question) => question.id === questionId) ?? null;
 }
+
+export async function readTextbookExerciseImage(volumeId: string, questionId: string): Promise<Buffer | null> {
+  const question = await readTextbookExercise(volumeId, questionId);
+  if (!question) return null;
+  return readOptionalFile(path.join(QUESTION_BANK_DIR, "img", volumeId, `${question.id}.webp`));
+}

@@ -3,7 +3,7 @@ import { requireSession } from "@/lib/require-session";
 import { findCollegeTextbook } from "@/lib/math/college-catalog";
 import { createLLMClient, invokeText, LATEX_RULES, asString } from "@/lib/math/llm";
 import { formatTextbookExercise, MISSING_EXERCISE_TEXT } from "@/lib/math/textbook-exercise-text";
-import { readTextbookExercise } from "@/lib/math/textbook-exercises";
+import { readTextbookExercise, readTextbookExerciseImage } from "@/lib/math/textbook-exercises";
 
 export const runtime = "nodejs";
 
@@ -15,6 +15,23 @@ function answerPrompt(volumeId: string): string {
 - 只使用题文给出的条件。若公式、图形或表格的必要条件缺失，指出还需要什么，不要猜测。
 - 行内公式使用 \\( ... \\)，独立公式使用 \\[ ... \\]。不要使用代码块。
 ${LATEX_RULES}`;
+}
+
+export async function GET(req: NextRequest, { params }: RouteContext): Promise<Response> {
+  const unauthorized = await requireSession(req);
+  if (unauthorized) return unauthorized;
+
+  const { volumeId, questionId } = await params;
+  const image = await readTextbookExerciseImage(volumeId, questionId);
+  if (!image) return Response.json({ error: "未找到教材题图" }, { status: 404 });
+
+  return new Response(new Uint8Array(image), {
+    headers: {
+      "Content-Type": "image/webp",
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 export async function POST(req: NextRequest, { params }: RouteContext) {

@@ -6,7 +6,7 @@ import { NextRequest } from "next/server";
 import { renderLatex, splitMath } from "@/components/math/math-text";
 import { POST as chat } from "@/app/api/chat/route";
 import { GET as list } from "@/app/api/question-bank/[volumeId]/route";
-import { POST as answer } from "@/app/api/question-bank/[volumeId]/[questionId]/route";
+import { GET as originalImage, POST as answer } from "@/app/api/question-bank/[volumeId]/[questionId]/route";
 import { SUPABASE_AUTH_COOKIE_NAME } from "@/lib/supabase-cookie-config";
 import { getTextbookExerciseCatalog, readTextbookExercises } from "@/lib/math/textbook-exercises";
 import { formatTextbookExercise, normalizeExtractedTextbookExerciseText } from "@/lib/math/textbook-exercise-text";
@@ -71,8 +71,9 @@ beforeEach((context) => {
   });
 });
 
-test("requires login to read textbook exercises or request answers", async () => {
+test("requires login to read textbook exercises, view original images or request answers", async () => {
   assert.equal((await list(request("/api/question-bank/j7a?lessonId=j7a-u1-l1", false), volumeParams("j7a"))).status, 401);
+  assert.equal((await originalImage(request(questionUrl, false), questionParams())).status, 401);
   assert.equal((await answer(request(questionUrl, false, "POST"), questionParams())).status, 401);
 });
 
@@ -93,12 +94,14 @@ test("limits lists to the selected chapter in all textbook volumes", async () =>
   assert.equal((await list(request("/api/question-bank/unknown"), volumeParams("unknown"))).status, 404);
 });
 
-test("every indexed exercise has a valid lesson, a unique ID and a text prompt", async () => {
+test("every indexed exercise has a valid lesson, a unique ID, a text prompt and an original crop", async () => {
   for (const [volumeId, volume] of Object.entries(TEXTBOOK_FILES)) {
     const questions = await readTextbookExercises(volumeId);
     assert.ok(questions?.length, `${volumeId}: missing index`);
+    const images = new Set(await fileSystem.readdir(`content/question-bank/img/${volumeId}`));
     questions.forEach((question, index) => {
       assert.equal(question.id, `${volumeId}-${String(index + 1).padStart(4, "0")}`);
+      assert.ok(images.has(`${question.id}.webp`), `${question.id}: missing original crop`);
       assert.ok(question.lessonId && Object.hasOwn(volume.pages, question.lessonId), question.id);
       assert.ok(Number.isInteger(question.page) && question.page >= volume.pages[question.lessonId], question.id);
       assert.ok(question.text.trim(), question.id);
@@ -172,8 +175,22 @@ test("keeps grouping, fractional exponents, data columns and continuation questi
   assert.match(text.get("ode4-0018") ?? "", /（16）.*\\int_0\^x/u);
 });
 
+test("opens the original question crop in each textbook volume", async () => {
+  for (const volumeId of Object.keys(TEXTBOOK_FILES)) {
+    const questionId = `${volumeId}-0001`;
+    const response = await originalImage(request(`/api/question-bank/${volumeId}/${questionId}`), questionParams(volumeId, questionId));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("content-type"), "image/webp");
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
+    assert.deepEqual(bytes, await fileSystem.readFile(`content/question-bank/img/${volumeId}/${questionId}.webp`));
+  }
+});
+
 test("rejects unknown, cross-volume and malformed question IDs", async () => {
   for (const params of [questionParams("s1a", QUESTION), questionParams("j7a", "j7a-9999"), questionParams("j7a", "../j7a")]) {
+    assert.equal((await originalImage(request(questionUrl), params)).status, 404);
     assert.equal((await answer(request(questionUrl, true, "POST"), params)).status, 404);
   }
 });
