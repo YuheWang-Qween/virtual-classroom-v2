@@ -29,6 +29,7 @@ export interface LessonContext {
   /** 大学：自行输入的知识点，如「极限」 */
   topic?: string;
   teachingPoint?: string;
+  parentTeachingPoint?: string;
   /** 大学：讲整节时使用的教材小节目录 */
   sectionOutline?: string[];
   /** 大学：所选节是否为教材标 * 的选学内容 */

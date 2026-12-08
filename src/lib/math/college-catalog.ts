@@ -111,6 +111,19 @@ export function findCollegeTextbook(id: string): CollegeTextbook | undefined {
   return COLLEGE_TEXTBOOKS.find((t) => t.id === id);
 }
 
+export interface CollegeSubdivision {
+  enabled: boolean;
+  points: Array<{ id: number; text: string }>;
+  selectedId: number;
+}
+
+export function resolveCollegeLesson(lesson: LessonContext | undefined, subdivision?: CollegeSubdivision): LessonContext | undefined {
+  if (!lesson?.teachingPoint || !subdivision?.enabled) return lesson;
+  const teachingPoint = subdivision.points.find((point) => point.id === subdivision.selectedId)?.text.trim();
+  if (!teachingPoint) return undefined;
+  return { ...lesson, parentTeachingPoint: lesson.teachingPoint, teachingPoint, title: teachingPoint };
+}
+
 export function getCollegeLessonOptions(book: CollegeTextbook, chapter: CollegeChapter, section: CollegeSection): Array<{
   id: string;
   label: string;

@@ -32,8 +32,9 @@ import {
 } from "@/lib/math/curriculum";
 import { SCENES } from "@/lib/math/scenes";
 import { checkTeachingGoal, GOAL_EXAMPLES } from "@/lib/math/text-check";
-import { COLLEGE_TEXTBOOKS, findCollegeTextbook, getCollegeLessonOptions } from "@/lib/math/college-catalog";
+import { COLLEGE_TEXTBOOKS, findCollegeTextbook, getCollegeLessonOptions, resolveCollegeLesson, type CollegeSubdivision } from "@/lib/math/college-catalog";
 import type { LessonContext, SceneId } from "@/lib/math/types";
+import { CollegeSubdivisionEditor } from "@/components/math/college-subdivision-editor";
 import { SceneIcon } from "@/components/math/scene-icon";
 import { PAPER, PaperSteps } from "@/components/math/paper";
 import { getTextbookLink } from "@/lib/math/textbook-pages";
@@ -41,6 +42,7 @@ import { appendMaterial, MATERIAL_ACCEPT, MATERIAL_CHAR_LIMIT, MATERIAL_FILE_MB 
 import { readLessonMaterial } from "@/lib/math/read-lesson-material";
 
 const TOPIC_EXAMPLES = ["极限", "导数的定义", "一致连续", "线性无关", "特征值与特征向量", "条件概率"];
+const EMPTY_SUBDIVISION: CollegeSubdivision = { enabled: false, selectedId: 1, points: [{ id: 1, text: "" }] };
 
 const ENTRY_COVERS = {
   middle: [
@@ -75,6 +77,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const [chapterId, setChapterId] = useState<string>("");
   const [sectionId, setSectionId] = useState<string>("");
   const [scopeId, setScopeId] = useState("");
+  const [subdivisions, setSubdivisions] = useState<Record<string, CollegeSubdivision>>({});
   // ---- 通用 ----
   const [material, setMaterial] = useState<{ text: string; feedback: string[] }>({ text: "", feedback: [] });
   const notes = material.text;
@@ -102,7 +105,10 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const chapter = book?.chapters.find((c) => c.id === chapterId);
   const section = chapter?.sections.find((s) => s.id === sectionId);
   const scopeOptions = book && chapter && section ? getCollegeLessonOptions(book, chapter, section) : [];
-  const catalogLesson = scopeOptions.find((option) => option.id === scopeId)?.lesson;
+  const selectedScope = scopeOptions.find((option) => option.id === scopeId);
+  const subdivision = subdivisions[scopeId] ?? EMPTY_SUBDIVISION;
+  const catalogLesson = resolveCollegeLesson(selectedScope?.lesson, subdivision);
+  const missingCatalogContent = subdivision.enabled ? "请填写选中的细分知识点" : "请选择试讲范围";
 
   const contentReady =
     scene === "middle"
@@ -118,7 +124,10 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
         : []
       : collegeEntry === "catalog"
         ? book && chapter && section && catalogLesson
-          ? [book.title, chapter.title, `${section.optional ? "*" : ""}${section.no} ${section.title}`, catalogLesson.teachingPoint ?? "讲整节"]
+          ? [
+              book.title, chapter.title, `${section.optional ? "*" : ""}${section.no} ${section.title}`,
+              catalogLesson.parentTeachingPoint, catalogLesson.teachingPoint ?? "讲整节",
+            ].filter((label) => label !== undefined)
           : []
         : topic.trim()
           ? ["自拟知识点", topic.trim()]
@@ -423,7 +432,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
               <StepTitle
                 theme={theme}
                 title="选择讲解内容"
-                hint={collegeEntry === "catalog" ? "选定章节后，选择一个试讲知识点，也可以讲整节。" : "输入一个想讲的知识点"}
+                hint={collegeEntry === "catalog" ? "可以讲整节，也可以选一个知识点直接试讲或继续细分。" : "输入一个想讲的知识点"}
               />
               <Segmented
                 theme={theme}
@@ -497,6 +506,14 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                     onSelect={setScopeId}
                   />
                 </ThreeColumns>
+                {selectedScope?.lesson.teachingPoint && (
+                  <CollegeSubdivisionEditor
+                    theme={theme}
+                    parentPoint={selectedScope.lesson.teachingPoint}
+                    subdivision={subdivision}
+                    onChange={(next) => setSubdivisions((current) => ({ ...current, [scopeId]: next }))}
+                  />
+                )}
                 {book && (
                   <p className="text-[11px] leading-snug" style={{ color: theme.mutedText }}>
                     {book.label}{section?.optional ? " · 本节为教材标 * 的选学内容" : ""}
@@ -714,7 +731,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
               ? scene === "middle"
                 ? "请先选择课时"
                 : collegeEntry === "catalog"
-                  ? "请选择试讲范围"
+                  ? missingCatalogContent
                   : "请先输入知识点"
               : "下一步"}
           </button>

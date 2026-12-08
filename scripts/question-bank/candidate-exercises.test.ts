@@ -5,7 +5,7 @@ import { AuthClient } from "@supabase/supabase-js";
 import { LLMClient, type Message } from "coze-coding-dev-sdk";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/lesson-plan/route";
-import { findCollegeTextbook, getCollegeLessonOptions } from "@/lib/math/college-catalog";
+import { findCollegeTextbook, getCollegeLessonOptions, resolveCollegeLesson } from "@/lib/math/college-catalog";
 import { readLessonPlan } from "@/lib/math/lesson-plan-stream";
 import { describeLessonScope } from "@/lib/math/scenes";
 import { getTextbookLink } from "@/lib/math/textbook-pages";
@@ -77,22 +77,48 @@ test("every ODE section offers individual teaching points and its original whole
   }
 });
 
-test("sibling teaching points with the same section ID get separate prompts and cached exercises", async (context) => {
+test("students can keep a catalog scope or use just their selected subdivision without losing the textbook section", () => {
+  const book = findCollegeTextbook("ode4");
+  assert.ok(book);
+  const draft = { enabled: true, selectedId: 2, points: [{ id: 1, text: "另一个细分点" }, { id: 2, text: "  本次讲解的细分点  " }] };
+  for (const section of book.chapters[0].sections) {
+    const options = getCollegeLessonOptions(book, book.chapters[0], section);
+    const parent = options[0].lesson;
+    const whole = options[options.length - 1].lesson;
+    assert.equal(resolveCollegeLesson(parent, { ...draft, enabled: false }), parent);
+    assert.equal(resolveCollegeLesson(whole, draft), whole);
+    assert.equal(resolveCollegeLesson(parent, { ...draft, points: [{ id: 2, text: "  " }] }), undefined);
+    const refined = resolveCollegeLesson(parent, draft);
+    assert.ok(refined);
+    assert.deepEqual(refined, { ...parent, parentTeachingPoint: parent.teachingPoint, teachingPoint: "本次讲解的细分点", title: "本次讲解的细分点" });
+    assert.ok(describeLessonScope(refined).includes(`所属教材知识点「${parent.teachingPoint}」`));
+    assert.ok(!describeLessonScope(refined).includes("另一个细分点"));
+  }
+});
+
+test("sibling and student-defined teaching points with the same section ID get separate prompts and cached exercises", async (context) => {
   const book = findCollegeTextbook("ode4");
   assert.ok(book);
   const chapter = book.chapters[1];
   const [first, second] = getCollegeLessonOptions(book, chapter, chapter.sections[0]);
+  const subdivisions = { enabled: true, selectedId: 1, points: [{ id: 1, text: "常数解的检验" }, { id: 2, text: "分离后两端的积分" }] };
+  const lessons = [first.lesson, second.lesson,
+    resolveCollegeLesson(first.lesson, subdivisions),
+    resolveCollegeLesson(first.lesson, { ...subdivisions, selectedId: 2 }),
+    resolveCollegeLesson(second.lesson, subdivisions),
+  ];
   mockOutput(context, async (messages) => {
     const scope = String(messages[0].content);
-    const active = [first, second].filter((point) => scope.includes(`只试讲「${point.label}」`));
-    assert.equal(active.length, 1);
-    return output(stems(active[0].label));
+    const active = lessons.find((lesson) => lesson && scope.includes(describeLessonScope(lesson)));
+    assert.ok(active);
+    return output(stems([active.parentTeachingPoint, active.title].filter(Boolean).join(" / ")));
   });
-  for (const point of [first, second]) {
-    const { blueprint, cached } = await batchFrom(await requestBatch(point.lesson));
+  for (const lesson of lessons) {
+    assert.ok(lesson);
+    const { blueprint, cached } = await batchFrom(await requestBatch(lesson));
     assert.equal(cached, false);
-    assert.deepEqual(blueprint.exercises.map((exercise) => exercise.text), stems(point.label));
-    assert.ok((await batchFrom(await requestBatch(point.lesson))).cached);
+    assert.deepEqual(blueprint.exercises.map((exercise) => exercise.text), stems([lesson.parentTeachingPoint, lesson.title].filter(Boolean).join(" / ")));
+    assert.ok((await batchFrom(await requestBatch(lesson))).cached);
     await setImmediate();
   }
 });

@@ -97,6 +97,7 @@ export function describeLessonScope(lesson: LessonContext): string {
       `节：${lesson.lessonTitle ?? lesson.title}${lesson.isOptionalSection ? "（教材标 * 的选学内容）" : ""}`,
     );
     if (lesson.teachingPoint) {
+      if (lesson.parentTeachingPoint) lines.push(`所属教材知识点「${lesson.parentTeachingPoint}」`);
       lines.push(`本次只试讲「${lesson.teachingPoint}」。备课、出题、追问和评价都围绕这一知识点。`);
     } else if (lesson.sectionOutline?.length) {
       lines.push(`本节小节（讲解范围以此为准）：${lesson.sectionOutline.join("；")}`);
