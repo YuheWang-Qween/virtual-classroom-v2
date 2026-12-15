@@ -111,16 +111,21 @@ function SplashScreen({ onComplete, theme }: { onComplete: () => void; theme: Th
                     className="w-9 h-9 md:w-11 md:h-11"
                     style={{ filter: "drop-shadow(0 2px 10px rgba(20,12,8,0.5))" }}
                 />
-                <div className="flex flex-col">
+                <div className="flex flex-col relative">
+                    <div
+                        aria-hidden
+                        className="absolute -inset-x-4 -inset-y-2.5 rounded-2xl pointer-events-none"
+                        style={{ background: theme.splashTitleGlow, animation: "fadeInUp 0.8s ease-out 0.1s forwards", opacity: 0 }}
+                    />
                     <span
-                        className="text-sm md:text-base font-semibold leading-tight"
-                        style={{ color: theme.onBgTitle, textShadow: `0 1px 6px ${theme.onBgShadow}` }}
+                        className="relative text-sm md:text-base font-semibold leading-tight"
+                        style={{ color: theme.onBgTitle, textShadow: `0 1px 6px ${theme.onBgShadow}, 0 0 16px ${theme.onBgShadow}` }}
                     >
                         唐山师范学院
                     </span>
                     <span
-                        className="text-[9px] md:text-[10px] tracking-[0.08em] leading-tight"
-                        style={{ color: theme.onBgSub, textShadow: `0 1px 4px ${theme.onBgShadow}` }}
+                        className="relative text-[9px] md:text-[10px] tracking-[0.08em] leading-tight"
+                        style={{ color: theme.onBgSub, textShadow: `0 1px 4px ${theme.onBgShadow}, 0 0 12px ${theme.onBgShadow}` }}
                     >
                         TANGSHAN NORMAL UNIVERSITY
                     </span>
@@ -128,23 +133,29 @@ function SplashScreen({ onComplete, theme }: { onComplete: () => void; theme: Th
             </div>
 
             <div className="relative z-10 flex flex-col items-center" style={{ paddingTop: "24vh" }}>
-                <div className="flex flex-col items-center gap-3 px-4 text-center">
+                <div className="relative flex flex-col items-center gap-3 px-4 text-center">
+                    {/* 标题区椭圆柔光垫：仅垫住文字区域，非全屏遮罩，保证深色文字在复杂照片纹理上可读 */}
                     <div
-                        className="text-3xl sm:text-4xl md:text-5xl font-serif font-bold select-none"
+                        aria-hidden
+                        className="absolute -inset-x-24 -inset-y-14 pointer-events-none"
+                        style={{ background: theme.splashTitleGlow, animation: "fadeInUp 0.8s ease-out forwards", opacity: 0 }}
+                    />
+                    <div
+                        className="relative text-3xl sm:text-4xl md:text-5xl font-serif font-bold select-none"
                         style={{
                             animation: "fadeInUp 0.8s ease-out forwards",
                             color: theme.onBgTitle,
-                            textShadow: `0 2px 14px ${theme.onBgShadow}, 0 0 46px ${theme.onBgShadow}`,
+                            textShadow: `0 2px 14px ${theme.onBgShadow}, 0 0 46px ${theme.onBgShadow}, 0 0 90px ${theme.onBgShadow}`,
                         }}
                     >
                         {COURSE_TITLE}
                     </div>
                     <div
-                        className="text-sm md:text-base tracking-[0.06em] select-none"
+                        className="relative text-sm md:text-base tracking-[0.06em] select-none"
                         style={{
                             animation: "fadeInUp 0.8s ease-out 0.2s both",
                             color: theme.onBgSub,
-                            textShadow: `0 1px 8px ${theme.onBgShadow}`,
+                            textShadow: `0 1px 8px ${theme.onBgShadow}, 0 0 18px ${theme.onBgShadow}, 0 0 36px ${theme.onBgShadow}`,
                         }}
                     >
                         {COURSE_SUBTITLE}
@@ -187,8 +198,8 @@ function SplashScreen({ onComplete, theme }: { onComplete: () => void; theme: Th
             </div>
 
             <div
-                className="absolute bottom-8 text-[11px] tracking-wide select-none"
-                style={{ animation: "fadeInUp 0.8s ease-out 0.5s forwards, opacity: 0", color: theme.onBgSub, textShadow: `0 1px 6px ${theme.onBgShadow}` }}
+                className="absolute bottom-8 text-[11px] tracking-wide select-none relative"
+                style={{ animation: "fadeInUp 0.8s ease-out 0.5s forwards, opacity: 0", color: theme.onBgSub, textShadow: `0 1px 6px ${theme.onBgShadow}, 0 0 14px ${theme.onBgShadow}, 0 0 28px ${theme.onBgShadow}` }}
             >
                 唐山师范学院 · AI教学模拟平台
             </div>

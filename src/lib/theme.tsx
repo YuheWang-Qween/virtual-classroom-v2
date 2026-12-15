@@ -19,6 +19,8 @@ export interface ThemePreset {
     onBgShadow: string;
     /** 启动页底部局部渐变（仅压暗下部控件区，保证进度条/按钮可读） */
     splashBottomGradient: string;
+    /** 启动页标题/校名文字区的椭圆柔光垫（局部垫底，非全屏遮罩，保证深色文字在复杂照片纹理上可读） */
+    splashTitleGlow: string;
     bodyBg: string;
     cardBg: string;
     cardBorder: string;
@@ -61,6 +63,7 @@ export const THEME_PRESETS: ThemePreset[] = [
         onBgSub: "rgba(74,42,28,0.78)",
         onBgShadow: "rgba(255,255,255,0.9)",
         splashBottomGradient: "linear-gradient(to top, rgba(252,246,242,0.92) 0%, rgba(252,246,242,0.5) 45%, transparent 100%)",
+        splashTitleGlow: "radial-gradient(ellipse 60% 62% at 50% 50%, rgba(253,248,244,0.85) 0%, rgba(253,248,244,0.6) 42%, rgba(253,248,244,0) 76%)",
         bodyBg: "#faf6f2",
         cardBg: "rgba(249,251,253,0.96)",
         cardBorder: "rgba(148,163,184,0.18)",
@@ -101,6 +104,7 @@ export const THEME_PRESETS: ThemePreset[] = [
         onBgSub: "rgba(51,55,42,0.78)",
         onBgShadow: "rgba(255,255,255,0.92)",
         splashBottomGradient: "linear-gradient(to top, rgba(248,246,242,0.92) 0%, rgba(248,246,242,0.5) 45%, transparent 100%)",
+        splashTitleGlow: "radial-gradient(ellipse 60% 62% at 50% 50%, rgba(250,248,244,0.85) 0%, rgba(250,248,244,0.6) 42%, rgba(250,248,244,0) 76%)",
         bodyBg: "#f8f6f2",
         cardBg: "rgba(249,251,253,0.96)",
         cardBorder: "rgba(148,163,184,0.18)",
@@ -141,6 +145,7 @@ export const THEME_PRESETS: ThemePreset[] = [
         onBgSub: "rgba(58,35,24,0.78)",
         onBgShadow: "rgba(255,255,255,0.88)",
         splashBottomGradient: "linear-gradient(to top, rgba(30,18,12,0.82) 0%, rgba(30,18,12,0.4) 45%, transparent 100%)",
+        splashTitleGlow: "radial-gradient(ellipse 60% 62% at 50% 50%, rgba(255,243,232,0.78) 0%, rgba(255,243,232,0.52) 42%, rgba(255,243,232,0) 76%)",
         bodyBg: "#f9f4f0",
         cardBg: "rgba(249,251,253,0.96)",
         cardBorder: "rgba(190,150,130,0.12)",
