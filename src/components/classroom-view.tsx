@@ -205,6 +205,11 @@ export default function ClassroomView({
   // 当前正在播放 TTS 的学生（驱动发言指示器显示真实发言人）
   const [speakingStudentId, setSpeakingStudentId] = useState<string | null>(null);
 
+  // ASR 连续识别失败提示（帮助"说话不显示转写"的用户定位麦克风问题）
+  const consecutiveAsrFailRef = useRef(0);
+  const asrNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [asrNotice, setAsrNotice] = useState<string | null>(null);
+
   // ══════════════════════════════════════════════════
   // V5 链路锁：统一控制VAD暂停的全流程
   // ══════════════════════════════════════════════════
@@ -439,8 +444,8 @@ export default function ClassroomView({
   /** 最小录音时长：800ms（低于此值ASR识别率极低） */
   const MIN_RECORDING_DURATION_MS = 800;
 
-  /** 有效人声占比阈值：低于此值认为是环境噪声误触发 */
-  const MIN_VOICE_RATIO = 0.25;
+  /** 有效人声占比阈值：低于此值认为是环境噪声误触发（0.25→0.18：轻声说话间隙帧多，避免整段被误判丢弃） */
+  const MIN_VOICE_RATIO = 0.18;
 
   /**
    * WebM/Opus → WAV 转换器（PCM 16bit, 16kHz, mono）
@@ -566,12 +571,20 @@ export default function ClassroomView({
         console.log(`[ASR] ❌ 识别无结果 | ${JSON.stringify(data).slice(0, 100)}`);
         recorderStateRef.current = 'IDLE';
         vadLockedRef.current = false;
+        consecutiveAsrFailRef.current += 1;
+        if (consecutiveAsrFailRef.current >= 2) {
+          setAsrNotice("刚才这段没听清，请靠近麦克风或调高音量后再试");
+          if (asrNoticeTimerRef.current) clearTimeout(asrNoticeTimerRef.current);
+          asrNoticeTimerRef.current = setTimeout(() => setAsrNotice(null), 5000);
+        }
         console.log('[VAD] 🔓 ASR无结果，立即恢复监听');
         return false;
       }
 
       const recognizedText = data.text.trim();
       console.log(`[ASR] ✅ 识别成功 | "${recognizedText.slice(0, 50)}${recognizedText.length > 50 ? '...' : ''}"`);
+      consecutiveAsrFailRef.current = 0;
+      setAsrNotice(null);
 
       // 步骤5：触发聊天（异步，由page.tsx处理Chat→TTS全流程）
       // 注意：此处不解锁！解锁权交给后续TTS的onended回调
@@ -754,7 +767,10 @@ export default function ClassroomView({
         if (vadState === 'IDLE' || vadState === 'DETECTING') {
           noiseFloor = noiseFloor * 0.95 + vol * 0.05; // EMA平滑
         }
-        const dynamicThreshold = Math.max(BASE_VOICE_THRESHOLD, noiseFloor * 3);
+        // 动态阈值：底噪越高要求越高，但系数从3.0放缓至1.8+0.4，上限30防噪音环境疯狂误触发
+      // （轻声用户场景：底噪vol≈3时旧公式阈值9会盖过人声vol≈5，导致VAD永不触发、转写不显示；
+      //   误触发代价低——ASR无结果会立即解锁，漏触发代价高——用户语音完全无法上板书）
+      const dynamicThreshold = Math.min(Math.max(BASE_VOICE_THRESHOLD, noiseFloor * 1.8 + 0.4), 30);
         const isVoice = vol > dynamicThreshold;
 
         // ★ 录音期间统计有效人声占比
@@ -880,6 +896,10 @@ export default function ClassroomView({
     vadLockedRef.current = false;
     activeTtsCountRef.current = 0;
     recorderStateRef.current = 'IDLE';
+    if (asrNoticeTimerRef.current) {
+      clearTimeout(asrNoticeTimerRef.current);
+      asrNoticeTimerRef.current = null;
+    }
   }, []);
 
   // 课堂阶段启动/停止录音，文字模式不监听语音
@@ -1018,6 +1038,12 @@ export default function ClassroomView({
               </span>
             )}
           </Button>
+          )}
+
+          {asrNotice && (
+            <p className="text-center text-xs text-amber-200 bg-black/45 rounded-lg px-3 py-1.5 mt-2 mx-auto w-fit max-w-[90%]">
+              {asrNotice}
+            </p>
           )}
 
           <p className="text-center text-xs text-white/60 mt-2">
