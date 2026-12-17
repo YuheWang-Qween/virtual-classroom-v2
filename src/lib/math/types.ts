@@ -94,17 +94,6 @@ export type BoardBlock =
   | { type: "text"; text: string }
   | { type: "math"; latex: string };
 
-export interface BoardEntry {
-  id: string;
-  /** 关联的讲授消息 id */
-  messageId: string;
-  timestamp: number;
-  /** 讲授者原话（ASR / 文字） */
-  raw: string;
-  /** 整理后的板书段；为空表示仍在整理，先显示原话 */
-  blocks: BoardBlock[] | null;
-}
-
 /** 虚拟学生举手 / 疑问状态（功能清单第 10 项） */
 export type HandKind = "question" | "confused" | "idea" | "try";
 

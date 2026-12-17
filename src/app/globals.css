@@ -143,15 +143,6 @@
     display: none;
 }
 
-/* 板书公式左对齐（KaTeX display 默认居中） */
-.board-math .katex-display {
-  margin: 0.15em 0;
-  text-align: left;
-}
-.board-math .katex-display > .katex {
-  text-align: left;
-}
-
 .textbook-stem .katex {
   display: inline-block;
   white-space: nowrap;
@@ -169,11 +160,6 @@
                     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: var(--grid-size) var(--grid-size);
   background-position: center;
-}
-
-.math-grid.board-grid {
-  --grid-line: rgba(241, 245, 238, .055);
-  --grid-size: 20px;
 }
 
 .math-step-axis::before, .math-step-axis::after {

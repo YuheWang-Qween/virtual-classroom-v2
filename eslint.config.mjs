@@ -48,6 +48,9 @@ const eslintConfig = defineConfig([
     'scripts/**/*.js',
     // Vendored minified assets (pdf.js worker):
     'public/pdf.worker.min.mjs',
+    'public/classroom-presentation.worker.js',
+    'public/classroom-word-presentation.worker.js',
+    'public/pdf-assets/**',
   ]),
 ]);
 

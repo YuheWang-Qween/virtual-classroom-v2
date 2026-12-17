@@ -91,8 +91,8 @@
 | 4 课标原文接入 | `lib/math/standards/`：初中第四学段课标原文（核心素养、目标、四领域内容要求/学业要求/教学提示、学业质量、教学建议、评价建议、附录2 行为动词分类）与高中必修/选择性必修课标原文（学科核心素养、目标要求、九个主题、学业质量、教学与评价建议、附录1 素养水平划分；必修按水平一、选择性必修按水平二设定目标），按章名匹配领域/主题后注入课时蓝图、带教导师、下课复盘提示词；可读版见 `docs/初中数学课标_2022年版2025年修订_第四学段.md`、`docs/高中数学课标_2017年版2025年修订_必修与选择性必修.md` |
 | 3 大学两种入口 | `components/math/lesson-setup.tsx` 与 `lib/math/college-catalog.ts` 支持从《常微分方程》第四版的 8 章 26 节中选择教材小节、建议知识点或整节，也可自拟知识点。选中小节或建议知识点后，学生可自行细分并选一项试讲。目录见 `docs/大学数学教材目录.md` |
 | 5/17 育人目标、选题用意必填 | `lib/math/text-check.ts`（只拦无意义占位，判断标准待细化） |
-| 6 三栏界面 | `virtual-classroom.tsx`：左 `teacher-panel.tsx`、中 `classroom-view.tsx`、右 `board-panel.tsx` + `exercise-panel.tsx` |
-| 7/8 同步板书与公式 | `api/board` 把每句讲授整理成文字 + LaTeX 推导步，KaTeX 渲染（`components/math/math-text.tsx`）；口述公式准确率待单独验收 |
+| 6 三栏界面 | `virtual-classroom.tsx`：左 `teacher-panel.tsx`、中 `classroom-view.tsx`、右 `presentation-panel.tsx` + `exercise-panel.tsx` |
+| 7/8 试讲课件 | 原语音板书区域改为展示本人的 PPT/PPTX、Word（DOC/DOCX）或 PDF。PowerPoint 在本地 worker 放映，Word 在本地分页为 PDF，PDF 原页按需渲染；不上传课件。语音仍用于对话与复盘，课堂不再调用 `api/board`。 |
 | 9 独讲提醒 | `lib/math/mentor-config.ts`（默认 90 秒，试用后调整）+ chat 返回的 mentor 提示；只提示不打断 |
 | 10/11 举手与点击点名 | `api/chat` 返回 `hand_raise`；座次表点举手学生→说出疑问，点未举手学生→`trigger: call_on` |
 | 12/13/19/20/21 理解检查与追问 | `api/chat` 三种触发：`lecture`（默认安静，讲完片段才举手）/`call_on`/`exercise`；场景规则见 `getSceneInteractionRules` |

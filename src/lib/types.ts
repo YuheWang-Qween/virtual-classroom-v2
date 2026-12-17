@@ -1,7 +1,6 @@
 // 共享类型定义，避免循环依赖
 import type { Subject } from "@/lib/subjects";
 import type {
-  BoardEntry,
   LessonBlueprint,
   LessonContext,
   MentorAlert,
@@ -73,7 +72,6 @@ export interface ClassSession {
   blueprintStatus: BlueprintStatus;
   blueprintError?: string;
   seenBankIds: string[];
-  board: BoardEntry[];
   exercises: SentExercise[];
   /** 已发出的备选题 id */
   sentBankIds: string[];

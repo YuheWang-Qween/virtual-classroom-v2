@@ -4,7 +4,7 @@ import ReactDOM from "react-dom";
 import { PanelLeftOpen, X } from "lucide-react";
 import { LessonSetup } from "@/components/math/lesson-setup";
 import { PaperCard, PaperHeader, PaperSteps, PAPER, toPaperTheme } from "@/components/math/paper";
-import { BoardPanel } from "@/components/math/board-panel";
+import { PresentationPanel } from "@/components/math/presentation-panel";
 import { ExercisePanel, type ExerciseDraft } from "@/components/math/exercise-panel";
 import { COURSE_SUBTITLE, COURSE_TITLE } from "@/lib/math/course-identity";
 import { SCENES, describeLesson } from "@/lib/math/scenes";
@@ -39,7 +39,6 @@ function createEmptySession(): ClassSession {
         blueprint: null,
         blueprintStatus: "idle",
         seenBankIds: [],
-        board: [],
         exercises: [],
         sentBankIds: [],
         hands: [],
@@ -1191,37 +1190,6 @@ export default function HomePage({ user }: VirtualClassroomProps) {
     }, [isEndingClass]);
 
     // ============================================================
-    // 同步板书：讲授者说完一句 → 先显示原话 → 整理成文字 + 公式后替换
-    // ============================================================
-    const addBoardEntry = useCallback(async (messageId: string, raw: string) => {
-        const entryId = newId("board");
-        const snapshot = sessionRef.current;
-        const recent = snapshot.board.slice(-4).map(e =>
-            e.blocks ? e.blocks.map(b => b.type === "math" ? b.latex : b.text).join(" ") : e.raw
-        );
-        setSession(prev => ({
-            ...prev,
-            board: [...prev.board, { id: entryId, messageId, timestamp: Date.now(), raw, blocks: null }],
-        }));
-        let blocks: ClassSession["board"][number]["blocks"] = [{ type: "text", text: raw }];
-        try {
-            const res = await fetch("/api/board", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ utterance: raw, recent, topic: snapshot.lesson?.title }),
-            });
-            const data = await res.json();
-            if (Array.isArray(data.blocks)) blocks = data.blocks;
-        } catch (err) {
-            console.error("[板书] 整理失败，保留原话:", err);
-        }
-        setSession(prev => ({
-            ...prev,
-            board: prev.board.map(e => e.id === entryId ? { ...e, blocks } : e),
-        }));
-    }, []);
-
-    // ============================================================
     // 请虚拟学生回应：lecture（讲课）/ call_on（座次表点名）/ exercise（发题）
     // ============================================================
     const requestStudents = useCallback(async (opts: {
@@ -1231,7 +1199,6 @@ export default function HomePage({ user }: VirtualClassroomProps) {
         exercise?: ExercisePrompt;
     }) => {
         if (opts.trigger === "lecture") {
-            // 学生正在回应时继续讲：只记录板书与对话，不打断当前回应
             if (isStreamingRef.current) return;
         } else {
             // 点名 / 发题：等当前回应结束再发
@@ -1406,9 +1373,8 @@ export default function HomePage({ user }: VirtualClassroomProps) {
             lectureSinceInteractionRef.current = Date.now();
         segmentsSinceHandRef.current += 1;
 
-        void addBoardEntry(teacherMsg.id, content);
         await requestStudents({ message: content, trigger: "lecture" });
-    }, [addBoardEntry, requestStudents]);
+    }, [requestStudents]);
 
     /** 点击座次表：举手的学生说出疑问；没举手的学生被点名回答（功能清单第 11 项） */
     const handleSeatClick = useCallback((studentId: string) => {
@@ -1860,11 +1826,10 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                     aria-expanded={rightPanelOpen}
                     aria-controls="classroom-right-panel"
                 >
-                    {rightPanelOpen ? "收起板书 / 发题 →" : "← 板书 / 发题"}
+                    {rightPanelOpen ? "收起课件 / 发题 →" : "← 课件 / 发题"}
                 </button>
             </div>
 
-            {/* ===== 右栏：上半同步板书，下半发题区（功能清单第 6 项） ===== */}
             {session.lesson && (
                 <aside
                     id="classroom-right-panel"
@@ -1874,10 +1839,10 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                         borderLeftColor: classroomTheme.cardBorder,
                         color: classroomTheme.bodyText,
                     }}
-                    aria-label="板书与发题"
+                    aria-label="课件与发题"
                 >
                     <div className="flex shrink-0 justify-end px-2 pt-2 lg:hidden">
-                        <button type="button" aria-label="收起板书与发题" title="收起板书与发题" onClick={() => {
+                        <button type="button" aria-label="收起课件与发题" title="收起课件与发题" onClick={() => {
                             setRightPanelOpen(false);
                             rightPanelToggleRef.current?.focus();
                         }} className="rounded-md p-2 hover:bg-black/5">
@@ -1885,7 +1850,7 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                         </button>
                     </div>
                     <div className="flex-1 basis-0 min-h-0">
-                        <BoardPanel entries={session.board} theme={classroomTheme} />
+                        <PresentationPanel theme={classroomTheme} />
                     </div>
                     <div className="flex-1 basis-0 min-h-0 border-t" style={{ borderTopColor: classroomTheme.cardBorder }}>
                         <ExercisePanel

@@ -8,10 +8,11 @@
     "preinstall": "npx only-allow pnpm",
     "lint": "eslint",
     "lint:build": "eslint . --quiet",
+    "build:slide-viewer": "esbuild src/lib/math/presentation.worker.ts src/lib/math/word-presentation.worker.ts --bundle --platform=browser --format=esm --target=es2022 --minify --entry-names=classroom-[name] --outdir=public",
     "start": "bash ./scripts/start.sh",
     "ts-check": "tsc -p tsconfig.json",
     "validate": "pnpm run --parallel '/^(ts-check|lint:build)$/'",
-    "postinstall": "mkdir -p public/pdf-cmaps && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs public/pdf.worker.min.mjs && cp node_modules/pdfjs-dist/cmaps/*.bcmap public/pdf-cmaps/"
+    "postinstall": "mkdir -p public/pdf-cmaps public/pdf-assets && cp node_modules/pdfjs-dist/build/pdf.worker.min.mjs public/pdf.worker.min.mjs && cp node_modules/pdfjs-dist/cmaps/*.bcmap public/pdf-cmaps/ && cp -R node_modules/pdfjs-dist/standard_fonts node_modules/pdfjs-dist/wasm node_modules/pdfjs-dist/iccs public/pdf-assets/ && pnpm run build:slide-viewer"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.958.0",
@@ -56,12 +57,14 @@
     "drizzle-orm": "^0.45.1",
     "drizzle-zod": "^0.8.3",
     "embla-carousel-react": "^8.6.0",
+    "esbuild": "0.27.3",
     "fflate": "^0.8.3",
     "input-otp": "^1.4.2",
     "katex": "^0.16",
     "lucide-react": "^0.468.0",
     "next": "16.1.1",
     "next-themes": "^0.4.6",
+    "ooxml-core": "2.21.0",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "pg": "^8.16.3",
