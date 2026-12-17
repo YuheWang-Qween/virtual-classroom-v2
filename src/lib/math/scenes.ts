@@ -50,7 +50,7 @@ export const SCENES: Record<SceneId, SceneConfig> = {
     shortName: "大学数学",
     description: "从教材选择或自拟一个知识点，向虚拟同学讲清楚",
     focus: "关注你自己是否真正理解、能否应对多角度追问",
-    classroomVideo: "/classroom-college.mp4?v=20261217",
+    classroomVideo: "/classroom-college.mp4?v=20261217-2",
     exerciseVideo: "/classroom-college-exercise.mp4?v=20261217",
     subject: {
       id: "math-college",
