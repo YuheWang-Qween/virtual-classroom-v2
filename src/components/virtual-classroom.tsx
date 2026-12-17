@@ -197,13 +197,6 @@ function SplashScreen({ onComplete, theme }: { onComplete: () => void; theme: Th
                 )}
             </div>
 
-            <div
-                className="absolute bottom-8 text-[11px] tracking-wide select-none relative"
-                style={{ animation: "fadeInUp 0.8s ease-out 0.5s forwards, opacity: 0", color: theme.onBgSub, textShadow: `0 1px 6px ${theme.onBgShadow}, 0 0 14px ${theme.onBgShadow}, 0 0 28px ${theme.onBgShadow}` }}
-            >
-                唐山师范学院 · AI教学模拟平台
-            </div>
-
             <style>{`
                 @keyframes fadeInUp {
                     from { opacity: 0; transform: translateY(16px); }
