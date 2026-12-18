@@ -6,7 +6,7 @@
 // 中学试讲：发送前必须填写本题的选题用意
 // ============================================================
 
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SquareFunction } from "lucide-react";
 import type { ThemePreset } from "@/lib/theme";
 import type { BlueprintStatus } from "@/lib/types";
@@ -18,6 +18,7 @@ import { hasFormulaSlots } from "@/lib/math/formula-palette";
 import { formatTextbookExercise } from "@/lib/math/textbook-exercise-text";
 import { MathText, splitMath } from "@/components/math/math-text";
 import { FormulaEditor, type FormulaEdit } from "@/components/math/formula-editor";
+import { QuestionInput, type QuestionInputHandle, type QuestionRange } from "@/components/math/question-input";
 import { TextbookExercisePicker } from "@/components/math/textbook-exercise-picker";
 
 export interface ExerciseDraft extends ExercisePrompt {
@@ -102,7 +103,7 @@ export function ExercisePanel({
   const [selectedTextbook, setSelectedTextbook] = useState<TextbookExercise | null>(null);
   const [openAnswerId, setOpenAnswerId] = useState<string | null>(null);
   const [customText, setCustomText] = useState("");
-  const customInput = useRef<HTMLTextAreaElement>(null);
+  const customInput = useRef<QuestionInputHandle>(null);
   const [formulaEdit, setFormulaEdit] = useState<FormulaEdit | null>(null);
   const limitLayout = useMemo(() => findFlattenedLimit(customText), [customText]);
   const incompleteCustom = customText.includes(MISSING_FORMULA) || hasFormulaSlots(customText);
@@ -170,32 +171,14 @@ export function ExercisePanel({
     setPasteJob(null);
   };
 
-  const replaceCustomText = (input: HTMLTextAreaElement, start: number, end: number, text: string) => {
-    if (!text || !input.isConnected) return;
-    if (document.activeElement === input && !input.readOnly) {
-      input.setSelectionRange(start, end);
-      if (document.execCommand("insertText", false, text)) {
-        setCustomText(input.value);
-        return;
-      }
-    }
-    const value = input.value.slice(0, start) + text + input.value.slice(end);
-    input.value = value;
-    input.setSelectionRange(start + text.length, start + text.length);
-    setCustomText(value);
-  };
-
-  const handleCustomPaste = async (event: ClipboardEvent<HTMLTextAreaElement>) => {
-    if (pasteJob) { event.preventDefault(); return; }
+  const handleCustomPaste = async (clipboard: DataTransfer, range: QuestionRange) => {
+    const input = customInput.current;
+    if (pasteJob || !input) return;
     setPasteNotice("");
-    const parts = readExercisePaste(event.clipboardData);
-    if (!parts) return;
-    event.preventDefault();
-    const input = event.currentTarget;
-    const { selectionStart, selectionEnd } = input;
-    const insert = (text: string) => replaceCustomText(input, selectionStart, selectionEnd, text);
+    const parts = readExercisePaste(clipboard) ?? [clipboard.getData("text/plain")];
     if (parts.every(part => typeof part === "string")) {
-      insert(parts.join(""));
+      const text = parts.join("");
+      if (text) input.replace(range, text);
       return;
     }
 
@@ -224,7 +207,7 @@ export function ExercisePanel({
         setPasteNotice((failure || "剪贴板没有附上公式内容") + "。请重新粘贴截图或公式。");
         return;
       }
-      insert(fragments.join(""));
+      input.replace(range, fragments.join(""), false);
       if (!fragments.includes(MISSING_FORMULA)) setPasteNotice("图片已转成题面，请核对公式后发送。");
     } finally {
       if (!job.signal.aborted) setPasteJob(null);
@@ -258,8 +241,7 @@ export function ExercisePanel({
   const applyLimitLayout = (replacement: string) => {
     const input = customInput.current;
     if (!input || !limitLayout || pasteJob) return;
-    input.focus();
-    replaceCustomText(input, limitLayout.start, limitLayout.end, replacement);
+    input.replace(limitLayout, replacement);
     setPasteNotice("");
   };
 
@@ -301,8 +283,7 @@ export function ExercisePanel({
     const [open, close] = display ? ["\\[", "\\]"] : ["\\(", "\\)"];
     const delimiter = display ? "$$" : "$";
     const formatted = dollar ? delimiter + latex + delimiter : open + latex + close;
-    input.focus();
-    replaceCustomText(input, start, end, formatted);
+    input.replace(formulaEdit, formatted);
     setPasteNotice("");
     setFormulaEdit(null);
   };
@@ -471,26 +452,17 @@ export function ExercisePanel({
                 className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium disabled:opacity-50"
                 style={{ color: theme.accentColor, borderColor: theme.inputBorder }}
                 onMouseDown={event => event.preventDefault()} onClick={() => {
-                  const input = customInput.current;
-                  if (input) openFormulaEditor(input.selectionStart, input.selectionEnd);
+                  const range = customInput.current?.getSelection();
+                  if (range) openFormulaEditor(range.start, range.end);
                 }}><SquareFunction size={14} aria-hidden="true" />编辑公式</button>
             </div>
-            <textarea
+            <QuestionInput
               ref={customInput}
-              aria-label="自备题目"
               value={customText}
-              onChange={(e) => {
-                const value = e.currentTarget.value;
-                if (value !== customText) {
-                  setCustomText(value);
-                  setPasteNotice("");
-                }
-              }}
+              onChange={value => { setCustomText(value); setPasteNotice(""); }}
               onPaste={handleCustomPaste}
+              onEditFormula={openFormulaEditor}
               readOnly={Boolean(pasteJob)}
-              placeholder="输入或粘贴题干和公式，也可以直接粘贴公式截图。"
-              rows={5}
-              className="w-full rounded-lg border px-2.5 py-2 text-[13px] leading-relaxed resize-none"
               style={inputStyle}
             />
             {pasteJob && (
@@ -520,14 +492,6 @@ export function ExercisePanel({
             )}
             {hasFormulaSlots(customText) && (
               <p role="status" className="text-xs" style={{ color: theme.mutedText }}>题面还有未填写的公式空位。请选中公式，点「编辑公式」补全。</p>
-            )}
-            {customText.trim().length > 0 && !incompleteCustom && (
-              <div className="rounded-lg border px-2.5 py-2 text-[12.5px]" style={{ ...inputStyle, opacity: 0.9 }}>
-                <span className="text-[10px] block mb-0.5" style={{ color: theme.mutedText }}>
-                  学生预览
-                </span>
-                <MathText text={customText} onEditFormula={pasteJob ? undefined : formula => openFormulaEditor(formula.start, formula.end)} />
-              </div>
             )}
           </div>
         )}

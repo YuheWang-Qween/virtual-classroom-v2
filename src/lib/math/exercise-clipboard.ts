@@ -292,16 +292,15 @@ function flattenedLimitEnd(text: string, end: number): number {
 // PDF selections can expose only the glyphs. Without a fraction bar, f(x)x can
 // denote a product or a quotient. Offer both layouts without changing the draft.
 export function findFlattenedLimit(text: string): LimitLayoutChoice | null {
-  const heads = /(?:【待补公式】[ \t]*)?(?:lim|𝑙𝑖𝑚|𝒍𝒊𝒎|𝐥𝐢𝐦)[ \t]*[₍(]?[ \t]*(\p{L})[ \t]*(?:→|->)[ \t]*([+−-]?(?:[\p{L}∞]|\d+(?:\.\d+)?))[ \t]*[₎)]?/giu;
+  const heads = /(?:【待补公式】[ \t]*)?(?:lim|𝑙𝑖𝑚|𝒍𝒊𝒎|𝐥𝐢𝐦)[ \t]*[₍(]?[ \t]*([\p{L}×])[ \t]*(?:→|->)[ \t]*([+−-]?(?:[\p{L}∞]|\d+(?:\.\d+)?))[ \t]*[₎)]?/giu;
   for (const head of text.matchAll(heads)) {
     const start = head.index;
     // A delimited formula already encodes its operators. Keep source offsets in UTF-16 for textarea edits.
     const before = text.slice(0, start);
     if (/[\\a-zA-Z]$/.test(before) || before.lastIndexOf("\\(") > before.lastIndexOf("\\)") ||
       before.lastIndexOf("\\[") > before.lastIndexOf("\\]") || (before.match(/\$+/g)?.length ?? 0) % 2) continue;
-    const variable = head[1].normalize("NFKC");
     const target = head[2].normalize("NFKC").replace("∞", "\\infty").replace("−", "-");
-    if (!/^[a-zα-ω]$/iu.test(variable) || !/^[+-]?(?:\d+(?:\.\d+)?|\\infty|[a-zα-ω])$/iu.test(target)) continue;
+    if (!/^[+-]?(?:\d+(?:\.\d+)?|\\infty|[a-zα-ω])$/iu.test(target)) continue;
     const rest = text.slice(start + head[0].length);
     const body = /^[ \t]*(?:\r?\n[ \t]*)?(?:【待补公式】[ \t]*)?((?:[\p{L}]{1,6})\s*[（(][^()（）\r\n]*[)）])[ \t]*([\p{L}])(?![\p{L}\p{N}_^])/u.exec(rest);
     if (!body) continue;
@@ -310,6 +309,8 @@ export function findFlattenedLimit(text: string): LimitLayoutChoice | null {
     if (!fn || !FUNCTIONS.test(fn[1]) || !/^[a-zA-Zα-ω\d+\-−*/^.,() \t]+$/u.test(fn[2])) continue;
     const denominator = body[2].normalize("NFKC");
     if (!/^[a-zα-ω]$/iu.test(denominator)) continue;
+    const variable = head[1] === "×" && denominator === "x" ? "x" : head[1].normalize("NFKC");
+    if (!/^[a-zα-ω]$/iu.test(variable)) continue;
     const limit = "\\lim_{" + variable + "\\to " + target + "}";
     const term = "\\" + fn[1] + fn[2].replace(/−/g, "-");
     const end = start + head[0].length + body[0].length;

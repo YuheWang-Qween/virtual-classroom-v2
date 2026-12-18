@@ -27,6 +27,15 @@ export function sanitizeLatex(latex: string): string {
   return result;
 }
 
+/** A copied × on its own before the limit arrow can be a misread italic x.
+ * Use the fraction's explicit denominator as evidence; keep actual products intact. */
+export function repairLimitVariable(latex: string): string {
+  return latex.replace(
+    /(\\lim\s*(?:\\(?:displaylimits|limits|nolimits)\s*)?_\s*\{\s*)(?:\\times|×)(?=\s*(?:\\(?:to|rightarrow)(?![a-zA-Z])|→)[^{}]*\}\s*\\[dt]?frac\s*\{(?:[^{}]|\{[^{}]*\})*\}\s*\{\s*x\s*\})/g,
+    "$1x",
+  );
+}
+
 // ============================================================
 // 口语化转写：把题目 / 回复里的 LaTeX 与数学记号转成 TTS 能自然朗读的中文
 // 例：\frac{1}{2} → 二分之一（读作"2分之1"），x^2 → x的平方，\sqrt{3} → 根号3

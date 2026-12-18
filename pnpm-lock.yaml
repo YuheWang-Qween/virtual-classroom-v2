@@ -173,6 +173,24 @@ importers:
       pg:
         specifier: ^8.16.3
         version: 8.17.2
+      prosemirror-commands:
+        specifier: 1.7.2
+        version: 1.7.2
+      prosemirror-history:
+        specifier: 1.5.3
+        version: 1.5.3
+      prosemirror-keymap:
+        specifier: 1.2.3
+        version: 1.2.3
+      prosemirror-model:
+        specifier: 1.25.13
+        version: 1.25.13
+      prosemirror-state:
+        specifier: 1.4.4
+        version: 1.4.4
+      prosemirror-view:
+        specifier: 1.44.4
+        version: 1.44.4
       react:
         specifier: 19.2.3
         version: 19.2.3
