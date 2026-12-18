@@ -1,4 +1,4 @@
-"""Browser regression for 自备题 paste, formula editing, preview and send.
+"""Browser regression for 自备题 and 图片题 editing, typesetting and send.
 PLAYWRIGHT_CHANNEL=chrome uses an installed Google Chrome instead.
 """
 
@@ -17,7 +17,7 @@ import { THEME_PRESETS } from "./src/lib/theme";
 createRoot(document.querySelector("main")).render(
   <ExercisePanel theme={THEME_PRESETS[0]} lesson={{scene: "college", title: "导数"}}
     blueprint={null} blueprintStatus="idle" sent={[]} sentBankIds={[]}
-    onRequestBatch={() => {}} onSend={draft => window.lastQuestion = draft.text} />
+    onRequestBatch={() => {}} onSend={draft => window.lastDraft = draft} />
 );
 """
 
@@ -109,7 +109,7 @@ def test_clipboard():
             expect(field.locator(".katex")).to_have_count(1)
             expect(field.locator(".katex-error")).to_have_count(0)
             send.click()
-            assert page.evaluate("window.lastQuestion") == expected
+            assert page.evaluate("window.lastDraft.text") == expected
             expect_question(field, "")
 
         mathml = "<math><msup><mi>x</mi><mn>2</mn></msup></math>"
@@ -138,8 +138,8 @@ def test_clipboard():
             """, source], cwd=ROOT, text=True,
         ))
 
-        def check_limit(expected):
-            layout = field.locator(".katex-html")
+        def check_limit_rendering(question):
+            layout = question.locator(".katex-html")
             expect(layout).to_have_count(1)
             fraction = layout.locator(".mfrac")
             rows = fraction.locator(":scope > .vlist-t > .vlist-r").first.locator(".vlist > span")
@@ -153,6 +153,9 @@ def test_clipboard():
             expect(layout.locator(".msupsub .mathnormal")).to_have_text("x")
             sub = layout.locator(".msupsub .mathnormal").bounding_box()
             assert sub["x"] >= op["x"] + op["width"] - 1 and sub["y"] > op["y"]
+
+        def check_limit(expected):
+            check_limit_rendering(field)
             check_send(expected)
 
         # The 13:08 screenshot showed the source in the primary input and × in the limit.
@@ -264,7 +267,7 @@ def test_clipboard():
         expect_question(field, edited)
         expect(page.locator(".katex-display")).to_have_count(1)
         send.click()
-        assert page.evaluate("window.lastQuestion") == edited
+        assert page.evaluate("window.lastDraft.text") == edited
 
         # A caret next to a formula inserts a new one. A selection crossing a
         # delimiter replaces the whole intersected formula, keeping valid math on both sides.
@@ -346,7 +349,7 @@ def test_clipboard():
         repaired = r"已知\(r=2\)，求面积。" + "\n" + r"\(" + source + r"\)"
         expect_question(field, repaired)
         send.click()
-        assert page.evaluate("window.lastQuestion") == repaired
+        assert page.evaluate("window.lastDraft.text") == repaired
 
         # Both editor modes accept a direct rich paste; ambiguous text uses the chosen layout
         # at the selection, without copying the flattened text or placeholder commands into the draft.
@@ -430,7 +433,7 @@ def test_clipboard():
             expect(field.locator(".katex-display")).to_have_count(2)
             assert field.locator("button[data-tex]").evaluate_all("nodes => nodes.map(n => n.dataset.tex)") == ["$a$", "$b$", "$$c$$", "$$d$$"]
             send.click()
-            assert page.evaluate("window.lastQuestion") == expression
+            assert page.evaluate("window.lastDraft.text") == expression
 
         field.fill("第一题")
         field.press("End")
@@ -530,6 +533,51 @@ def test_clipboard():
         editor.get_by_role("button", name="插入题目").click()
         assert r"\lambda" in question_source(field)
         check_send(question_source(field))
+
+        # Upload a rendered question, then use the OCR response shown in the screenshot.
+        recognized = r"求极限 \(\lim_{x \to 0} \frac{\sin(3x)}{x}\)。"
+        field.fill(recognized)
+        image_file = {"name": "limit.png", "mimeType": "image/png", "buffer": field.locator("p").screenshot()}
+        custom_draft = "自备题 $x_1$。"
+        field.fill(custom_draft)
+        page.get_by_role("tab", name="图片题").click()
+        upload = page.locator("input[type=file]")
+        image_field = page.get_by_role("textbox", name="图片题识别结果")
+        page.route("**/api/recognize-question", lambda route: route.fulfill(json={"text": recognized}))
+        page.route("**/api/recognize-question", lambda route: route.fulfill(
+            status=502, json={"error": "没有识别出题面"}), times=1)
+        upload.set_input_files(image_file)
+        expect(page.get_by_role("alert")).to_have_text("没有识别出题面")
+        expect(send).to_be_disabled()
+        upload.set_input_files(image_file)
+        expect(page.get_by_role("img", name="上传的题目图片")).to_be_visible()
+        expect_question(image_field, recognized)
+        check_limit_rendering(image_field)
+        expect(image_field.locator("msub > :nth-child(2)")).to_have_text("x→0")
+
+        # The editable OCR result survives clearing, undo and switching to an independent custom draft.
+        image_field.press("ControlOrMeta+a")
+        image_field.press("Backspace")
+        expect_question(image_field, "")
+        expect(send).to_be_disabled()
+        image_field.press("ControlOrMeta+z")
+        expect_question(image_field, recognized)
+        image_field.get_by_role("button", name="编辑公式", exact=False).click()
+        editor.get_by_role("button", name="LaTeX", exact=True).click()
+        replacement = r"\lim_{t\to\infty}\frac{2t+1}{t}"
+        source_input.fill(replacement)
+        editor.get_by_role("button", name="替换所选公式").click()
+        revised = r"求极限 \(" + replacement + r"\)。"
+        expect_question(image_field, revised)
+        page.get_by_role("tab", name="自备题").click()
+        expect_question(field, custom_draft)
+        page.get_by_role("tab", name="图片题").click()
+        expect_question(image_field, revised)
+        expect(image_field.locator("mfrac > *")).to_have_text(["2t+1", "t"])
+        send.click()
+        assert page.evaluate("[window.lastDraft.source, window.lastDraft.text]") == ["image", revised]
+        expect(image_field).to_have_count(0)
+        expect(send).to_be_disabled()
         browser.close()
 
 

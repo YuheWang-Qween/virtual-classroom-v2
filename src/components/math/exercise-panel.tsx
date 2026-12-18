@@ -103,18 +103,16 @@ export function ExercisePanel({
   const [selectedTextbook, setSelectedTextbook] = useState<TextbookExercise | null>(null);
   const [openAnswerId, setOpenAnswerId] = useState<string | null>(null);
   const [customText, setCustomText] = useState("");
-  const [customGuideOpen, setCustomGuideOpen] = useState(false);
-  const customGuideId = useId();
-  const customInput = useRef<QuestionInputHandle>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guideId = useId();
+  const questionInput = useRef<QuestionInputHandle>(null);
   const [formulaEdit, setFormulaEdit] = useState<FormulaEdit | null>(null);
-  const limitLayout = useMemo(() => findFlattenedLimit(customText), [customText]);
-  const incompleteCustom = customText.includes(MISSING_FORMULA) || hasFormulaSlots(customText);
   const [pasteJob, setPasteJob] = useState<AbortController | null>(null);
   const [pasteNotice, setPasteNotice] = useState("");
   useEffect(() => () => pasteJob?.abort(), [pasteJob]);
   const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
   const [imageText, setImageText] = useState("");
-  const [imageStatus, setImageStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [imageStatus, setImageStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [imageError, setImageError] = useState<string | null>(null);
   const [purpose, setPurpose] = useState("");
   const [purposeError, setPurposeError] = useState<string | null>(null);
@@ -122,6 +120,13 @@ export function ExercisePanel({
   const listRef = useRef<HTMLDivElement>(null);
   const bankCount = blueprint?.exercises.length ?? 0;
   const firstBankId = blueprint?.exercises[0]?.id;
+  const showQuestionEditor = tab === "custom" || (tab === "image" && imageStatus === "ready");
+  const questionText = tab === "image" ? imageText : customText;
+  const setQuestionText = tab === "image" ? setImageText : setCustomText;
+  const limitLayout = useMemo(() => findFlattenedLimit(questionText), [questionText]);
+  const missingFormula = questionText.includes(MISSING_FORMULA);
+  const emptySlots = hasFormulaSlots(questionText);
+  const questionBlocked = showQuestionEditor && (missingFormula || emptySlots || Boolean(pasteJob));
 
   useEffect(() => {
     if (tab === "bank" && listRef.current) listRef.current.scrollTop = 0;
@@ -147,34 +152,35 @@ export function ExercisePanel({
       source: "textbook",
       textbookQuestionId: selectedTextbook.id,
     };
-  } else if (tab === "custom" && customText.trim()) {
-    currentDraft = { text: customText.trim(), source: "custom" };
-  } else if (tab === "image" && imageText.trim()) {
-    currentDraft = { text: imageText.trim(), source: "image" };
+  } else if (showQuestionEditor && questionText.trim()) {
+    currentDraft = { text: questionText.trim(), source: tab };
   }
-
-  const handleRecognize = async (file: File) => {
-    setImageError(null);
-    setImageText("");
-    setImageStatus("loading");
-    try {
-      const dataUrl = await compressImage(file);
-      setImageDataUrl(dataUrl);
-      setImageText(await recognizeQuestion(dataUrl));
-      setImageStatus("idle");
-    } catch (err) {
-      setImageStatus("error");
-      setImageError(err instanceof Error ? err.message : "识别失败");
-    }
-  };
 
   const cancelPaste = () => {
     pasteJob?.abort();
     setPasteJob(null);
   };
 
-  const handleCustomPaste = async (clipboard: DataTransfer, range: QuestionRange) => {
-    const input = customInput.current;
+  const handleRecognize = async (file: File) => {
+    cancelPaste();
+    setPasteNotice("");
+    setImageError(null);
+    setImageDataUrl(null);
+    setImageText("");
+    setImageStatus("loading");
+    try {
+      const dataUrl = await compressImage(file);
+      setImageDataUrl(dataUrl);
+      setImageText(await recognizeQuestion(dataUrl));
+      setImageStatus("ready");
+    } catch (err) {
+      setImageStatus("error");
+      setImageError(err instanceof Error ? err.message : "识别失败");
+    }
+  };
+
+  const handleQuestionPaste = async (clipboard: DataTransfer, range: QuestionRange) => {
+    const input = questionInput.current;
     if (pasteJob || !input) return;
     setPasteNotice("");
     const parts = readExercisePaste(clipboard) ?? [clipboard.getData("text/plain")];
@@ -217,7 +223,7 @@ export function ExercisePanel({
   };
 
   const handleSend = () => {
-    if (!currentDraft || (tab === "custom" && (incompleteCustom || pasteJob))) return;
+    if (!currentDraft || questionBlocked) return;
     if (needPurpose) {
       const check = checkExercisePurpose(purpose);
       if (!check.ok) {
@@ -230,18 +236,18 @@ export function ExercisePanel({
     setPurposeError(null);
     if (tab === "bank") setSelectedBankId(null);
     if (tab === "textbook") setSelectedTextbook(null);
-    if (tab === "custom") {
-      setCustomText("");
+    if (showQuestionEditor) {
+      setQuestionText("");
       setPasteNotice("");
     }
     if (tab === "image") {
-      setImageText("");
       setImageDataUrl(null);
+      setImageStatus("idle");
     }
   };
 
   const applyLimitLayout = (replacement: string) => {
-    const input = customInput.current;
+    const input = questionInput.current;
     if (!input || !limitLayout || pasteJob) return;
     input.replace(limitLayout, replacement);
     setPasteNotice("");
@@ -254,12 +260,12 @@ export function ExercisePanel({
       setFormulaEdit({ start: limitLayout.start, end: limitLayout.end, latex: formula.value, display: false });
       return;
     }
-    const marker = customText.lastIndexOf(MISSING_FORMULA, start);
+    const marker = questionText.lastIndexOf(MISSING_FORMULA, start);
     if (marker >= 0 && end <= marker + MISSING_FORMULA.length && (start !== end || start < marker + MISSING_FORMULA.length)) {
       setFormulaEdit({ start: marker, end: marker + MISSING_FORMULA.length, latex: "", display: false });
       return;
     }
-    const formulas = splitMath(customText).filter(part => part.kind === "math");
+    const formulas = splitMath(questionText).filter(part => part.kind === "math");
     const existing = formulas.find(part =>
       part.start <= start && end <= part.end && (start !== end || (part.start < start && start < part.end)),
     );
@@ -270,17 +276,17 @@ export function ExercisePanel({
       const overlap = formulas.filter(part => start < end && start < part.end && part.start < end);
       const from = Math.min(start, overlap[0]?.start ?? start);
       const to = Math.max(end, overlap.at(-1)?.end ?? end);
-      const selected = customText.slice(from, to);
+      const selected = questionText.slice(from, to);
       const latex = selected === MISSING_FORMULA ? "" : splitMath(selected).map(part => part.value).join("");
       setFormulaEdit({ start: from, end: to, latex, display: false });
     }
   };
 
   const saveFormula = (latex: string, display: boolean) => {
-    const input = customInput.current;
+    const input = questionInput.current;
     if (!formulaEdit || !input) return;
     const { start, end } = formulaEdit;
-    const original = customText.slice(start, end);
+    const original = questionText.slice(start, end);
     const dollar = original.startsWith("$") && original.endsWith("$");
     const [open, close] = display ? ["\\[", "\\]"] : ["\\(", "\\)"];
     const delimiter = display ? "$$" : "$";
@@ -309,7 +315,10 @@ export function ExercisePanel({
               role="tab"
               aria-selected={tab === id}
               onClick={() => {
-                if (tab === "custom" && id !== tab) cancelPaste();
+                if (showQuestionEditor && id !== tab) {
+                  cancelPaste();
+                  setPasteNotice("");
+                }
                 if (id === "textbook") setTextbookOpened(true);
                 if (id !== tab && (id === "textbook" || tab === "textbook")) {
                   setSelectedTextbook(null);
@@ -446,27 +455,60 @@ export function ExercisePanel({
           </div>
         )}
 
-        {tab === "custom" && (
+        {tab === "image" && (
           <div className="space-y-1.5">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              disabled={imageStatus === "loading"}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleRecognize(file);
+                e.target.value = "";
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={imageStatus === "loading"}
+              className="w-full rounded-lg border border-dashed py-3 text-xs font-medium disabled:opacity-60"
+              style={{ borderColor: theme.accentColor, color: theme.accentColor, background: theme.inputBg }}
+            >
+              {imageStatus === "loading" ? "正在识别题面…" : imageDataUrl ? "重新上传题目图片" : "上传题目图片（含公式、图形）"}
+            </button>
+            {imageDataUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={imageDataUrl} alt="上传的题目图片" className="w-full max-h-32 object-contain rounded-lg border" style={{ borderColor: theme.inputBorder }} />
+            )}
+            {imageError && <p className="text-xs" style={{ color: "#DC2626" }} role="alert">{imageError}</p>}
+          </div>
+        )}
+
+        {showQuestionEditor && (
+          <div key={tab} className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-auto text-xs font-semibold" style={{ color: theme.bodyText }}>题面</span>
-              <button type="button" aria-expanded={customGuideOpen} aria-controls={customGuideId}
+              <span className="mr-auto text-xs font-semibold" style={{ color: theme.bodyText }}>{tab === "image" ? "识别结果" : "题面"}</span>
+              <button type="button" aria-expanded={guideOpen} aria-controls={guideId}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:underline focus-visible:outline-2"
-                style={{ color: theme.accentColor }} onClick={() => setCustomGuideOpen(open => !open)}>
-                操作引导<ChevronDown size={14} aria-hidden="true" className={customGuideOpen ? "rotate-180" : undefined} />
+                style={{ color: theme.accentColor }} onClick={() => setGuideOpen(open => !open)}>
+                操作引导<ChevronDown size={14} aria-hidden="true" className={guideOpen ? "rotate-180" : undefined} />
               </button>
               <button type="button" aria-haspopup="dialog" disabled={Boolean(pasteJob)}
                 className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium disabled:opacity-50"
                 style={{ color: theme.accentColor, borderColor: theme.inputBorder }}
                 onMouseDown={event => event.preventDefault()} onClick={() => {
-                  const range = customInput.current?.getSelection();
+                  const range = questionInput.current?.getSelection();
                   if (range) openFormulaEditor(range.start, range.end);
                 }}><SquareFunction size={14} aria-hidden="true" />编辑公式</button>
             </div>
-            <ol id={customGuideId} aria-label="自备题操作步骤" hidden={!customGuideOpen}
+            <ol id={guideId} aria-label={tab === "image" ? "图片题操作步骤" : "自备题操作步骤"} hidden={!guideOpen}
               className="list-decimal space-y-1.5 rounded-lg border py-2 pr-3 pl-7 text-xs leading-relaxed marker:font-semibold"
               style={inputStyle}>
-              <li>在题面框<strong>输入或粘贴题目</strong>。可以从 Word、PDF 或网页复制整题，也可以直接粘贴公式截图进行识别。</li>
+              {tab === "image"
+                ? <li>对照上方原图<strong>核对识别结果</strong>，在题面中直接修改文字、题号和条件。</li>
+                : <li>在题面框<strong>输入或粘贴题目</strong>。可以从 Word、PDF 或网页复制整题，也可以直接粘贴公式截图进行识别。</li>}
               <li>把光标放在需要公式的位置，点<strong>「编辑公式」</strong>，选择模板或切换到 LaTeX 输入。
                 {needPurpose ? "「分式」模板先填分子，再填分母。" : "「分式极限」模板依次填变量、趋近值、分子和分母。"}
                 按 <kbd className="rounded border px-1 font-mono" style={{ borderColor: theme.inputBorder }}>Tab</kbd> 切换方框，填完点「插入题目」。
@@ -475,10 +517,11 @@ export function ExercisePanel({
               <li>{needPurpose && "填写「选题用意」，说明这道题想检查什么。"}确认题面后，点<strong>「发给学生」</strong>。</li>
             </ol>
             <QuestionInput
-              ref={customInput}
-              value={customText}
-              onChange={value => { setCustomText(value); setPasteNotice(""); }}
-              onPaste={handleCustomPaste}
+              ref={questionInput}
+              label={tab === "image" ? "图片题识别结果" : "自备题目"}
+              value={questionText}
+              onChange={value => { setQuestionText(value); setPasteNotice(""); }}
+              onPaste={handleQuestionPaste}
               onEditFormula={openFormulaEditor}
               readOnly={Boolean(pasteJob)}
               style={inputStyle}
@@ -505,59 +548,15 @@ export function ExercisePanel({
                 </div>
               </fieldset>
             )}
-            {customText.includes(MISSING_FORMULA) && (
+            {missingFormula && (
               <p role="status" className="text-xs" style={{ color: theme.mutedText }}>点题面中的【待补公式】，再点「编辑公式」补全，也可以选中后粘贴截图。</p>
             )}
-            {hasFormulaSlots(customText) && (
+            {emptySlots && (
               <p role="status" className="text-xs" style={{ color: theme.mutedText }}>题面还有未填写的公式空位。请选中公式，点「编辑公式」补全。</p>
             )}
           </div>
         )}
 
-        {tab === "image" && (
-          <div className="space-y-1.5">
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void handleRecognize(file);
-                e.target.value = "";
-              }}
-            />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={imageStatus === "loading"}
-              className="w-full rounded-lg border border-dashed py-3 text-xs font-medium disabled:opacity-60"
-              style={{ borderColor: theme.accentColor, color: theme.accentColor, background: theme.inputBg }}
-            >
-              {imageStatus === "loading" ? "正在识别题面…" : imageDataUrl ? "重新上传题目图片" : "上传题目图片（含公式、图形）"}
-            </button>
-            {imageDataUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={imageDataUrl} alt="上传的题目图片" className="w-full max-h-32 object-contain rounded-lg border" style={{ borderColor: theme.inputBorder }} />
-            )}
-            {imageError && <p className="text-xs" style={{ color: "#DC2626" }} role="alert">{imageError}</p>}
-            {imageText && (
-              <>
-                <label className="text-[10px] block" style={{ color: theme.mutedText }}>识别结果（请与原图核对，可直接修改）</label>
-                <textarea
-                  value={imageText}
-                  onChange={(e) => setImageText(e.target.value)}
-                  rows={4}
-                  className="w-full rounded-lg border px-2.5 py-2 text-[12.5px] leading-relaxed resize-none"
-                  style={inputStyle}
-                />
-                <div className="rounded-lg border px-2.5 py-2 text-[12.5px]" style={inputStyle}>
-                  <MathText text={imageText} />
-                </div>
-              </>
-            )}
-          </div>
-        )}
       </div>
 
       {formulaEdit && <FormulaEditor initial={formulaEdit} theme={theme} onSave={saveFormula} onCancel={() => setFormulaEdit(null)} />}
@@ -586,7 +585,7 @@ export function ExercisePanel({
         <button
           type="button"
           onClick={handleSend}
-          disabled={!currentDraft || (tab === "custom" && (incompleteCustom || Boolean(pasteJob))) || (needPurpose && !purpose.trim())}
+          disabled={!currentDraft || questionBlocked || (needPurpose && !purpose.trim())}
           data-testid="send-exercise"
           className="w-full py-2 rounded-lg text-sm font-bold disabled:opacity-45 disabled:cursor-not-allowed"
           style={{ background: theme.accentColor, color: "#fff" }}

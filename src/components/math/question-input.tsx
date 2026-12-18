@@ -19,6 +19,7 @@ export interface QuestionInputHandle {
 
 interface QuestionInputProps {
   ref: Ref<QuestionInputHandle>;
+  label: string;
   value: string;
   readOnly: boolean;
   style: CSSProperties;
@@ -152,7 +153,7 @@ function editorState(value: string): EditorState {
   });
 }
 
-export function QuestionInput({ ref, value, readOnly, style, onChange, onPaste, onEditFormula }: QuestionInputProps) {
+export function QuestionInput({ ref, label, value, readOnly, style, onChange, onPaste, onEditFormula }: QuestionInputProps) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
   const latest = useRef({ value, readOnly, onChange, onPaste, onEditFormula });
@@ -178,7 +179,7 @@ export function QuestionInput({ ref, value, readOnly, style, onChange, onPaste, 
       state: editorState(latest.current.value),
       editable: () => !latest.current.readOnly,
       attributes: state => ({
-        role: "textbox", "aria-label": "自备题目", "aria-multiline": "true",
+        role: "textbox", "aria-label": label, "aria-multiline": "true",
         "aria-readonly": String(latest.current.readOnly), "data-empty": String(!state.doc.firstChild!.content.size),
         "data-placeholder": "输入或粘贴题干和公式，也可以粘贴公式截图。", spellcheck: "false",
       }),
@@ -222,7 +223,7 @@ export function QuestionInput({ ref, value, readOnly, style, onChange, onPaste, 
     });
     editor.current = view;
     return () => { editor.current = null; view.destroy(); };
-  }, []);
+  }, [label]);
 
   useLayoutEffect(() => {
     const view = editor.current!;
