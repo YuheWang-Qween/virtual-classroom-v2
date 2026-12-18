@@ -454,16 +454,36 @@ def test_clipboard():
         paste(field, clipboard)
         check_send(changed)
 
-        # Compose the same example from the palette and send it in inline style.
-        page.get_by_role("button", name="编辑公式", exact=True).click()
-        editor.get_by_role("button", name="分式极限", exact=True).click()
-        check_editor_limit(False)
-        editor.get_by_label("独占一行").check()
-        check_editor_limit(True)
-        editor.get_by_label("独占一行").uncheck()
-        editor.get_by_role("button", name="插入题目").click()
-        assert r"\displaylimits" not in question_source(field)
-        check_limit(question_source(field))
+        # Fill all four slots of a quotient limit in each editor and send the custom formula.
+        for mode in ("可视化", "LaTeX"):
+            page.get_by_role("button", name="编辑公式", exact=True).click()
+            if mode == "LaTeX":
+                editor.get_by_role("button", name=mode, exact=True).click()
+            template = editor.get_by_role("button", name="分式极限", exact=True)
+            expect(template.locator("math").get_by_text("□", exact=True)).to_have_count(4)
+            template.click()
+            if mode == "LaTeX":
+                expect(source_input).to_have_value(r"\lim_{⬚\to ⬚}\frac{⬚}{⬚}")
+            else:
+                assert mathfield.evaluate("f => f.getValue('latex-expanded')").count(r"\placeholder{}") == 4
+            insert = editor.get_by_role("button", name="插入题目")
+            approach = "infty" if mode == "可视化" else r"\infty"
+            for index, operand in enumerate(("t", approach, "2t^2-t+5", "4t^2+3t-1")):
+                expect(insert).to_be_disabled()
+                if index:
+                    page.keyboard.press("Tab")
+                page.keyboard.type(operand)
+            if mode == "可视化":
+                check_editor_limit(False)
+                editor.get_by_label("独占一行").check()
+                check_editor_limit(True)
+                editor.get_by_label("独占一行").uncheck()
+            insert.click()
+            expect(field.locator("msub > :nth-child(2)")).to_have_text("t→∞")
+            expect(field.locator("mfrac > *")).to_have_text(["2t2−t+5", "4t2+3t−1"])
+            expect(field.locator("mfrac msup")).to_have_text(["t2", "t2"])
+            assert r"\displaylimits" not in question_source(field)
+            check_send(question_source(field))
 
         # The typed limit shortcut and the source editor preserve their lower bounds.
         page.get_by_role("button", name="编辑公式", exact=True).click()

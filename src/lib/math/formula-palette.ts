@@ -17,7 +17,7 @@ export const QUICK_FORMULA_GROUPS: readonly FormulaGroup[] = [
     keys: [
       ["分式", "\\frac{⬚}{⬚}"], ["根式", "\\sqrt{⬚}"],
       ["上标", "⬚^{⬚}"], ["下标", "⬚_{⬚}"],
-      ["极限", "\\lim_{⬚\\to ⬚}⬚"], ["分式极限", "\\lim_{x\\to 0}\\frac{\\sin(3x)}{x}"],
+      ["极限", "\\lim_{⬚\\to ⬚}⬚"], ["分式极限", "\\lim_{⬚\\to ⬚}\\frac{⬚}{⬚}"],
       ["导数", "\\frac{\\mathrm{d}⬚}{\\mathrm{d}⬚}"], ["定积分", "\\int_{⬚}^{⬚}⬚\\,\\mathrm{d}⬚"],
       ["求和", "\\sum_{⬚}^{⬚}⬚"], ["向量", "\\vec{⬚}"],
       ["矩阵", "\\begin{pmatrix}⬚&⬚\\\\⬚&⬚\\end{pmatrix}"], ["分段函数", CASES],
