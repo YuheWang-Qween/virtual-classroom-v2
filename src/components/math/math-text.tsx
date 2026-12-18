@@ -18,16 +18,19 @@ export interface FormulaSegment {
 
 type Segment = { kind: "text"; value: string } | FormulaSegment;
 
-const MATH_PATTERN = /\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;
+// Consume an unmatched $$ opener through the end of the draft as plain text.
+// While typing, its second $ must never become a new inline opener.
+const MATH_PATTERN = /\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$\$([\s\S]*?)(\$\$|$)|\$([^$\n]+?)\$/g;
 
 export function splitMath(input: string): Segment[] {
   const segments: Segment[] = [];
   let last = 0;
   for (const match of input.matchAll(MATH_PATTERN)) {
+    if (match[3] !== undefined && (!match[3] || !match[4])) continue;
     const index = match.index ?? 0;
     if (index > last) segments.push({ kind: "text", value: input.slice(last, index) });
     const display = match[1] !== undefined || match[3] !== undefined;
-    const value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? "";
+    const value = match[1] ?? match[2] ?? match[3] ?? match[5] ?? "";
     last = index + match[0].length;
     segments.push({ kind: "math", value, display, start: index, end: last });
   }

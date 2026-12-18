@@ -89,7 +89,8 @@ def test_clipboard():
         browser = playwright.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL"))
         page = browser.new_page()
         url = "http://localhost/clipboard-test"
-        page.route(url, lambda route: route.fulfill(content_type="text/html; charset=utf-8", body="<main></main>"))
+        page.route(url, lambda route: route.fulfill(content_type="text/html; charset=utf-8",
+                                                  body='<!doctype html><meta charset="utf-8"><main></main>'))
         katex_dir = ROOT / "node_modules/katex/dist"
         page.route("**/fonts/*.woff2", lambda route: route.fulfill(
             content_type="font/woff2", body=(katex_dir / "fonts" / route.request.url.split("/")[-1]).read_bytes()
@@ -97,7 +98,7 @@ def test_clipboard():
         page.goto(url)
         page.add_style_tag(content=(katex_dir / "katex.min.css").read_text())
         page.add_style_tag(path=ROOT / "node_modules/prosemirror-view/style/prosemirror.css")
-        page.route("**/exercise-test.js", lambda route: route.fulfill(content_type="application/javascript", body=bundle))
+        page.route("**/exercise-test.js", lambda route: route.fulfill(content_type="application/javascript; charset=utf-8", body=bundle))
         page.add_script_tag(url="http://localhost/exercise-test.js")
         page.get_by_role("tab", name="自备题").click()
         field = page.get_by_label("自备题目")
@@ -403,6 +404,25 @@ def test_clipboard():
 
         # The one rendered field supports continued typing, Enter, edit/undo,
         # tab switching, and a lossless clipboard round trip of both prose and formulas.
+        field.focus()
+        page.keyboard.type("$$x^2$")
+        expect(field.locator("button[data-tex]")).to_have_count(0)
+        page.keyboard.type("$")
+        expect(field.locator(".katex-display")).to_have_count(1)
+        check_send("$$x^2$$")
+        for method in ("type", "paste"):
+            expression = "$a$$b$$$c$$$$d$$"
+            if method == "type":
+                field.focus()
+                page.keyboard.type(expression)
+            else:
+                paste(field, {"text/plain": expression})
+            expect(field.locator("button[data-tex]")).to_have_count(4)
+            expect(field.locator(".katex-display")).to_have_count(2)
+            assert field.locator("button[data-tex]").evaluate_all("nodes => nodes.map(n => n.dataset.tex)") == ["$a$", "$b$", "$$c$$", "$$d$$"]
+            send.click()
+            assert page.evaluate("window.lastQuestion") == expression
+
         field.fill("第一题")
         field.press("End")
         field.press("Enter")
