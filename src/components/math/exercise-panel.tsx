@@ -6,8 +6,8 @@
 // 中学试讲：发送前必须填写本题的选题用意
 // ============================================================
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { SquareFunction } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChevronDown, SquareFunction } from "lucide-react";
 import type { ThemePreset } from "@/lib/theme";
 import type { BlueprintStatus } from "@/lib/types";
 import { EXERCISES_PER_BATCH } from "@/lib/math/lesson-plan-stream";
@@ -103,6 +103,8 @@ export function ExercisePanel({
   const [selectedTextbook, setSelectedTextbook] = useState<TextbookExercise | null>(null);
   const [openAnswerId, setOpenAnswerId] = useState<string | null>(null);
   const [customText, setCustomText] = useState("");
+  const [customGuideOpen, setCustomGuideOpen] = useState(false);
+  const customGuideId = useId();
   const customInput = useRef<QuestionInputHandle>(null);
   const [formulaEdit, setFormulaEdit] = useState<FormulaEdit | null>(null);
   const limitLayout = useMemo(() => findFlattenedLimit(customText), [customText]);
@@ -446,8 +448,13 @@ export function ExercisePanel({
 
         {tab === "custom" && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold" style={{ color: theme.bodyText }}>题面</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-auto text-xs font-semibold" style={{ color: theme.bodyText }}>题面</span>
+              <button type="button" aria-expanded={customGuideOpen} aria-controls={customGuideId}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:underline focus-visible:outline-2"
+                style={{ color: theme.accentColor }} onClick={() => setCustomGuideOpen(open => !open)}>
+                操作引导<ChevronDown size={14} aria-hidden="true" className={customGuideOpen ? "rotate-180" : undefined} />
+              </button>
               <button type="button" aria-haspopup="dialog" disabled={Boolean(pasteJob)}
                 className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium disabled:opacity-50"
                 style={{ color: theme.accentColor, borderColor: theme.inputBorder }}
@@ -456,6 +463,17 @@ export function ExercisePanel({
                   if (range) openFormulaEditor(range.start, range.end);
                 }}><SquareFunction size={14} aria-hidden="true" />编辑公式</button>
             </div>
+            <ol id={customGuideId} aria-label="自备题操作步骤" hidden={!customGuideOpen}
+              className="list-decimal space-y-1.5 rounded-lg border py-2 pr-3 pl-7 text-xs leading-relaxed marker:font-semibold"
+              style={inputStyle}>
+              <li>在题面框<strong>输入或粘贴题目</strong>。可以从 Word、PDF 或网页复制整题，也可以直接粘贴公式截图进行识别。</li>
+              <li>把光标放在需要公式的位置，点<strong>「编辑公式」</strong>，选择模板或切换到 LaTeX 输入。
+                {needPurpose ? "「分式」模板先填分子，再填分母。" : "「分式极限」模板依次填变量、趋近值、分子和分母。"}
+                按 <kbd className="rounded border px-1 font-mono" style={{ borderColor: theme.inputBorder }}>Tab</kbd> 切换方框，填完点「插入题目」。
+              </li>
+              <li><strong>对照原题核对排版</strong>。点题面中的公式可修改。遇到排版提示，按原题选「用分式」或「用乘积」。选中{MISSING_FORMULA}再点「编辑公式」可补全缺失的公式。</li>
+              <li>{needPurpose && "填写「选题用意」，说明这道题想检查什么。"}确认题面后，点<strong>「发给学生」</strong>。</li>
+            </ol>
             <QuestionInput
               ref={customInput}
               value={customText}

@@ -227,6 +227,15 @@ def test_clipboard():
         # Build a nested formula with the same buttons and empty slots as a teacher.
         field.fill("求的值。")
         select_question(field, 1, 1)
+        # Consulting the guide mid-edit must preserve the insertion point in the question.
+        guide = page.get_by_role("button", name="操作引导", exact=True)
+        steps = page.get_by_role("list", name="自备题操作步骤")
+        expect(guide).to_have_attribute("aria-expanded", "false")
+        guide.press("Enter")
+        expect(steps.get_by_role("listitem")).to_have_count(4)
+        expect(steps).to_contain_text("分式极限")
+        guide.press("Space")
+        expect(steps).to_be_hidden()
         page.get_by_role("button", name="编辑公式", exact=True).click()
         editor = page.get_by_role("dialog", name="公式编辑器")
         expect(editor.locator("math-field")).to_be_visible()
