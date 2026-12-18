@@ -85,6 +85,8 @@ def test_clipboard():
         # Verify the actual rendered geometry and the math sent, not only the string in the field.
         source = r"\lim_{x\to 0}\frac{\sin(3x)}{x}"
         flat = "lim𝑥→0\nsin(3𝑥)𝑥"
+        broken_html = '<p><img src="file:///lim.png">lim𝑥→0</p><p><img src="file:///sin.png">sin(3𝑥)𝑥</p>'
+        mixed_clipboard = {"text/plain": flat, "text/html": broken_html}
         rendered = json.loads(subprocess.check_output(
             ["node", "-e", """
               const katex = require("katex");
@@ -110,6 +112,14 @@ def test_clipboard():
             check_send(expected)
 
         paste(field, {"text/html": rendered[1], "text/plain": flat})
+        check_limit(r"\(" + source + r"\)")
+
+        # Inaccessible image references accompanying an intact PDF text alternative.
+        paste(field, mixed_clipboard)
+        expect(field).to_have_value(flat)
+        page.get_by_role("button", name="用分式", exact=True).click()
+        check_limit(r"\(" + source + r"\)")
+        paste(field, {**mixed_clipboard, "application/x-latex": source})
         check_limit(r"\(" + source + r"\)")
 
         # A browser can serialize only the selected children, dropping the outer math/KaTeX node.
@@ -222,6 +232,97 @@ def test_clipboard():
         expect(source_input).to_have_value(source)
         editor.get_by_role("button", name="替换所选公式").click()
         check_limit("题一\n" + r"\(" + source + r"\)" + "\n题二")
+
+        # The exact damaged draft includes two missing-image markers and a
+        # twice-inserted empty template. Repair it in place without consuming the next question.
+        missing = "【待补公式】"
+        empty_limit = r"\lim_{\placeholder{}\to \placeholder{}}\placeholder{}"
+        nested = r"\lim_{" + empty_limit + r"\to \placeholder{}}\placeholder{}"
+        damaged = "求\n" + missing + flat.replace("\n", "\n" + missing) + "\n" + nested + "\n下题"
+        field.fill(damaged)
+        expect(send).to_be_disabled()
+        field.evaluate(r"""f => {
+          const at = f.value.indexOf("\\placeholder"); f.setSelectionRange(at, at + 14);
+        }""")
+        page.get_by_role("button", name="编辑公式", exact=True).click()
+        editor.get_by_role("button", name="取消", exact=True).click()
+        expect(field).to_have_value(damaged)
+        page.get_by_role("button", name="自己编辑", exact=True).click()
+        check_editor_limit(False)
+        editor.get_by_role("button", name="替换所选公式").click()
+        check_limit("求\n" + r"\(" + source + r"\)" + "\n下题")
+
+        # An independent incomplete equation or a real missing image must survive repair.
+        independent = r"\(\lim_{x\to\placeholder{}}f(x)\)"
+        field.fill(flat + "\n" + independent)
+        page.get_by_role("button", name="用分式", exact=True).click()
+        expect(field).to_have_value(r"\(" + source + r"\)" + "\n" + independent)
+        expect(send).to_be_disabled()
+        field.fill("")
+        paste(field, {"text/html": '<p>已知<img src="file:///other.png">，求面积。</p>' + broken_html,
+                      "text/plain": "已知，求面积。\n" + flat})
+        page.get_by_role("button", name="用分式", exact=True).click()
+        expect(field).to_have_value("已知" + missing + "，求面积。\n" + r"\(" + source + r"\)")
+        expect(send).to_be_disabled()
+        field.evaluate("f => f.setSelectionRange(4, 4)")
+        page.get_by_role("button", name="编辑公式", exact=True).click()
+        editor.get_by_role("button", name="LaTeX", exact=True).click()
+        source_input.fill("r=2")
+        editor.get_by_role("button", name="替换所选公式").click()
+        repaired = r"已知\(r=2\)，求面积。" + "\n" + r"\(" + source + r"\)"
+        expect(field).to_have_value(repaired)
+        send.click()
+        assert page.evaluate("window.lastQuestion") == repaired
+
+        # Both editor modes accept a direct rich paste; ambiguous text uses the chosen layout
+        # at the selection, without copying the flattened text or placeholder commands into the draft.
+        for mode in ("LaTeX", "可视化"):
+            page.get_by_role("button", name="编辑公式", exact=True).click()
+            if mode == "LaTeX":
+                editor.get_by_role("button", name=mode, exact=True).click()
+                target = source_input
+            else:
+                target = editor.locator("math-field")
+            expect(target).to_be_visible()
+            paste(target, mixed_clipboard)
+            editor.get_by_role("button", name="用分式", exact=True).click()
+            editor.get_by_role("button", name="插入题目").click()
+            check_limit(field.input_value())
+            page.get_by_role("button", name="编辑公式", exact=True).click()
+            if mode == "LaTeX":
+                editor.get_by_role("button", name=mode, exact=True).click()
+            paste(target, {"text/html": rendered[1], "text/plain": flat})
+            editor.get_by_role("button", name="插入题目").click()
+            check_limit(field.input_value())
+
+        # Two consecutive clicks on the same blank template leave the first slot selected.
+        # Source mode shows editable single-character boxes and Tab visits them in order.
+        page.get_by_role("button", name="编辑公式", exact=True).click()
+        editor.get_by_role("button", name="LaTeX", exact=True).click()
+        for _ in range(2):
+            editor.get_by_role("button", name="极限", exact=True).click()
+        expect(source_input).to_have_value(r"\lim_{⬚\to ⬚}⬚")
+        expect(editor.get_by_role("button", name="插入题目")).to_be_disabled()
+        source_input.press("x")
+        source_input.press("Tab")
+        source_input.press("0")
+        source_input.press("Tab")
+        editor.get_by_role("button", name="分式", exact=True).click()
+        page.keyboard.type(r"\sin(3x)")
+        source_input.press("Tab")
+        source_input.press("x")
+        expect(source_input).to_have_value(source)
+        editor.get_by_role("button", name="插入题目").click()
+        check_limit(r"\(" + source + r"\)")
+
+        page.get_by_role("button", name="编辑公式", exact=True).click()
+        for _ in range(2):
+            editor.get_by_role("button", name="极限", exact=True).click()
+        mathfield = editor.locator("math-field")
+        assert mathfield.evaluate(r"""f => f.getValue('latex-expanded').match(/\\lim\b/g).length""") == 1
+        expect(editor.get_by_role("button", name="插入题目")).to_be_disabled()
+        editor.get_by_role("button", name="取消", exact=True).click()
+        expect(field).to_have_value("")
 
         # Compose the same example from the palette and send it in inline style.
         page.get_by_role("button", name="编辑公式", exact=True).click()

@@ -3,6 +3,8 @@ import { convertOmmlToLatex, parseOmml } from "ooxml-core/math";
 
 export type ExercisePastePart = string | { image: File | string | null };
 
+export const MISSING_FORMULA = "【待补公式】";
+
 const DELIMITED = /^(?:\\\([\s\S]*\\\)|\\\[[\s\S]*\\\]|\$\$[\s\S]*\$\$|\$[^$\n]+\$)$/;
 const HAS_DELIMITERS = /\\[([]|\$[^$]+\$/;
 const MATHML_NS = "http://www.w3.org/1998/Math/MathML";
@@ -275,10 +277,22 @@ export interface LimitLayoutChoice {
   product: string;
 }
 
+// Only blank operator templates immediately following a flattened limit belong
+// to the failed edit. Leave other formulas, punctuation and question text alone.
+function flattenedLimitEnd(text: string, end: number): number {
+  const line = /^[ \t]*\r?\n([^\r\n]*)/.exec(text.slice(end));
+  if (!line) return end;
+  const source = line[1].trim();
+  if (!/^(?:\\[([]|\$\$?)?\\lim(?:\\displaylimits)?\s*_/.test(source) || !/\\placeholder\b|⬚/.test(source)) return end;
+  const operands = source.replace(/\\(?:lim|displaylimits|placeholder|to)(?![a-zA-Z])|\\[()[\]]|[{}_^$⬚→\s]/g, "");
+  if (operands) return end;
+  return end + line[0].trimEnd().length;
+}
+
 // PDF selections can expose only the glyphs. Without a fraction bar, f(x)x can
 // denote a product or a quotient. Offer both layouts without changing the draft.
 export function findFlattenedLimit(text: string): LimitLayoutChoice | null {
-  const heads = /(?:lim|𝑙𝑖𝑚|𝒍𝒊𝒎|𝐥𝐢𝐦)[ \t]*[₍(]?[ \t]*(\p{L})[ \t]*(?:→|->)[ \t]*([+−-]?(?:[\p{L}∞]|\d+(?:\.\d+)?))[ \t]*[₎)]?/giu;
+  const heads = /(?:【待补公式】[ \t]*)?(?:lim|𝑙𝑖𝑚|𝒍𝒊𝒎|𝐥𝐢𝐦)[ \t]*[₍(]?[ \t]*(\p{L})[ \t]*(?:→|->)[ \t]*([+−-]?(?:[\p{L}∞]|\d+(?:\.\d+)?))[ \t]*[₎)]?/giu;
   for (const head of text.matchAll(heads)) {
     const start = head.index;
     // A delimited formula already encodes its operators. Keep source offsets in UTF-16 for textarea edits.
@@ -289,7 +303,7 @@ export function findFlattenedLimit(text: string): LimitLayoutChoice | null {
     const target = head[2].normalize("NFKC").replace("∞", "\\infty").replace("−", "-");
     if (!/^[a-zα-ω]$/iu.test(variable) || !/^[+-]?(?:\d+(?:\.\d+)?|\\infty|[a-zα-ω])$/iu.test(target)) continue;
     const rest = text.slice(start + head[0].length);
-    const body = /^[ \t]*(?:\r?\n[ \t]*)?((?:[\p{L}]{1,6})\s*[（(][^()（）\r\n]*[)）])[ \t]*([\p{L}])(?![\p{L}\p{N}_^])/u.exec(rest);
+    const body = /^[ \t]*(?:\r?\n[ \t]*)?(?:【待补公式】[ \t]*)?((?:[\p{L}]{1,6})\s*[（(][^()（）\r\n]*[)）])[ \t]*([\p{L}])(?![\p{L}\p{N}_^])/u.exec(rest);
     if (!body) continue;
     const numerator = body[1].normalize("NFKC").trim();
     const fn = /^([a-z]+)\s*(\([^()]*\))$/i.exec(numerator);
@@ -300,12 +314,16 @@ export function findFlattenedLimit(text: string): LimitLayoutChoice | null {
     const term = "\\" + fn[1] + fn[2].replace(/−/g, "-");
     const end = start + head[0].length + body[0].length;
     return {
-      start, end,
+      start, end: flattenedLimitEnd(text, end),
       quotient: formula(limit + "\\frac{" + term + "}{" + denominator + "}"),
       product: formula(limit + term + "\\cdot " + denominator),
     };
   }
   return null;
+}
+
+function clipboardComparison(text: string): string {
+  return text.normalize("NFKC").replace(/[\s\u200b\u2061-\u2064]/gu, "");
 }
 
 /** Read during the paste event, while the browser still exposes all clipboard representations. */
@@ -321,6 +339,12 @@ export function readExercisePaste(clipboard: DataTransfer): ExercisePastePart[] 
     const parts = readHTML(html);
     if (parts) {
       const imageParts = parts.filter(part => typeof part !== "string");
+      if (equation?.length === 1 && typeof equation[0] === "string") {
+        const fragments = parts.filter(part => typeof part === "string").join("").trim();
+        const layout = imageParts.length ? findFlattenedLimit(fragments) : null;
+        if (!fragments || (layout?.start === 0 && layout.end === fragments.length
+          && clipboardComparison(fragments) === clipboardComparison(plain))) return equation;
+      }
       if (imageParts.length === 1 && equation?.every(part => typeof part === "string")) {
         return parts.map(part => typeof part === "string" ? part : equation.join(""));
       }
@@ -329,8 +353,15 @@ export function readExercisePaste(clipboard: DataTransfer): ExercisePastePart[] 
         references.forEach((part, i) => { part.image = images[i]; });
       }
       const hasMissing = parts.some(part => typeof part !== "string" && !part.image);
-      if (hasMissing && (text !== plain || HAS_DELIMITERS.test(plain))
-        && parts.every(part => typeof part !== "string" || plain.includes(part.trim()))) return [text];
+      if (hasMissing && plain.trim() && parts.every(part => typeof part === "string" || !part.image)) {
+        if ((text !== plain || HAS_DELIMITERS.test(plain)) && parts.every(part => typeof part !== "string" || plain.includes(part.trim()))) return [text];
+        // PDF/Office can copy an inaccessible image before *each* line of its
+        // text alternative. Discard only those markers if all the text matches.
+        const marked = parts.map(part => typeof part === "string" ? part : MISSING_FORMULA).join("");
+        const layout = findFlattenedLimit(marked);
+        if (layout && clipboardComparison(marked.replaceAll(MISSING_FORMULA, "")) === clipboardComparison(plain)
+          && !marked.slice(0, layout.start).includes(MISSING_FORMULA) && !marked.slice(layout.end).includes(MISSING_FORMULA)) return [text];
+      }
       return parts;
     }
   }

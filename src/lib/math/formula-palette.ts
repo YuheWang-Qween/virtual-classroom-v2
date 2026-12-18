@@ -69,6 +69,15 @@ const CLASSROOM_COMMANDS: Readonly<Record<string, string>> = {
 // responds to the display mode. Inserting a limits modifier on those macros loses their subscript.
 const NAMED_LIMITS = new Set(["lim", "min", "max", "inf", "sup", "det", "gcd", "Pr"]);
 
+export function hasFormulaSlots(value: string): boolean {
+  return /\\placeholder(?![a-zA-Z])|⬚/.test(value);
+}
+
+/** Editable slots in the source view occupy one character, like the visual field's boxes. */
+export function formulaSourceText(latex: string): string {
+  return latex.replace(/\\placeholder\{\}/g, "⬚");
+}
+
 export function classroomFormulaLatex(latex: string): string {
   // KaTeX already applies display limits to these operators and does not parse \displaylimits.
   const source = sanitizeLatex(latex).replace(/\\\\|\\([a-zA-Z]+)\s*\\displaylimits(?![a-zA-Z])/g, (command, name: string) =>
@@ -83,7 +92,7 @@ export function classroomFormulaLatex(latex: string): string {
 // MathLive stacks named limits by default even in an inline field. Explicit TeX
 // display limits give inline and block formulas the same positioning as the student preview.
 export function visualFormulaLatex(latex: string): string {
-  return latex.replace(/\\\\|\\([a-zA-Z]+)(?=\s*[_^])/g, (command, name: string) =>
+  return latex.replaceAll("⬚", "\\placeholder{}").replace(/\\\\|\\([a-zA-Z]+)(?=\s*[_^])/g, (command, name: string) =>
     NAMED_LIMITS.has(name) ? command + "\\displaylimits" : command,
   );
 }

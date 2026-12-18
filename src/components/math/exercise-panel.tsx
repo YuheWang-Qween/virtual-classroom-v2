@@ -13,7 +13,8 @@ import type { BlueprintStatus } from "@/lib/types";
 import { EXERCISES_PER_BATCH } from "@/lib/math/lesson-plan-stream";
 import type { ExercisePrompt, ExerciseSource, LessonBlueprint, LessonContext, SentExercise, TextbookExercise } from "@/lib/math/types";
 import { checkExercisePurpose } from "@/lib/math/text-check";
-import { findFlattenedLimit, readExercisePaste } from "@/lib/math/exercise-clipboard";
+import { findFlattenedLimit, MISSING_FORMULA, readExercisePaste } from "@/lib/math/exercise-clipboard";
+import { hasFormulaSlots } from "@/lib/math/formula-palette";
 import { formatTextbookExercise } from "@/lib/math/textbook-exercise-text";
 import { MathText, splitMath } from "@/components/math/math-text";
 import { FormulaEditor, type FormulaEdit } from "@/components/math/formula-editor";
@@ -40,7 +41,6 @@ interface ExercisePanelProps {
 type Tab = "bank" | "textbook" | "custom" | "image";
 
 const MAX_IMAGE_EDGE = 1600;
-const MISSING_FORMULA = "【待补公式】";
 
 /** 压缩图片为 JPEG data URL，控制上传体积 */
 async function compressImage(image: Blob | string, signal?: AbortSignal): Promise<string> {
@@ -105,6 +105,7 @@ export function ExercisePanel({
   const customInput = useRef<HTMLTextAreaElement>(null);
   const [formulaEdit, setFormulaEdit] = useState<FormulaEdit | null>(null);
   const limitLayout = useMemo(() => findFlattenedLimit(customText), [customText]);
+  const incompleteCustom = customText.includes(MISSING_FORMULA) || hasFormulaSlots(customText);
   const [pasteJob, setPasteJob] = useState<AbortController | null>(null);
   const [pasteNotice, setPasteNotice] = useState("");
   useEffect(() => () => pasteJob?.abort(), [pasteJob]);
@@ -231,7 +232,7 @@ export function ExercisePanel({
   };
 
   const handleSend = () => {
-    if (!currentDraft) return;
+    if (!currentDraft || (tab === "custom" && (incompleteCustom || pasteJob))) return;
     if (needPurpose) {
       const check = checkExercisePurpose(purpose);
       if (!check.ok) {
@@ -264,6 +265,16 @@ export function ExercisePanel({
 
   const openFormulaEditor = (start: number, end: number) => {
     if (pasteJob) return;
+    if (limitLayout && limitLayout.start <= start && end <= limitLayout.end) {
+      const [formula] = splitMath(limitLayout.quotient);
+      setFormulaEdit({ start: limitLayout.start, end: limitLayout.end, latex: formula.value, display: false });
+      return;
+    }
+    const marker = customText.lastIndexOf(MISSING_FORMULA, start);
+    if (marker >= 0 && end <= marker + MISSING_FORMULA.length && (start !== end || start < marker + MISSING_FORMULA.length)) {
+      setFormulaEdit({ start: marker, end: marker + MISSING_FORMULA.length, latex: "", display: false });
+      return;
+    }
     const formulas = splitMath(customText).filter(part => part.kind === "math");
     const existing = formulas.find(part =>
       part.start <= start && end <= part.end && (start !== end || (part.start < start && start < part.end)),
@@ -275,9 +286,7 @@ export function ExercisePanel({
       const overlap = formulas.filter(part => start < end && start < part.end && part.start < end);
       const from = Math.min(start, overlap[0]?.start ?? start);
       const to = Math.max(end, overlap.at(-1)?.end ?? end);
-      const selected = limitLayout?.start === from && limitLayout.end === to
-        ? limitLayout.quotient
-        : customText.slice(from, to);
+      const selected = customText.slice(from, to);
       const latex = selected === MISSING_FORMULA ? "" : splitMath(selected).map(part => part.value).join("");
       setFormulaEdit({ start: from, end: to, latex, display: false });
     }
@@ -507,9 +516,12 @@ export function ExercisePanel({
               </fieldset>
             )}
             {customText.includes(MISSING_FORMULA) && (
-              <p role="status" className="text-xs" style={{ color: theme.mutedText }}>请选中【待补公式】，点「编辑公式」补全，或粘贴公式截图。</p>
+              <p role="status" className="text-xs" style={{ color: theme.mutedText }}>点题面中的【待补公式】，再点「编辑公式」补全，也可以选中后粘贴截图。</p>
             )}
-            {customText.trim().length > 0 && (
+            {hasFormulaSlots(customText) && (
+              <p role="status" className="text-xs" style={{ color: theme.mutedText }}>题面还有未填写的公式空位。请选中公式，点「编辑公式」补全。</p>
+            )}
+            {customText.trim().length > 0 && !incompleteCustom && (
               <div className="rounded-lg border px-2.5 py-2 text-[12.5px]" style={{ ...inputStyle, opacity: 0.9 }}>
                 <span className="text-[10px] block mb-0.5" style={{ color: theme.mutedText }}>
                   学生预览
@@ -592,7 +604,7 @@ export function ExercisePanel({
         <button
           type="button"
           onClick={handleSend}
-          disabled={!currentDraft || (tab === "custom" && Boolean(pasteJob)) || (needPurpose && !purpose.trim())}
+          disabled={!currentDraft || (tab === "custom" && (incompleteCustom || Boolean(pasteJob))) || (needPurpose && !purpose.trim())}
           data-testid="send-exercise"
           className="w-full py-2 rounded-lg text-sm font-bold disabled:opacity-45 disabled:cursor-not-allowed"
           style={{ background: theme.accentColor, color: "#fff" }}
