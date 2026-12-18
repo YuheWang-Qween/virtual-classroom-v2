@@ -148,6 +148,22 @@
   white-space: nowrap;
 }
 
+.exercise-formula-field math-field {
+  display: block;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.45rem;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font-size: 1.35rem;
+}
+
+.exercise-formula-field math-field::part(menu-toggle) {
+  display: none;
+}
+
 .math-unit-circle {
   background: url('/math-unit-circle.svg') center / contain no-repeat;
   pointer-events: none;

@@ -1,0 +1,277 @@
+"""Browser regression for 自备题 paste, formula editing, preview and send.
+PLAYWRIGHT_CHANNEL=chrome uses an installed Google Chrome instead.
+"""
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = """
+import { createRoot } from "react-dom/client";
+import { ExercisePanel } from "./src/components/math/exercise-panel";
+import { THEME_PRESETS } from "./src/lib/theme";
+createRoot(document.querySelector("main")).render(
+  <ExercisePanel theme={THEME_PRESETS[0]} lesson={{scene: "college", title: "导数"}}
+    blueprint={null} blueprintStatus="idle" sent={[]} sentBankIds={[]}
+    onRequestBatch={() => {}} onSend={draft => window.lastQuestion = draft.text} />
+);
+"""
+
+
+def paste(field, formats, screenshot=False):
+    field.focus()
+    field.evaluate("""(field, {formats, screenshot}) => {
+      const data = new DataTransfer();
+      for (const [type, text] of Object.entries(formats)) data.setData(type, text);
+      if (screenshot) {
+        const png = document.createElement("canvas").toDataURL();
+        const bytes = Uint8Array.from(atob(png.split(",")[1]), c => c.charCodeAt(0));
+        data.items.add(new File([bytes], "formula.png", {type: "image/png"}));
+      }
+      const event = new ClipboardEvent("paste", {clipboardData: data, bubbles: true, cancelable: true});
+      field.dispatchEvent(event);
+      if (!event.defaultPrevented) document.execCommand("insertText", false, data.getData("text/plain"));
+    }""", {"formats": formats, "screenshot": screenshot})
+
+
+def test_clipboard():
+    bundle = subprocess.check_output(
+        ["pnpm", "exec", "esbuild", "--loader=tsx", "--jsx=automatic", "--bundle",
+         '--define:process.env.NODE_ENV="production"', "--log-level=error"],
+        cwd=ROOT, input=FIXTURE, text=True,
+    )
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL"))
+        page = browser.new_page()
+        url = "http://localhost/clipboard-test"
+        page.route(url, lambda route: route.fulfill(content_type="text/html; charset=utf-8", body="<main></main>"))
+        katex_dir = ROOT / "node_modules/katex/dist"
+        page.route("**/fonts/*.woff2", lambda route: route.fulfill(
+            content_type="font/woff2", body=(katex_dir / "fonts" / route.request.url.split("/")[-1]).read_bytes()
+        ))
+        page.goto(url)
+        page.add_style_tag(content=(katex_dir / "katex.min.css").read_text())
+        page.route("**/exercise-test.js", lambda route: route.fulfill(content_type="application/javascript", body=bundle))
+        page.add_script_tag(url="http://localhost/exercise-test.js")
+        page.get_by_role("tab", name="自备题").click()
+        field = page.get_by_label("自备题目")
+        send = page.get_by_role("button", name="发给学生")
+
+        def check_send(expected):
+            expect(field).to_have_value(expected)
+            expect(page.locator(".katex")).to_have_count(1)
+            expect(page.locator(".katex-error")).to_have_count(0)
+            send.click()
+            assert page.evaluate("window.lastQuestion") == expected
+            expect(field).to_have_value("")
+
+        mathml = "<math><msup><mi>x</mi><mn>2</mn></msup></math>"
+        paste(field, {"text/html": "<p>求" + mathml + "的导数。</p>", "text/plain": "求的导数。"})
+        check_send(r"求\(x^{2}\)的导数。")
+
+        office = (
+            "<!--[if gte msEquation 12]><m:oMath><m:f><m:num><m:r><m:t>dy</m:t></m:r></m:num>"
+            "<m:den><m:r><m:t>dx</m:t></m:r></m:den></m:f></m:oMath><![endif]-->"
+            '<![if !msEquation]><img src="file:///equation.png"><![endif]>'
+        )
+        paste(field, {"text/html": "<p>设" + office + "=2x。</p>", "text/plain": "设=2x。"})
+        check_send(r"设\(\frac{dy}{dx}\)=2x。")
+
+        # The reported selection has a side subscript and a horizontal fraction bar.
+        # Verify the actual rendered geometry and the math sent, not only the string in the field.
+        source = r"\lim_{x\to 0}\frac{\sin(3x)}{x}"
+        flat = "lim𝑥→0\nsin(3𝑥)𝑥"
+        rendered = json.loads(subprocess.check_output(
+            ["node", "-e", """
+              const katex = require("katex");
+              console.log(JSON.stringify(["html","htmlAndMathml"].map(output =>
+                katex.renderToString(process.argv[1], {output}))));
+            """, source], cwd=ROOT, text=True,
+        ))
+
+        def check_limit(expected):
+            layout = page.locator(".katex-html")
+            expect(layout).to_have_count(1)
+            fraction = layout.locator(".mfrac")
+            rows = fraction.locator(":scope > .vlist-t > .vlist-r").first.locator(".vlist > span")
+            expect(rows.nth(0)).to_have_text("x")
+            expect(rows.nth(2)).to_have_text("sin(3x)")
+            bar = fraction.locator(".frac-line").bounding_box()
+            assert bar["width"] > 0 and bar["height"] > 0
+            assert rows.nth(2).locator(".mop").bounding_box()["y"] < bar["y"]
+            assert rows.nth(0).locator(".mathnormal").bounding_box()["y"] > bar["y"]
+            op = layout.locator(".mop").get_by_text("lim", exact=True).first.bounding_box()
+            sub = layout.locator(".msupsub .mathnormal").bounding_box()
+            assert sub["x"] >= op["x"] + op["width"] - 1 and sub["y"] > op["y"]
+            check_send(expected)
+
+        paste(field, {"text/html": rendered[1], "text/plain": flat})
+        check_limit(r"\(" + source + r"\)")
+
+        # A browser can serialize only the selected children, dropping the outer math/KaTeX node.
+        fragment = page.evaluate("""html => {
+          const template = document.createElement("template"); template.innerHTML = html;
+          const range = new Range(); range.selectNodeContents(template.content.querySelector("semantics > mrow"));
+          const output = document.createElement("div"); output.append(range.cloneContents()); return output.innerHTML;
+        }""", rendered[1])
+        paste(field, {"text/html": fragment, "text/plain": flat})
+        assert r"\lim_" in field.input_value() and r"\frac{" in field.input_value()
+        check_limit(field.input_value())
+
+        for visual in (rendered[0], page.evaluate("""html => {
+          const temp = document.createElement("div"); temp.innerHTML = html;
+          return temp.querySelector(".base").innerHTML + '<br class="Apple-interchange-newline">';
+        }""", rendered[0])):
+            paste(field, {"text/html": visual, "text/plain": flat})
+            check_limit(field.input_value())
+
+        paste(field, {"text/plain": "题目一\n" + flat + "\n题目二"})
+        expect(field).to_have_value("题目一\n" + flat + "\n题目二")
+        page.get_by_role("button", name="用分式", exact=True).click()
+        check_limit("题目一\n" + r"\(" + source + r"\)" + "\n题目二")
+        paste(field, {"text/plain": flat})
+        page.get_by_role("button", name="用乘积", exact=True).click()
+        expect(page.locator(".frac-line")).to_have_count(0)
+        check_send(r"\(\lim_{x\to 0}\sin(3x)\cdot x\)")
+
+        # A screenshot should replace the selection, survive edits, and send on the first click.
+        page.route("**/api/recognize-question", lambda route: route.fulfill(json={"text": r"\(\sqrt{3}\)"}))
+        field.fill("求X的值。")
+        field.evaluate("field => field.setSelectionRange(1, 2)")
+        paste(field, {}, screenshot=True)
+        expect(field).to_have_value(r"求\(\sqrt{3}\)的值。")
+        field.fill("")
+        paste(field, {"text/html": '<p>已知<img src="file:///equation.png">。</p>'}, screenshot=True)
+        check_send(r"已知\(\sqrt{3}\)。")
+
+        # Build a nested formula with the same buttons and empty slots as a teacher.
+        field.fill("求的值。")
+        field.evaluate("field => field.setSelectionRange(1, 1)")
+        page.get_by_role("button", name="编辑公式", exact=True).click()
+        editor = page.get_by_role("dialog", name="公式编辑器")
+        expect(editor.locator("math-field")).to_be_visible()
+        editor.get_by_role("button", name="分式", exact=True).click()
+        expect(editor.get_by_role("button", name="插入题目")).to_be_disabled()
+        page.keyboard.type("3")
+        page.keyboard.press("Tab")
+        editor.get_by_role("button", name="根式", exact=True).click()
+        page.keyboard.type("5")
+        editor.get_by_role("button", name="插入题目").click()
+        assert field.input_value().startswith(r"求\(\frac{3}{") and field.input_value().endswith(r"}\)的值。")
+        expect(page.locator("mfrac msqrt")).to_have_text("5")
+
+        # Click a particular preview formula, edit its source, and keep the rest of the stem.
+        field.fill(r"已知 $x_1$，求 \(\frac{3}{\sqrt{5}}\) 的值。")
+        page.get_by_role("button", name="编辑公式 x_1", exact=True).click()
+        editor.get_by_role("button", name="LaTeX", exact=True).click()
+        source_input = editor.get_by_role("textbox", name="LaTeX 公式")
+        expect(source_input).to_have_value("x_1")
+        source_input.fill(r"\unknowncommand{x}")
+        expect(editor.get_by_role("button", name="替换所选公式")).to_be_disabled()
+        source_input.fill("x_2")
+        editor.get_by_label("独占一行").check()
+        editor.get_by_role("button", name="替换所选公式").click()
+        edited = r"已知 $$x_2$$，求 \(\frac{3}{\sqrt{5}}\) 的值。"
+        expect(field).to_have_value(edited)
+        expect(page.locator(".katex-display")).to_have_count(1)
+        send.click()
+        assert page.evaluate("window.lastQuestion") == edited
+
+        # A caret next to a formula inserts a new one. A selection crossing a
+        # delimiter replaces the whole intersected formula, keeping valid math on both sides.
+        for start, end, expected in (
+            (2, 2, r"求：\(b\)$a$。"), (5, 5, r"求：$a$\(b\)。"),
+            (1, 3, r"求\(b\)。"), (4, 6, r"求：\(b\)"),
+        ):
+            field.fill("求：$a$。")
+            field.evaluate("(field, range) => field.setSelectionRange(...range)", [start, end])
+            page.get_by_role("button", name="编辑公式", exact=True).click()
+            editor.get_by_role("button", name="LaTeX", exact=True).click()
+            source_input.fill("b")
+            editor.get_by_role("button", name="插入题目" if start == end else "替换所选公式").click()
+            expect(field).to_have_value(expected)
+            expect(page.locator(".katex")).to_have_count(2 if start == end else 1)
+        field.fill("")
+
+        def check_editor_limit(display):
+            mathfield = editor.locator("math-field")
+            expect(mathfield).to_have_js_property("defaultMode", "math" if display else "inline-math")
+            page.evaluate("document.fonts.ready")
+            page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+            operator = mathfield.locator(".ML__latex").get_by_text("lim", exact=True).bounding_box()
+            variable = mathfield.locator(".ML__latex .ML__mathit").first.bounding_box()
+            assert variable["y"] > operator["y"]
+            if display:
+                assert variable["x"] < operator["x"] + operator["width"] / 2
+            else:
+                assert variable["x"] >= operator["x"] + operator["width"] - 1
+
+        # Start with the flattened limit from the screenshot and edit only that fragment.
+        draft = "题一\n" + flat + "\n题二"
+        paste(field, {"text/plain": draft})
+        page.get_by_role("button", name="自己编辑", exact=True).click()
+        editor.get_by_role("button", name="取消", exact=True).click()
+        expect(field).to_have_value(draft)
+        page.get_by_role("button", name="自己编辑", exact=True).click()
+        check_editor_limit(False)
+        editor.get_by_role("button", name="LaTeX", exact=True).click()
+        expect(source_input).to_have_value(source)
+        editor.get_by_role("button", name="替换所选公式").click()
+        check_limit("题一\n" + r"\(" + source + r"\)" + "\n题二")
+
+        # Compose the same example from the palette and send it in inline style.
+        page.get_by_role("button", name="编辑公式", exact=True).click()
+        editor.get_by_role("button", name="分式极限", exact=True).click()
+        check_editor_limit(False)
+        editor.get_by_label("独占一行").check()
+        check_editor_limit(True)
+        editor.get_by_label("独占一行").uncheck()
+        editor.get_by_role("button", name="插入题目").click()
+        assert r"\displaylimits" not in field.input_value()
+        check_limit(field.input_value())
+
+        # The typed limit shortcut and the source editor preserve their lower bounds.
+        page.get_by_role("button", name="编辑公式", exact=True).click()
+        mathfield = editor.locator("math-field")
+        mathfield.focus()
+        page.keyboard.type("limx")
+        page.keyboard.press("Tab")
+        page.keyboard.type("0")
+        check_editor_limit(False)
+        editor.get_by_role("button", name="插入题目").click()
+        expect(page.locator("msub > :nth-child(2)")).to_have_text("x→0")
+        check_send(field.input_value())
+        for operator in ("liminf", "limsup"):
+            page.get_by_role("button", name="编辑公式", exact=True).click()
+            editor.get_by_role("button", name="LaTeX", exact=True).click()
+            source_input.fill("\\" + operator + r"_{n\to\infty}a_n")
+            editor.get_by_role("button", name="可视化", exact=True).click()
+            mathfield.press("End")
+            page.keyboard.type("z")
+            editor.get_by_role("button", name="插入题目").click()
+            assert r"_{n\to\infty}" in field.input_value()
+            check_send(field.input_value())
+
+        # Course templates use the same notation downstream, including a double prime.
+        page.get_by_role("button", name="编辑公式", exact=True).click()
+        editor.get_by_label("公式分类").select_option(label="常微分方程")
+        editor.get_by_role("button", name="二阶线性方程", exact=True).click()
+        editor.get_by_role("button", name="插入题目").click()
+        assert r"\prime\prime" in field.input_value()
+        check_send(field.input_value())
+
+        page.get_by_role("button", name="编辑公式", exact=True).click()
+        editor.get_by_label("公式分类").select_option(label="希腊字母")
+        editor.get_by_role("button", name="λ", exact=True).click()
+        editor.get_by_role("button", name="插入题目").click()
+        assert r"\lambda" in field.input_value()
+        check_send(field.input_value())
+        browser.close()
+
+
+if __name__ == "__main__":
+    test_clipboard()

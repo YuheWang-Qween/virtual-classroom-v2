@@ -8,7 +8,15 @@ import { useMemo } from "react";
 import katex from "katex";
 import { sanitizeLatex } from "@/lib/math/latex";
 
-type Segment = { kind: "text"; value: string } | { kind: "math"; value: string; display: boolean };
+export interface FormulaSegment {
+  kind: "math";
+  value: string;
+  display: boolean;
+  start: number;
+  end: number;
+}
+
+type Segment = { kind: "text"; value: string } | FormulaSegment;
 
 const MATH_PATTERN = /\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;
 
@@ -20,19 +28,19 @@ export function splitMath(input: string): Segment[] {
     if (index > last) segments.push({ kind: "text", value: input.slice(last, index) });
     const display = match[1] !== undefined || match[3] !== undefined;
     const value = match[1] ?? match[2] ?? match[3] ?? match[4] ?? "";
-    segments.push({ kind: "math", value, display });
     last = index + match[0].length;
+    segments.push({ kind: "math", value, display, start: index, end: last });
   }
   if (last < input.length) segments.push({ kind: "text", value: input.slice(last) });
   return segments;
 }
 
-export function renderLatex(latex: string, display: boolean): string {
+export function renderLatex(latex: string, display: boolean, throwOnError = false): string {
   return katex.renderToString(sanitizeLatex(latex), {
     displayMode: display,
-    throwOnError: false,
+    throwOnError,
     strict: "ignore",
-    output: "html",
+    output: "htmlAndMathml",
   });
 }
 
@@ -43,13 +51,23 @@ export function MathFormula({ latex, display = false, className }: { latex: stri
 }
 
 /** 文字 + 行内公式混排 */
-export function MathText({ text, className }: { text: string; className?: string }) {
+export function MathText({ text, className, onEditFormula }: {
+  text: string;
+  className?: string;
+  onEditFormula?: (formula: FormulaSegment) => void;
+}) {
   const segments = useMemo(() => splitMath(text), [text]);
   return (
     <span className={className} style={{ whiteSpace: "pre-wrap" }}>
       {segments.map((seg, i) =>
         seg.kind === "text" ? (
           <span key={i}>{seg.value}</span>
+        ) : onEditFormula ? (
+          <button key={i} type="button" title="编辑这条公式" aria-label={`编辑公式 ${seg.value}`}
+            className={`rounded-sm text-inherit hover:outline hover:outline-1 focus-visible:outline-2 ${seg.display ? "block w-full" : "inline-block align-baseline"}`}
+            onClick={() => onEditFormula(seg)}>
+            <MathFormula latex={seg.value} display={seg.display} />
+          </button>
         ) : (
           <MathFormula key={i} latex={seg.value} display={seg.display} />
         ),
