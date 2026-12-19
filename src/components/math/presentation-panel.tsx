@@ -119,7 +119,7 @@ export function PresentationPanel({ theme }: { theme: ThemePreset }) {
     changePage(slide.page + (event.key === "ArrowLeft" ? -1 : 1));
   }
 
-  const notice = error || (loading ? "正在打开「" + loading + "」…" : slide?.simplified ? "本页部分对象以简化样式显示。" : "");
+  const notice = error || (loading ? "正在打开「" + loading + "」…" : slide?.simplified ? "第 " + slide.page + " 页有对象未能完整预览。需要保留原版式时，可将原课件导出为 PDF 后更换。" : "");
   return (
     <section aria-label="试讲课件" onKeyDown={keyboard} className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto p-3">
       <input ref={input} type="file" accept={PRESENTATION_ACCEPT} aria-label="选择试讲课件" className="hidden" onChange={upload} />

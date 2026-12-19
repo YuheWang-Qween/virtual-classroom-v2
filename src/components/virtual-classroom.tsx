@@ -1106,10 +1106,6 @@ export default function HomePage({ user }: VirtualClassroomProps) {
         setSaveNotice(null);
         const prepared = sessionRef.current;
         if (prepared.blueprintStatus === "error" && !prepared.blueprint) void loadBlueprint(lesson);
-
-        setTimeout(() => {
-            videoControlRef.current?.unmute();
-        }, 500);
     }, [loadBlueprint]);
 
     const handleEndClass = useCallback(async () => {

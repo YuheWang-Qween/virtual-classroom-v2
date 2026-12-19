@@ -21,12 +21,10 @@ declare global {
 }
 
 // ============================================================
-// 教室视频播放组件 - 独立模块，循环播放+声音
-// 浏览器策略：muted+autoPlay可自动播放，用户交互后取消静音
+// 讲课与答题视频全程静音播放
 // ============================================================
 
 export interface ClassroomVideoControls {
-  unmute: () => void;
   playExercise: () => void;
 }
 
@@ -50,12 +48,6 @@ function ClassroomVideo({ videoControlRef, src, exerciseSrc }: ClassroomVideoPro
   }, []);
 
   useImperativeHandle(videoControlRef, () => ({
-    unmute: () => {
-      const lesson = videoRef.current;
-      if (!lesson) return;
-      lesson.muted = false;
-      if (exerciseRef.current?.paused !== false) void lesson.play().catch(() => {});
-    },
     playExercise: () => {
       const clip = exerciseRef.current;
       if (!clip) return;
@@ -75,7 +67,7 @@ function ClassroomVideo({ videoControlRef, src, exerciseSrc }: ClassroomVideoPro
         style={{ transform: "translateZ(0)", willChange: "transform" }}  // 独立合成层：降低上层毛玻璃重绘对视频渲染的影响
         autoPlay
         loop
-        muted           // 默认静音（浏览器允许自动播放）
+        muted
         playsInline
         preload="auto"
         src={src}

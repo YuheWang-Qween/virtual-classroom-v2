@@ -1,0 +1,126 @@
+diff --git a/dist/chunk-3D7Q6J2I.mjs b/dist/chunk-3D7Q6J2I.mjs
+index 4aa20c499068f25f9e4ecb54ad0e9aeb50f833fa..2004c7ca0f48eea855f12444d7ddb86719f4c4ca 100644
+--- a/dist/chunk-3D7Q6J2I.mjs
++++ b/dist/chunk-3D7Q6J2I.mjs
+@@ -1320,9 +1320,16 @@ function parseShape(ctx, container) {
+         actionClick
+       };
+     }
++    // OfficeArt stores cropFromTop/Bottom/Left/Right as signed 16.16 fractions.
++    const crop = {};
++    for (const [i, side] of ["t", "b", "l", "r"].entries()) {
++      const fixed = props.values.get(0x100 + i);
++      if (fixed) crop[side] = Math.round((fixed | 0) * 100000 / 65536);
++    }
+     return {
+       kind: "picture",
+       pictureIndex: pib - 1,
++      crop,
+       name,
+       anchor,
+       rotationDeg,
+diff --git a/dist/chunk-6PZZA2PH.mjs b/dist/chunk-6PZZA2PH.mjs
+index 22cdac4d020f7935acffbe725febfeed86048178..ec90a6fe5a42dc165e00db54dde812a76c6bc662 100644
+--- a/dist/chunk-6PZZA2PH.mjs
++++ b/dist/chunk-6PZZA2PH.mjs
+@@ -1209,13 +1209,22 @@ var graphemes = new Intl.Segmenter(void 0, { granularity: "grapheme" });
+ function wrapStyledRuns(runs, maxWidth, measure, options = {}) {
+   const groups = [];
+   const separators = options.breakAfterHyphen ? /(\r\n|[\r\n]|[ \t]+)|(?<=-)/u : /(\r\n|[\r\n]|[ \t]+)/u;
++  // PowerPoint can wrap between East Asian graphemes without a visible space.
++  const eastAsian = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff01-\uff60]/u;
++  const noStart = /^[\p{Pe}\p{Pf}、。，．！？：；％…,.!?:;%]/u;
++  const noEnd = /[\p{Ps}\p{Pi}]$/u;
++  const wrapEastAsian = options.breakAfterHyphen && Number.isFinite(maxWidth);
++  const tokens = (word) => wrapEastAsian && eastAsian.test(word)
++    ? Array.from(graphemes.segment(word), ({ segment }) => segment) : [word];
+   for (const [source, run] of runs.entries()) {
+-    for (const token of run.text.split(separators).filter(Boolean)) {
++    for (const token of run.text.split(separators).filter(Boolean).flatMap(tokens)) {
+       const kind = /^[\r\n]+$/u.test(token) ? "break" : /^[ \t]+$/u.test(token) ? "space" : "word";
+       let group = groups.at(-1);
+       const previous = group?.pieces.at(-1)?.text ?? "";
+       const afterHyphen = options.breakAfterHyphen && (/\p{L}-$/u.test(previous) || previous === "-" && /\p{L}$/u.test(group?.pieces.at(-2)?.text ?? ""));
+-      if (!group || group.kind !== kind || kind === "break" || afterHyphen) {
++      const eastAsianBoundary = wrapEastAsian && (eastAsian.test(previous) || eastAsian.test(token))
++        && !noEnd.test(previous) && !noStart.test(token);
++      if (!group || group.kind !== kind || kind === "break" || afterHyphen || eastAsianBoundary) {
+         group = { kind, pieces: [] };
+         groups.push(group);
+       }
+diff --git a/dist/package-writer-3WYMHY6D.mjs b/dist/package-writer-3WYMHY6D.mjs
+index 483ab4cd7e5f223996935ffcadbf8b5003fc0f5a..d79632367e8c06445bdc56df399b9a16a3f7ed27 100644
+--- a/dist/package-writer-3WYMHY6D.mjs
++++ b/dist/package-writer-3WYMHY6D.mjs
+@@ -255,7 +255,9 @@ function picXml(picture, ctx) {
+   }
+   const id = ctx.nextId();
+   const name = esc(picture.name ?? `Picture ${id}`);
+-  return `<p:pic><p:nvPicPr>${cNvPrXml(id, name, picture.actionClick, ctx)}<p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${media.relId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(picture)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
++  const sides = Object.entries(picture.crop ?? {});
++  const srcRect = sides.length ? `<a:srcRect ${sides.map(([side, value]) => `${side}="${value}"`).join(" ")}/>` : "";
++  return `<p:pic><p:nvPicPr>${cNvPrXml(id, name, picture.actionClick, ctx)}<p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${media.relId}"/>${srcRect}<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(picture)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+ }
+ function grpXml(group, ctx) {
+   const id = ctx.nextId();
+diff --git a/dist/pptx/converter/index.cjs b/dist/pptx/converter/index.cjs
+index e103ee38b295dc12e134d8455f0b3c69b57cd4fa..d4e51be843c6912405e0e46d2b970ca0d52b205e 100644
+--- a/dist/pptx/converter/index.cjs
++++ b/dist/pptx/converter/index.cjs
+@@ -18737,13 +18737,22 @@ var init_smartart_text_wrap_fit = __esm({
+ function wrapStyledRuns(runs, maxWidth, measure3, options = {}) {
+   const groups = [];
+   const separators2 = options.breakAfterHyphen ? /(\r\n|[\r\n]|[ \t]+)|(?<=-)/u : /(\r\n|[\r\n]|[ \t]+)/u;
++  // PowerPoint can wrap between East Asian graphemes without a visible space.
++  const eastAsian = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff01-\uff60]/u;
++  const noStart = /^[\p{Pe}\p{Pf}、。，．！？：；％…,.!?:;%]/u;
++  const noEnd = /[\p{Ps}\p{Pi}]$/u;
++  const wrapEastAsian = options.breakAfterHyphen && Number.isFinite(maxWidth);
++  const tokens = (word) => wrapEastAsian && eastAsian.test(word)
++    ? Array.from(graphemes.segment(word), ({ segment }) => segment) : [word];
+   for (const [source, run] of runs.entries()) {
+-    for (const token of run.text.split(separators2).filter(Boolean)) {
++    for (const token of run.text.split(separators2).filter(Boolean).flatMap(tokens)) {
+       const kind = /^[\r\n]+$/u.test(token) ? "break" : /^[ \t]+$/u.test(token) ? "space" : "word";
+       let group = groups.at(-1);
+       const previous = group?.pieces.at(-1)?.text ?? "";
+       const afterHyphen = options.breakAfterHyphen && (/\p{L}-$/u.test(previous) || previous === "-" && /\p{L}$/u.test(group?.pieces.at(-2)?.text ?? ""));
+-      if (!group || group.kind !== kind || kind === "break" || afterHyphen) {
++      const eastAsianBoundary = wrapEastAsian && (eastAsian.test(previous) || eastAsian.test(token))
++        && !noEnd.test(previous) && !noStart.test(token);
++      if (!group || group.kind !== kind || kind === "break" || afterHyphen || eastAsianBoundary) {
+         group = { kind, pieces: [] };
+         groups.push(group);
+       }
+diff --git a/dist/pptx/index.cjs b/dist/pptx/index.cjs
+index 218bf49d41b86655afd0bd9bdf6c060a710fc1c8..edbd3a690bfca732c2948b54fdc0824c16b8ba33 100644
+--- a/dist/pptx/index.cjs
++++ b/dist/pptx/index.cjs
+@@ -210119,9 +210119,16 @@ function parseShape3(ctx, container2) {
+         actionClick
+       };
+     }
++    // OfficeArt stores cropFromTop/Bottom/Left/Right as signed 16.16 fractions.
++    const crop = {};
++    for (const [i, side] of ["t", "b", "l", "r"].entries()) {
++      const fixed = props.values.get(0x100 + i);
++      if (fixed) crop[side] = Math.round((fixed | 0) * 100000 / 65536);
++    }
+     return {
+       kind: "picture",
+       pictureIndex: pib - 1,
++      crop,
+       name,
+       anchor,
+       rotationDeg,
+@@ -210912,7 +210919,9 @@ function picXml(picture, ctx) {
+   }
+   const id = ctx.nextId();
+   const name = esc(picture.name ?? `Picture ${id}`);
+-  return `<p:pic><p:nvPicPr>${cNvPrXml(id, name, picture.actionClick, ctx)}<p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${media.relId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(picture)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
++  const sides = Object.entries(picture.crop ?? {});
++  const srcRect = sides.length ? `<a:srcRect ${sides.map(([side, value]) => `${side}="${value}"`).join(" ")}/>` : "";
++  return `<p:pic><p:nvPicPr>${cNvPrXml(id, name, picture.actionClick, ctx)}<p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${media.relId}"/>${srcRect}<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(picture)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+ }
+ function grpXml(group2, ctx) {
+   const id = ctx.nextId();

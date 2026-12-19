@@ -11,7 +11,7 @@
 - **多角色课堂对话**：每轮 2~4 名学生自发回复（LLM 驱动），支持点名提问、发言频率均衡控制
 - **语音闭环**：Web Audio VAD 自动断句 → ASR 识别 → LLM 生成学生回复 → 按学生音色 TTS 播报
 - **试讲课件**：中学、大学课堂右栏均可上传自己的 PowerPoint、Word 或 PDF，逐页展示、跳页或放大。课件仅在浏览器本地读取，不再把讲授语音显示成板书。
-- 在中学或大学数学课堂点击「发给学生」，会静音播放对应学段的学生做题视频，播完自动接回讲课画面。再次发题会从头播放。
+- 中学和大学数学课堂的讲课、答题视频均以原画质静音播放。每次点击「发给学生」都会从头播放对应学段的答题片段，播完自动回到讲课画面。
 - **AI 助教**：左栏文本问答，可读取教材、全部课堂对话与学生画像，提供教学建议
 - **下课报告**：HTML 格式完整报告，含参与度分析、教学评价与改进建议
 - **3 套主题**：晨光校园 / 书香雅苑 / 薄暮校园，各绑定专属实景背景与配色
@@ -53,6 +53,8 @@ pnpm build
 - PowerPoint（.ppt、.pptx）：按顺序展示非隐藏幻灯片，包括文字、内嵌图片和原生数学公式。静态预览不播放动画或音视频，不加载外链图片。
 - Word（.doc、.docx）：在本机生成分页预览，保留正文、表格、内嵌图片和公式。字体替换和复杂对象可能与 Word 不同；台上需要固定版式时，可从 Word 导出 PDF。
 - PDF（.pdf）：直接渲染原页，无需 OCR，纯图片的扫描件也可展示。受密码保护的文档请先解除密码。
+
+课件兼容性回归已接入 `pnpm run validate`，也可单独运行 `pnpm run test:courseware`。测试逐页核对公式、中文断行、组合叠放、图片裁剪和表格位置，包含独立生成的 PPTX 及由 LibreOffice 导出的旧版 PPT。
 
 安装依赖时会准备本地 PDF 渲染资源并生成课件 worker；修改 worker 后运行 `pnpm run build:slide-viewer`。Word 预览使用随应用提供的 [Droid Sans Fallback](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-14.0.0_r1/data/fonts/) 显示中文，授权见 `public/classroom-fonts/NOTICE`。
 

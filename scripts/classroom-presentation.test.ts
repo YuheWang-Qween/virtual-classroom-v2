@@ -4,9 +4,12 @@ import { test } from "node:test";
 import { buildPptFile } from "@christophervr/ole2/legacy-ppt-writer";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { Presentation } from "ooxml-core/pptx";
+import sharp from "sharp";
 import { openPdf } from "ooxml-core/pdf";
+import { NS, parseXml } from "ooxml-core/xml";
 import { checkPresentationFile, PRESENTATION_MAX_BYTES } from "@/lib/math/classroom-presentation";
 import { openCourseware } from "@/lib/math/open-courseware";
+import { prepareMetafileSvg } from "@/lib/math/presentation-metafiles";
 import { openPresentation } from "@/lib/math/render-presentation";
 import { wordPreviewPdf } from "@/lib/math/word-courseware";
 
@@ -87,6 +90,179 @@ test("renders legacy binary PPT slides rather than extracting their text", async
   assert.match(await show(2).image.text(), /<image[^>]+data:image\/png;base64,/u);
 });
 
+// The small WMF fixture draws a prime, integral, two bracket pieces and a vertical ellipsis.
+async function symbolFontUrl(): Promise<string> {
+  const font = await readFile("public/classroom-fonts/CoursewareSymbol.woff");
+  return "data:font/woff;base64," + font.toString("base64");
+}
+
+function checkMetafileSymbols(preview: Element): void {
+  const url = preview.getAttribute("href") ?? "";
+  assert.match(url, /^data:image\/svg\+xml;base64,/u);
+  const drawing = parseXml(Buffer.from(url.slice(url.indexOf(",") + 1), "base64").toString("utf8"));
+  assert.match(drawing.getElementsByTagName("style")[0]?.textContent ?? "", /data:font\/woff;base64,d09GRg/u);
+  const glyphs = Array.from(drawing.getElementsByTagName("text"));
+  assert.equal(glyphs.filter((glyph) => glyph.getAttribute("font-family") === "CoursewareSymbol").map((glyph) => glyph.textContent).join(""), "¢òéë");
+  assert.equal(glyphs.at(-1)?.textContent, "⋮");
+}
+
+test("renders one grouped MathType preview and preserves the authored gap for it in the text", async () => {
+  const deck = await Presentation.create();
+  deck.addSlide("Blank").addText("若          在", { x: 12, y: 20, width: 400, height: 90, fontFamily: "华文中宋", fontSize: 32 });
+  const parts = unzipSync(await deck.save());
+  parts["ppt/media/symbols.wmf"] = await readFile("scripts/fixtures/courseware/symbols.wmf");
+  const slide = "ppt/slides/slide1.xml";
+  const rels = "ppt/slides/_rels/slide1.xml.rels";
+  parts[rels] = strToU8(strFromU8(parts[rels]).replace("</Relationships>",
+    '<Relationship Id="rIdFormula" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/symbols.wmf"/></Relationships>'));
+  const frame = `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="8" name="公式"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>
+    <p:xfrm><a:off x="381000" y="190500"/><a:ext cx="1143000" cy="571500"/></p:xfrm>
+    <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole">
+      <p:oleObj progId="Equation.DSMT4"><p:embed/><p:pic><p:blipFill><a:blip r:embed="rIdFormula"/></p:blipFill></p:pic></p:oleObj>
+    </a:graphicData></a:graphic></p:graphicFrame>`;
+  const group = `<p:grpSp><p:nvGrpSpPr><p:cNvPr id="7" name="证明"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+    <p:grpSpPr><a:xfrm><a:off x="952500" y="476250"/><a:ext cx="1905000" cy="952500"/>
+      <a:chOff x="0" y="0"/><a:chExt cx="1905000" cy="952500"/></a:xfrm></p:grpSpPr>
+    <mc:AlternateContent xmlns:mc="${NS.mc}"><mc:Choice xmlns:future="urn:future-office" Requires="future">${frame}</mc:Choice>
+      <mc:Fallback>${frame}</mc:Fallback></mc:AlternateContent></p:grpSp>`;
+  parts[slide] = strToU8(strFromU8(parts[slide]).replace("</p:spTree>", group + "</p:spTree>"));
+  const show = await openPresentation(asFile(zipSync(parts), "组合中的公式.pptx"), symbolFontUrl);
+  const svg = parseXml(await show(1).image.text());
+  const text = Array.from(svg.getElementsByTagName("text")).find((line) => line.textContent === "若          在");
+  assert.ok(text);
+  assert.equal(text.getAttributeNS(NS.xml, "space"), "preserve");
+  const gap = Array.from(text.getElementsByTagName("tspan")).find((run) => run.textContent === "          ");
+  assert.ok(gap);
+  const size = Number(gap.getAttribute("font-size") || text.getAttribute("font-size"));
+  assert.equal(Number(gap.getAttribute("textLength")), 10 * 0.32 * size);
+  const images = Array.from(svg.getElementsByTagName("image"));
+  assert.equal(images.length, 1);
+  assert.equal(images[0].getAttribute("width"), "120");
+  assert.equal(images[0].getAttribute("height"), "60");
+  assert.match(images[0].parentElement?.getAttribute("transform") ?? "", /translate\(40[ ,]+20\)/u);
+  checkMetafileSymbols(images[0]);
+});
+
+test("renders the same symbol font and formula geometry in a binary PowerPoint picture", async () => {
+  const wmf = await readFile("scripts/fixtures/courseware/symbols.wmf");
+  const anchor = { x: 952500, y: 476250, w: 1143000, h: 571500 };
+  const bytes = await buildPptFile({
+    widthEmu: 9144000, heightEmu: 6858000,
+    pictures: [{ extension: "wmf", bytes: wmf, metafile: { bounds: [0, 0, 120, 60], widthEmu: anchor.w, heightEmu: anchor.h } }],
+    slides: [{ shapes: [{ kind: "picture", anchor, pictureIndex: 0 }] }],
+  });
+  const show = await openPresentation(asFile(bytes, "旧版公式.ppt"), symbolFontUrl);
+  const svg = parseXml(await show(1).image.text());
+  const image = svg.getElementsByTagName("image")[0];
+  assert.ok(image);
+  assert.equal(image.getAttribute("width"), "120");
+  checkMetafileSymbols(image);
+});
+
+function readSvgImage(url: string): Document {
+  assert.match(url, /^data:image\/svg\+xml;base64,/u);
+  return parseXml(Buffer.from(url.slice(url.indexOf(",") + 1), "base64").toString("utf8"));
+}
+
+test("scales both WMF axes together when a MathType formula exceeds the SVG dimension limit", async () => {
+  const wmf = await readFile("scripts/fixtures/courseware/symbols.wmf");
+  // META_SETWINDOWEXT stores height and width as signed 16-bit logical units.
+  wmf.writeInt16LE(2336, 42);
+  wmf.writeInt16LE(13344, 44);
+  const deck = await Presentation.create();
+  deck.addSlide("Blank").addImage("data:image/png;base64," + pixel, { x: 10, y: 10, width: 556, height: 98 });
+  const parts = unzipSync(await deck.save());
+  const relPath = "ppt/slides/_rels/slide1.xml.rels";
+  parts[relPath] = strToU8(strFromU8(parts[relPath]).replace(/Target="[^"]+\.png"/u, 'Target="../media/wide.wmf"'));
+  parts["ppt/media/wide.wmf"] = wmf;
+  const show = await openPresentation(asFile(zipSync(parts), "长公式.pptx"), symbolFontUrl);
+  const image = parseXml(await show(1).image.text()).getElementsByTagName("image")[0];
+  const svg = readSvgImage(image.getAttribute("href")!);
+  const [, , width, height] = svg.documentElement.getAttribute("viewBox")!.split(" ").map(Number);
+  assert.ok(Math.abs(height - width * 2336 / 13344) < 1);
+  checkMetafileSymbols(image);
+});
+
+test("embeds symbol outlines inside nested Word drawing images and preserves UTF-8 text", async () => {
+  const inner = '<svg xmlns="http://www.w3.org/2000/svg"><text font-family="Symbol">¹Þæçè</text><text font-family="MT Extra">M</text><text>通解</text></svg>';
+  const href = "data:image/svg+xml;base64," + Buffer.from(inner).toString("base64");
+  const raster = "data:image/png;base64," + pixel;
+  const outer = readSvgImage(await prepareMetafileSvg(
+    '<svg xmlns="http://www.w3.org/2000/svg"><image href="' + href + '"/><image href="' + raster + '"/></svg>', symbolFontUrl,
+  ));
+  const images = outer.getElementsByTagName("image");
+  const drawing = readSvgImage(images[0].getAttribute("href")!);
+  const glyphs = drawing.getElementsByTagName("text");
+  assert.match(drawing.getElementsByTagName("style")[0].textContent ?? "", /data:font\/woff;base64,d09GRg/u);
+  assert.equal(glyphs[0].getAttribute("font-family"), "CoursewareSymbol");
+  assert.equal(glyphs[0].textContent, "¹Þæçè");
+  assert.equal(glyphs[1].textContent, "⋮");
+  assert.equal(glyphs[2].textContent, "通解");
+  assert.equal(images[1].getAttribute("href"), raster);
+});
+
+test("keeps the physical EMF frame for OLE and the ink bounds for the same standalone picture", async () => {
+  // ENHMETAHEADER, a rectangle, then EMR_EOF. The frame is 100 × 50 mm at 100 dpi.
+  const emf = Buffer.alloc(132);
+  emf.writeUInt32LE(1, 0);
+  emf.writeUInt32LE(88, 4);
+  [20, 10, 119, 39, 0, 0, 10000, 5000].forEach((value, i) => emf.writeInt32LE(value, 8 + i * 4));
+  emf.writeUInt32LE(0x464d4520, 40);
+  emf.writeUInt32LE(0x10000, 44);
+  emf.writeUInt32LE(emf.length, 48);
+  emf.writeUInt32LE(3, 52);
+  emf.writeUInt16LE(1, 56);
+  [1000, 1000, 254, 254].forEach((value, i) => emf.writeInt32LE(value, 72 + i * 4));
+  [43, 24, 20, 10, 119, 39, 14, 20, 0, 0, 20].forEach((value, i) => emf.writeInt32LE(value, 88 + i * 4));
+  const deck = await Presentation.create();
+  deck.addSlide("Blank").addImage("data:image/png;base64," + pixel, { x: 0, y: 0, width: 100, height: 30 });
+  const parts = unzipSync(await deck.save());
+  const relPath = "ppt/slides/_rels/slide1.xml.rels";
+  const rels = parseXml(strFromU8(parts[relPath]));
+  const imgRel = Array.from(rels.getElementsByTagName("Relationship")).find((r) => r.getAttribute("Type")?.endsWith("/image"))!;
+  const slidePath = "ppt/slides/slide1.xml";
+  const frame = `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="9" name="Word"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>
+    <p:xfrm><a:off x="0" y="0"/><a:ext cx="3750000" cy="1875000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole">
+    <p:oleObj progId="Word.Document.12"><p:embed/><p:pic><p:blipFill><a:blip r:embed="${imgRel.getAttribute("Id")}"/></p:blipFill></p:pic></p:oleObj>
+    </a:graphicData></a:graphic></p:graphicFrame>`;
+  parts[relPath] = strToU8(strFromU8(parts[relPath]).replace(imgRel.getAttribute("Target")!, "../media/frame.emf"));
+  parts[slidePath] = strToU8(strFromU8(parts[slidePath]).replace("</p:spTree>", frame + "</p:spTree>"));
+  parts["ppt/media/frame.emf"] = emf;
+  const show = await openPresentation(asFile(zipSync(parts), "画布.pptx"));
+  const doc = parseXml(await show(1).image.text());
+  const images = Array.from(doc.getElementsByTagName("image"));
+  assert.equal(images.length, 2);
+  for (const image of images) {
+    const drawing = readSvgImage(image.getAttribute("href")!);
+    const view = drawing.documentElement.getAttribute("viewBox")!.split(" ").map(Number);
+    if (image.getAttribute("data-pptx-element") === "ole") {
+      assert.deepEqual(view.slice(0, 2), [-20, -10]);
+      assert.ok(Math.abs(view[2] - 10000 / 25.4) < 0.01);
+      assert.ok(Math.abs(view[3] - 5000 / 25.4) < 0.01);
+    } else assert.deepEqual(view, [0, 0, 100, 30]);
+  }
+});
+
+test("wraps Chinese by grapheme across styled runs while respecting punctuation and no-wrap boxes", async () => {
+  const deck = await Presentation.create();
+  const sample = "解方程时（先检查常数解），再分离变量求通解。";
+  const slide = deck.addSlide("Blank");
+  for (const y of [0, 200]) slide.addText(sample, { x: 0, y, width: 145, height: 200, fontSize: 18 });
+  const parts = unzipSync(await deck.save());
+  const path = "ppt/slides/slide1.xml";
+  let body = 0;
+  const xml = strFromU8(parts[path]).replace(/<a:bodyPr[^>]*>/gu, (tag) =>
+    tag.replace(/ wrap="[^"]*"/u, "").replace("<a:bodyPr", '<a:bodyPr wrap="' + (++body === 1 ? "square" : "none") + '"'));
+  parts[path] = strToU8(xml.replaceAll(sample, '解方程时</a:t></a:r><a:r><a:rPr b="1"/><a:t>（先检查常数解），再分离变量求通解。'));
+  const show = await openPresentation(asFile(zipSync(parts), "段落.pptx"));
+  const doc = parseXml(await show(1).image.text());
+  const lines = Array.from(doc.getElementsByTagName("text"), (line) => line.textContent ?? "");
+  assert.equal(lines.pop(), sample);
+  assert.ok(lines.length >= 3, JSON.stringify(lines));
+  assert.equal(lines.join(""), sample);
+  assert.ok(lines.every((line) => !/^[），。]|（$/u.test(line)));
+});
+
 test("draws editable Office fractions on the slide baseline alongside ordinary text", async () => {
   const deck = await Presentation.create();
   deck.addSlide("Blank").addText("公式位置", { x: 40, y: 50, width: 600, height: 150 });
@@ -110,4 +286,80 @@ test("rejects renamed text, unreadable packages, and decks without visible pages
   const deck = await Presentation.create();
   deck.addSlide("Blank").setHidden(true);
   await assert.rejects(openPresentation(asFile(await deck.save(), "隐藏.pptx")), /没有可放映/u);
+});
+
+
+for (const format of ["pptx", "ppt"]) {
+  test("preserves layer order, crop, table cells and picture-only pages in independently authored " + format, async () => {
+    // The fixture was authored with python-pptx and exported to PPT by LibreOffice.
+    // Sample the interiors, away from font substitutions and antialiasing at edges.
+    const file = "phase-plane." + format;
+    const show = await openPresentation(asFile(await readFile("scripts/fixtures/courseware/" + file), file));
+    const pages = [
+      { text: "相平面  Phase plane", colors: [[144, 240, "187f91"], [336, 336, "ce4836"], [690, 240, "453385"], [816, 288, "453385"]] },
+      { text: "特征值  Eigenvalues重根共轭根r = 0r ≠ 0", colors: [[432, 317, "e1ecf2"], [816, 317, "efe4ce"], [432, 461, "dbecdd"], [816, 461, "f4d7d0"]] },
+      { text: "", colors: [[240, 360, "e6a620"], [720, 360, "453385"]] },
+    ] as const;
+    for (const [index, expected] of pages.entries()) {
+      const page = show(index + 1);
+      assert.equal(page.count, pages.length);
+      assert.equal(page.simplified, false);
+      const svg = await page.image.text();
+      const doc = parseXml(svg);
+      assert.equal(doc.documentElement.getAttribute("viewBox"), "0 0 960 720");
+      assert.equal(Array.from(doc.getElementsByTagName("text"), (line) => line.textContent).join(""), expected.text);
+      const { data, info } = await sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      for (const [x, y, rgb] of expected.colors) {
+        const offset = (y * info.width + x) * info.channels;
+        const channels = Buffer.from(rgb, "hex");
+        assert.ok(channels.every((value, channel) => Math.abs(data[offset + channel] - value) <= 4),
+          file + " page " + page.page + " at (" + x + ", " + y + ") expected " + rgb + ", got " + data.subarray(offset, offset + 3).toString("hex"));
+      }
+    }
+  });
+}
+
+test("uses the Office-saved equation picture when present and retains the editable formula if it is missing", async () => {
+  const deck = await Presentation.create();
+  const page = deck.addSlide("Blank");
+  page.addText("先读条件");
+  page.addText("替换为公式");
+  page.addImage("data:image/png;base64," + pixel, { x: 35, y: 50, width: 120, height: 60 });
+  page.addText("再作答");
+  const parts = unzipSync(await deck.save());
+  const path = "ppt/slides/slide1.xml";
+  const original = strFromU8(parts[path]);
+  const equationShape = original.match(/<p:sp>(?:(?!<\/p:sp>)[\s\S])*替换为公式[\s\S]*?<\/p:sp>/u)![0]
+    .replace(/<a:r>[\s\S]*?<\/a:r>/u, '<a14:m><m:oMath xmlns:m="' + NS.m + '"><m:r><m:t>dy</m:t></m:r></m:oMath></a14:m>');
+  const pic = original.match(/<p:pic>[\s\S]*?<\/p:pic>/u)![0];
+  const branch = `<mc:AlternateContent xmlns:mc="${NS.mc}" xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main">
+    <mc:Choice Requires="a14">${equationShape}</mc:Choice><mc:Fallback>${pic}</mc:Fallback></mc:AlternateContent>`;
+  parts[path] = strToU8(original.replace(/<p:sp>(?:(?!<\/p:sp>)[\s\S])*替换为公式[\s\S]*?<\/p:pic>/u, branch));
+  const media = Object.keys(parts).find((part) => /^ppt\/media\/.*\.png$/u.test(part))!;
+  for (const source of ["saved", "truncated", "missing"]) {
+    const present = source === "saved";
+    if (source === "truncated") parts[media] = parts[media].subarray(0, 8);
+    if (source === "missing") delete parts[media];
+    const show = await openPresentation(asFile(zipSync(parts), "兼容预览.pptx"));
+    const page = show(1);
+    const svg = await page.image.text();
+    assert.equal(page.simplified, false);
+    assert.equal(svg.includes("data:image/png;base64," + pixel), present);
+    assert.equal(svg.includes(">dy</text>"), !present);
+    const object = present ? svg.indexOf("data:image/png") : svg.indexOf(">dy</text>");
+    assert.ok(svg.indexOf("先读条件") < object && object < svg.indexOf("再作答"));
+  }
+});
+
+test("flags a failed symbol font only on the affected slide", async () => {
+  const deck = await Presentation.create();
+  deck.addSlide("Blank").addText("正常页");
+  deck.addSlide("Blank").addImage("data:image/png;base64," + pixel);
+  const parts = unzipSync(await deck.save());
+  const rels = "ppt/slides/_rels/slide2.xml.rels";
+  parts[rels] = strToU8(strFromU8(parts[rels]).replace(/Target="[^"]+\.png"/u, 'Target="../media/formula.wmf"'));
+  parts["ppt/media/formula.wmf"] = await readFile("scripts/fixtures/courseware/symbols.wmf");
+  const show = await openPresentation(asFile(zipSync(parts), "带旧公式的课件.pptx"), async () => { throw new Error("unavailable"); });
+  assert.equal(show(2).simplified, true);
+  assert.equal(show(1).simplified, false);
 });

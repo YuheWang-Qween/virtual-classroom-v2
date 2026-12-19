@@ -1,4 +1,9 @@
 
+CoursewareSymbol.woff packages the FoxitSymbol CFF outlines distributed with
+PDF.js as a WOFF with the Adobe Symbol byte encoding. See LICENSE_FOXIT.
+
+DroidSansFallback.ttf
+
    Copyright (c) 2005-2008, The Android Open Source Project
 
    Licensed under the Apache License, Version 2.0 (the "License");
