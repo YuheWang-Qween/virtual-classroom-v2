@@ -49,18 +49,6 @@ async function batchFrom(response: Response): Promise<{ blueprint: LessonBluepri
   return response.json();
 }
 
-test("a primary classroom accepts a self-chosen topic and generates exercises for that age group", async (context) => {
-  const lesson: LessonContext = { scene: "primary", title: "认识分数" };
-  mockOutput(context, async (messages) => {
-    const prompt = String(messages[0].content);
-    assert.match(prompt, /小学数学试讲/);
-    assert.ok(prompt.includes(lesson.title));
-    return output(["把一个圆平均分成四份，其中的一份可以用哪个分数表示？"]);
-  });
-  const { blueprint } = await batchFrom(await requestBatch(lesson));
-  assert.equal(blueprint.exercises.length, 1);
-});
-
 test("every ODE section offers individual teaching points and its original whole-section scope", () => {
   const book = findCollegeTextbook("ode4");
   assert.ok(book);

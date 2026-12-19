@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { NextRequest } from "next/server";
 import { requireSession } from "@/lib/require-session";
-import { describeLesson, describeLessonScope, SCENES } from "@/lib/math/scenes";
+import { describeLesson, describeLessonScope } from "@/lib/math/scenes";
 import { materialReference } from "@/lib/math/lesson-materials";
 import { EXERCISES_PER_BATCH, type LessonPlanEvent } from "@/lib/math/lesson-plan-stream";
 import { buildStandardContext } from "@/lib/math/standards";
@@ -70,19 +70,18 @@ ${describeLessonScope(lesson)}
 教学要点：${plan.keyPoints.join("；")}
 ${exercises}`;
   }
-  const sceneRule = {
-    primary: "你是小学数学教师。请围绕试讲课题拆解教学要点，从小学生熟悉的数量、图形或生活情境入手。练习应当用小学生学过的知识作答，答案写清想法与关键步骤。",
-    middle: `你是中学数学教研员。请依据所给人教版教材课时，结合对应课程标准，判断本课时应该讲什么。
+  const sceneRule =
+    lesson.scene === "middle"
+      ? `你是中学数学教研员。请依据所给人教版教材课时，结合对应课程标准，判断本课时应该讲什么。
 - 只针对这一个课时，不要扩展到整章
 - 学业要求写成「学生能……」的可检验表述
 - 能力素养从课标核心素养中选取（如抽象能力、运算能力、推理能力、几何直观、模型观念、数据观念、空间观念、应用意识、创新意识；高中为数学抽象、逻辑推理、数学建模、直观想象、数学运算、数据分析），并说明在本课如何体现
-- 备选题为本课配套的课堂练习，覆盖不同要点，难度由易到难；每题给出严谨的参考答案`,
-    college: `你是大学数学专业课教师。请为讲授者要讲的内容拆解应讲要点。
+- 备选题为本课配套的课堂练习，覆盖不同要点，难度由易到难；每题给出严谨的参考答案`
+      : `你是大学数学专业课教师。请为讲授者要讲的内容拆解应讲要点。
 - 要点覆盖：定义（含条件）、概念含义/直观理解、关键性质或定理、推导/证明思路、典型例子与反例、应用
 - 学业要求写成「讲授者应能……」的可检验表述
 - 能力素养写本内容主要锻炼的数学能力
-- 备选题用于检验迁移：整批覆盖辨析判断、改错、计算/证明和应用；每题给出严谨的参考答案`,
-  }[lesson.scene];
+- 备选题用于检验迁移：整批覆盖辨析判断、改错、计算/证明和应用；每题给出严谨的参考答案`;
 
   const standard = buildStandardContext(lesson, "plan");
   return `${sceneRule}
@@ -328,7 +327,7 @@ export async function POST(req: NextRequest) {
 
   const body = (await req.json()) as { lesson?: LessonContext; exclude?: string[]; seenIds?: string[] };
   const lesson = body.lesson;
-  if (!lesson || !Object.hasOwn(SCENES, lesson.scene) || !lesson.title) {
+  if (!lesson || (lesson.scene !== "middle" && lesson.scene !== "college") || !lesson.title) {
     return Response.json({ error: "缺少课时信息" }, { status: 400 });
   }
   const exclude = asStringArray(body.exclude, EXERCISES_PER_BATCH * 3, 800);

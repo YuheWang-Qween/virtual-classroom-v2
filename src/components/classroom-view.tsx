@@ -3,6 +3,7 @@
 import { useCallback, useRef, useEffect, useImperativeHandle, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { STUDENTS, type Student } from "@/lib/students";
+import { SCENES } from "@/lib/math/scenes";
 import type { ClassMessage } from "@/lib/types";
 
 const FALLBACK_STUDENT = {
@@ -23,8 +24,6 @@ declare global {
 // 教室视频播放组件 - 独立模块，循环播放+声音
 // 浏览器策略：muted+autoPlay可自动播放，用户交互后取消静音
 // ============================================================
-
-const DEFAULT_VIDEO_URL = '/classroom-middle-lesson.mp4?v=20261207';
 
 export interface ClassroomVideoControls {
   unmute: () => void;
@@ -174,7 +173,7 @@ export default function ClassroomView({
   fetchTtsRef,
   ttsHoldRef,
   videoControlRef,
-  videoSrc = DEFAULT_VIDEO_URL,
+  videoSrc = SCENES.middle.classroomVideo,
   exerciseVideoSrc,
 }: ClassroomViewProps) {
   // ===== 底层音频资源 =====

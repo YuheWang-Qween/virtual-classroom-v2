@@ -2,7 +2,7 @@
 
 ## 项目概览
 
-"虚拟课堂"已改造为**数学虚拟课堂智能体**，讲授者（师范生 / 数学专业学生）面向 12 名 AI 虚拟学生（6男6女）语音授课。**小学数学**可自拟课题试讲，**中学数学**按初中或高中人教版教材选课时试讲，**大学数学**从教材选择或自拟知识点讲解。原始需求见《数学虚拟课堂智能体_新增功能清单》（23 项）。
+"虚拟课堂"已改造为**数学虚拟课堂智能体**：讲授者（师范生 / 数学专业学生）面向 12 名 AI 虚拟学生（6男6女）语音授课。分两个入口——**中学数学**（初中 / 高中，按人教版教材选课时试讲，检查教学组织与育人目标）与**大学数学**（专业课自拟知识点讲解，应对多角度追问）。需求来源：《数学虚拟课堂智能体_新增功能清单》（23 项）。
 
 ### 版本技术栈
 
@@ -44,7 +44,7 @@
 │   │   ├── practice-analysis.ts  # LLM结构化学情分析 + 练习记录落库
 │   │   ├── practice-query.ts     # 练习记录查询/聚合/按学生分组 (service_role)
 │   │   ├── practice-types.ts     # 学情模块类型定义
-│   │   └── subjects.ts           # 数学学科类型，开课入口配置见 lib/math/scenes.ts
+│   │   └── subjects.ts           # 学科类型（仅数学：中学数学 / 大学数学两个入口）
 │   └── storage/database/shared/schema.ts  # Drizzle表定义 (practice_sessions)
 ```
 
@@ -86,7 +86,7 @@
 
 | 功能清单编号 | 实现位置 |
 |---|---|
-| 1 试讲场景 | `lib/math/scenes.ts`（学生身份、互动规则按场景分开） |
+| 1 两种场景 | `lib/math/scenes.ts`（学生身份、互动规则按场景分开） |
 | 2/4 教材课时与课标 | `lib/math/curriculum.ts`（初中六册按人教版 2024 新版教材实物拆解，见 `docs/初中数学课时目录.md`；高中五册按人教 A 版 2019 教材实物拆解，见 `docs/高中数学课时目录.md`；初中课标为 2022年版2025年修订，高中课标为 2017年版2025年修订） |
 | 4 课标原文接入 | `lib/math/standards/`：初中第四学段课标原文（核心素养、目标、四领域内容要求/学业要求/教学提示、学业质量、教学建议、评价建议、附录2 行为动词分类）与高中必修/选择性必修课标原文（学科核心素养、目标要求、九个主题、学业质量、教学与评价建议、附录1 素养水平划分；必修按水平一、选择性必修按水平二设定目标），按章名匹配领域/主题后注入课时蓝图、带教导师、下课复盘提示词；可读版见 `docs/初中数学课标_2022年版2025年修订_第四学段.md`、`docs/高中数学课标_2017年版2025年修订_必修与选择性必修.md` |
 | 3 大学两种入口 | `components/math/lesson-setup.tsx` 与 `lib/math/college-catalog.ts` 支持从《常微分方程》第四版的 8 章 26 节中选择教材小节、建议知识点或整节，也可自拟知识点。选中小节或建议知识点后，学生可自行细分并选一项试讲。目录见 `docs/大学数学教材目录.md` |
@@ -100,7 +100,7 @@
 | 18/22/23 复盘 | `api/end-class` 报告增加知识点覆盖与遗漏、育人目标落实、选题匹配观察（大学场景为追问应对情况） |
 
 - 电子课本：12 册教材 PDF 放在 `content/textbooks/`（不在 `public/`，不能直接下载），经 `GET /api/textbook/[volumeId]` 登录后读取，支持 Range；`lib/math/textbook-pages.ts` 记录每个课时 / 节的起始页。开课页「查看教材」按钮跳内置阅读器 `/textbook/[volumeId]?page=N`（`components/math/textbook-reader.tsx`）：按页加载 `GET /api/textbook/[volumeId]/page/[page]`（`lib/textbook-split.ts` 用 pdf-lib 懒拆分单页 + 磁盘缓存 + 后台整册预热，缓存 dev 在 `content/textbooks/pages/`（不进 git）、prod 在 `/tmp/textbook-pages/`），单页几百 KB 翻页秒开，预加载当前页 ±1，键盘 ←/→ 翻页。教材由项目方提供并声明拥有使用授权
-- 课堂按 `SCENES[scene].classroomVideo` 播放讲课画面，发题后播放该场景的 `exerciseVideo`，片段结束后恢复讲课画面。小学数学使用原片 `public/classroom-primary.mp4` 和 `public/classroom-primary-exercise.mp4`。中学和大学的讲课片段分别为 `public/classroom-middle-lesson.mp4` 与 `public/classroom-college.mp4`。
+- 课堂根据 `SCENES[scene]` 选择视频。中学数学（初中和高中）讲课时播放 `public/classroom-middle-lesson.mp4`，发题时播放 `public/classroom-middle-exercise.mp4`，答题片段播完后恢复讲课。大学数学使用 `public/classroom-college.mp4` 和 `public/classroom-college-exercise.mp4`。
 - 学生不再对每句话抢答：讲授中默认不插话，有疑问举手等待点名
 - 本地无 Coze 凭证时所有 AI 接口不可用，只能验证界面；AI 行为需部署到 Coze 后实测
 

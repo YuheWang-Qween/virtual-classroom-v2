@@ -330,7 +330,7 @@ function SelectScreen(
                     <div className={`w-full max-w-5xl flex-1 min-h-0 flex-col ${step === "class" ? "flex" : "hidden"}`}>
                     <PaperCard className="px-6 py-6 md:px-12 md:py-7 flex-1 min-h-0" testId="paper-class">
                         <PaperHeader compact />
-                        <PaperSteps current={3} scene={pendingLesson?.scene} />
+                        <PaperSteps current={3} />
                         <div className="mt-5 flex flex-col flex-1 min-h-0">
                         {/* 本次讲授内容 + 返回修改 */}
                         {pendingLesson && (
@@ -341,7 +341,7 @@ function SelectScreen(
                             >
                                 <div className="min-w-0 flex-1">
                                     <p className="text-[11px] font-semibold" style={{ color: currentTheme.accentColor }}>
-                                        {SCENES[pendingLesson.scene].name} · {pendingLesson.volumeLabel ?? (pendingLesson.scene === "primary" ? "自拟课题" : "自拟知识点")}
+                                        {SCENES[pendingLesson.scene].name} · {pendingLesson.volumeLabel ?? "自拟知识点"}
                                     </p>
                                     <p className="text-base font-bold mt-0.5 truncate" style={{ color: currentTheme.titleColor }}>
                                         {pendingLesson.title}

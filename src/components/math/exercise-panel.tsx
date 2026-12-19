@@ -510,7 +510,7 @@ export function ExercisePanel({
                 ? <li>对照上方原图<strong>核对识别结果</strong>，在题面中直接修改文字、题号和条件。</li>
                 : <li>在题面框<strong>输入或粘贴题目</strong>。可以从 Word、PDF 或网页复制整题，也可以直接粘贴公式截图进行识别。</li>}
               <li>把光标放在需要公式的位置，点<strong>「编辑公式」</strong>，选择模板或切换到 LaTeX 输入。
-                {lesson.scene === "college" ? "「分式极限」模板依次填变量、趋近值、分子和分母。" : "「分式」模板先填分子，再填分母。"}
+                {needPurpose ? "「分式」模板先填分子，再填分母。" : "「分式极限」模板依次填变量、趋近值、分子和分母。"}
                 按 <kbd className="rounded border px-1 font-mono" style={{ borderColor: theme.inputBorder }}>Tab</kbd> 切换方框，填完点「插入题目」。
               </li>
               <li><strong>对照原题核对排版</strong>。点题面中的公式可修改。遇到排版提示，按原题选「用分式」或「用乘积」。选中{MISSING_FORMULA}再点「编辑公式」可补全缺失的公式。</li>

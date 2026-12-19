@@ -1,7 +1,8 @@
 // ============================================================
-// 数学课堂场景配置
-// 小学 / 中学数学试讲：看师范生如何组织教学、检查学生是否学会
+// 两种训练场景配置（功能清单第 1 项）
+// 中学数学试讲：看师范生如何组织教学、检查学生是否学会
 // 大学专业课讲解：看讲授者自己是否理解、能否应对追问
+// 两种场景的学生口吻、提问规则、评价规则完全分开
 // ============================================================
 
 import type { Subject } from "@/lib/subjects";
@@ -22,32 +23,14 @@ export interface SceneConfig {
 }
 
 export const SCENES: Record<SceneId, SceneConfig> = {
-  primary: {
-    id: "primary",
-    name: "小学数学",
-    shortName: "小学数学",
-    description: "自选小学数学课题，面向虚拟小学生试讲",
-    focus: "练习用图形、实物和生活例子讲清数学概念",
-    classroomVideo: "/classroom-primary.mp4",
-    exerciseVideo: "/classroom-primary-exercise.mp4",
-    subject: {
-      id: "math-primary",
-      name: "小学数学",
-      icon: "🧮",
-      iconImage: "/subjects/subject-math.png",
-      description: "小学数学自选课题试讲",
-      color: "#8f513d",
-      teachingStyle: "讲授者是师范生。观察他如何借助实物、图形或生活情境引出数学问题，是否请小学生用自己的话说明想法，并通过练习检查理解。",
-    },
-  },
   middle: {
     id: "middle",
     name: "中学数学",
     shortName: "中学数学",
     description: "初中 / 高中：按人教版教材选课时，面向虚拟学生试讲一节课",
     focus: "关注你如何组织教学、检查学生是否真的学会",
-    classroomVideo: "/classroom-middle-lesson.mp4?v=20261207",
-    exerciseVideo: "/classroom-middle-exercise.mp4",
+    classroomVideo: "/classroom-middle-lesson.mp4?v=20261219",
+    exerciseVideo: "/classroom-middle-exercise.mp4?v=20261219",
     subject: {
       id: "math-middle",
       name: "中学数学",
@@ -93,9 +76,6 @@ export function describeLesson(lesson: LessonContext): string {
 }
 
 export function describeLessonScope(lesson: LessonContext): string {
-  if (lesson.scene === "primary") {
-    return `场景：小学数学试讲\n讲授者自拟课题：${lesson.topic ?? lesson.title}`;
-  }
   if (lesson.scene === "middle") {
     const lines = [
       `场景：中学数学试讲（${lesson.stage ? STAGE_LABELS[lesson.stage] : "中学"}）`,
@@ -134,7 +114,7 @@ export function getStudentIdentity(lesson: LessonContext): string {
 - 说话自然、书面化程度适中，可以使用数学术语和公式
 - 人设中的性格、语言风格沿用，学业水平中的强弱项按「大学数学专业学生」的水平理解`;
   }
-  const stageName = lesson.scene === "primary" ? "小学生" : lesson.stage === "senior" ? "高中生" : "初中生";
+  const stageName = lesson.stage === "senior" ? "高中生" : "初中生";
   return `虚拟学生身份：${stageName}，正在听一位实习老师（师范生）试讲本节课。
 - 用${stageName}的口吻说话，自然、简短，不说成人化套话
 - 人设中的性格、语言风格沿用，学业水平按「${stageName}」理解，学业一般的学生会出现该学段典型错误`;
@@ -142,12 +122,6 @@ export function getStudentIdentity(lesson: LessonContext): string {
 
 /** 场景专属的互动与提问规则（功能清单第 12、13、19、20、21 项） */
 export function getSceneInteractionRules(scene: SceneId): string {
-  if (scene === "primary") {
-    return `## 小学数学试讲的互动规则
-1. 听老师讲解时先认真听，等一个例子讲完再举手问具体的问题。
-2. 老师提问或发题时，用本课的图形、算式或生活例子作答，说清楚自己是怎样想的。回应要符合小学生的词汇和知识水平。
-3. 老师询问是否理解时，可以用一个具体例子说出困惑，或展示自己的做法请老师检查。`;
-  }
   if (scene === "middle") {
     return `## 中学试讲的互动规则（检查师范生是否检查了学生的学习）
 1. **概念讲完后的理解检查**：判断讲授者刚刚是否讲完了一个概念（定义/性质/法则）。

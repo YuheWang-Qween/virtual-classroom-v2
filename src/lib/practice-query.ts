@@ -27,8 +27,11 @@ function asAnalysis(value: unknown): PracticeAnalysis | null {
   };
 }
 
-/** 学情查询仅包含数学试讲场景的记录。 */
-export const TEACHING_SUBJECT_IDS = ['math-primary', 'math-middle', 'math-college'] as const;
+/** 当前开课入口支持的学科。 */
+export const TEACHING_SUBJECT_IDS = ['math-middle', 'math-college'] as const;
+
+// 已在旧入口生成的试讲记录仍可按原学科查看。
+const recordedSubjectIds = [...TEACHING_SUBJECT_IDS, 'math-primary'];
 
 /** 拉取练习记录（轻量字段）。userId 提供时只查该用户。 */
 export async function fetchPracticeRows(userId?: string): Promise<PracticeSessionRow[]> {
@@ -36,7 +39,7 @@ export async function fetchPracticeRows(userId?: string): Promise<PracticeSessio
   let query = admin
     .from('practice_sessions')
     .select(LIGHT_COLUMNS)
-    .in('subject_id', [...TEACHING_SUBJECT_IDS])
+    .in('subject_id', recordedSubjectIds)
     .order('created_at', { ascending: false })
     .limit(500);
   if (userId) query = query.eq('user_id', userId);
@@ -55,7 +58,7 @@ export async function fetchPracticeRecordById(id: string): Promise<(PracticeSess
     .from('practice_sessions')
     .select(`${LIGHT_COLUMNS}, report_html`)
     .eq('id', id)
-    .in('subject_id', [...TEACHING_SUBJECT_IDS])
+    .in('subject_id', recordedSubjectIds)
     .maybeSingle();
   if (error) throw new Error(`查询练习记录失败: ${error.message}`);
   if (!data) return null;
