@@ -5,8 +5,8 @@
 
 import type { SchoolStage } from "@/lib/math/curriculum";
 
-/** 两种训练场景（功能清单第 1 项）：两者的提问与评价规则互相独立 */
-export type SceneId = "middle" | "college";
+/** 开课时选择的数学课堂场景 */
+export type SceneId = "primary" | "middle" | "college";
 
 /** 开课时确定的课时/知识点上下文 */
 export interface LessonContext {
@@ -26,7 +26,7 @@ export interface LessonContext {
   standard?: string;
   /** 大学：讲解入口 */
   collegeEntry?: "catalog" | "topic";
-  /** 大学：自行输入的知识点，如「极限」 */
+  /** 自拟的小学课题或大学知识点 */
   topic?: string;
   teachingPoint?: string;
   parentTeachingPoint?: string;

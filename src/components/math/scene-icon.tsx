@@ -30,7 +30,7 @@ export function SceneIcon({ scene, color, size = 34 }: SceneIconProps) {
     "aria-hidden": true,
   };
 
-  if (scene === "middle") {
+  if (scene !== "college") {
     return (
       <svg {...common}>
         {/* 三角尺 */}

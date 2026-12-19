@@ -6,6 +6,7 @@
 // ============================================================
 
 import type { ReactNode } from "react";
+import type { SceneId } from "@/lib/math/types";
 import { COURSE_SUBTITLE, COURSE_TITLE } from "@/lib/math/course-identity";
 import type { ThemePreset } from "@/lib/theme";
 
@@ -91,14 +92,14 @@ export function PaperHeader({ compact = false }: { compact?: boolean }) {
   );
 }
 
-const STEP_LABELS = ["选择入口", "选择内容", "育人目标", "认识学生"] as const;
 const STEP_NUMERALS = ["壹", "贰", "叁", "肆"] as const;
 
 /** 壹贰叁肆步骤：current 为 0–3 */
-export function PaperSteps({ current }: { current: number }) {
+export function PaperSteps({ current, scene }: { current: number; scene?: SceneId }) {
+  const labels = ["选择入口", "选择内容", scene === "primary" ? "课前准备" : "育人目标", "认识学生"];
   return (
     <ol className="math-step-axis relative mt-4 grid w-full max-w-md shrink-0 grid-cols-4" aria-label={`第 ${current + 1} 步，共 4 步`} style={{ fontFamily: PAPER.serif }}>
-      {STEP_LABELS.map((label, i) => {
+      {labels.map((label, i) => {
         const active = i === current;
         const done = i < current;
         return (

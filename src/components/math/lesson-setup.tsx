@@ -2,11 +2,11 @@
 
 // ============================================================
 // 开课设置（功能清单第 1、2、3、4、5 项）—— 三屏向导
-//   第 1 屏：选择入口（中学数学 / 大学数学）
+//   第 1 屏：选择入口（小学数学 / 中学数学 / 大学数学）
 //   第 2 屏：选择讲授内容
-//            中学：学段 + 三栏（册别 → 单元 → 课时）
+//            小学：自拟课题；中学：学段 + 三栏（册别 → 单元 → 课时）
 //            大学：教材 → 章 → 节 → 试讲知识点，或自拟知识点
-//   第 3 屏：中学必填育人目标；两种场景都可选填补充材料
+//   第 3 屏：中学必填育人目标；各场景都可选填补充材料
 // 完成后交给上层进入「认识班级学生」
 // ============================================================
 
@@ -42,6 +42,7 @@ import { appendMaterial, MATERIAL_ACCEPT, MATERIAL_CHAR_LIMIT, MATERIAL_FILE_MB 
 import { readLessonMaterial } from "@/lib/math/read-lesson-material";
 
 const TOPIC_EXAMPLES = ["极限", "导数的定义", "一致连续", "线性无关", "特征值与特征向量", "条件概率"];
+const PRIMARY_TOPIC_EXAMPLES = ["表内乘法", "认识分数", "长方形的面积"];
 const EMPTY_SUBDIVISION: CollegeSubdivision = { enabled: false, selectedId: 1, points: [{ id: 1, text: "" }] };
 
 const ENTRY_COVERS = {
@@ -50,7 +51,7 @@ const ENTRY_COVERS = {
     { id: "s1a", label: "必修第一册" },
   ],
   college: [{ id: "ode4", label: "常微分方程（第四版）" }],
-} as const satisfies Record<SceneId, readonly { id: string; label: string }[]>;
+} as const satisfies Partial<Record<SceneId, readonly { id: string; label: string }[]>>;
 
 type WizardStep = 1 | 2 | 3;
 
@@ -63,6 +64,7 @@ interface LessonSetupProps {
 export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const [wizardStep, setWizardStep] = useState<WizardStep>(1);
   const [scene, setScene] = useState<SceneId>("middle");
+  const [primaryTopic, setPrimaryTopic] = useState("");
   // ---- 中学 ----
   const [stage, setStage] = useState<SchoolStage>("junior");
   const [volumeId, setVolumeId] = useState<string>("");
@@ -72,7 +74,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const [goalError, setGoalError] = useState<string | null>(null);
   // ---- 大学 ----
   const [collegeEntry, setCollegeEntry] = useState<"catalog" | "topic">("catalog");
-  const [topic, setTopic] = useState("");
+  const [collegeTopic, setCollegeTopic] = useState("");
   const [bookId, setBookId] = useState<string>(COLLEGE_TEXTBOOKS[0]?.id ?? "");
   const [chapterId, setChapterId] = useState<string>("");
   const [sectionId, setSectionId] = useState<string>("");
@@ -109,11 +111,14 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   const subdivision = subdivisions[scopeId] ?? EMPTY_SUBDIVISION;
   const catalogLesson = resolveCollegeLesson(selectedScope?.lesson, subdivision);
   const missingCatalogContent = subdivision.enabled ? "请填写选中的细分知识点" : "请选择试讲范围";
+  const usingCollegeCatalog = scene === "college" && collegeEntry === "catalog";
+  const topic = scene === "primary" ? primaryTopic : collegeTopic;
+  const setTopic = scene === "primary" ? setPrimaryTopic : setCollegeTopic;
 
   const contentReady =
     scene === "middle"
       ? Boolean(volume && unit && lesson)
-      : collegeEntry === "catalog"
+      : usingCollegeCatalog
         ? Boolean(catalogLesson)
         : topic.trim().length > 0;
 
@@ -122,7 +127,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
       ? volume && unit && lesson
         ? [`${STAGE_LABELS[stage]} · ${volume.grade}${volume.volume}`, unit.title, lesson.title]
         : []
-      : collegeEntry === "catalog"
+      : usingCollegeCatalog
         ? book && chapter && section && catalogLesson
           ? [
               book.title, chapter.title, `${section.optional ? "*" : ""}${section.no} ${section.title}`,
@@ -130,7 +135,7 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
             ].filter((label) => label !== undefined)
           : []
         : topic.trim()
-          ? ["自拟知识点", topic.trim()]
+          ? [scene === "primary" ? "小学数学试讲" : "自拟知识点", topic.trim()]
           : [];
 
   const importMaterials = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -179,13 +184,13 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
       });
       return;
     }
-    if (collegeEntry === "catalog") {
+    if (usingCollegeCatalog) {
       if (catalogLesson) onStart({ ...catalogLesson, notes: notes.trim() || undefined });
       return;
     }
     const t = topic.trim();
     if (!t) return;
-    onStart({ scene: "college", collegeEntry: "topic", topic: t, title: t, notes: notes.trim() || undefined });
+    onStart({ scene, collegeEntry: scene === "college" ? "topic" : undefined, topic: t, title: t, notes: notes.trim() || undefined });
   };
 
   const inputStyle = { background: theme.inputBg, borderColor: theme.inputBorder, color: theme.bodyText };
@@ -297,18 +302,18 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
   return (
     <div className="flex flex-col gap-5 min-h-0 flex-1" data-testid="setup-wizard" data-step={wizardStep}>
       {/* 壹贰叁肆步骤（第 4 步「认识学生」在下一页） */}
-      <PaperSteps current={wizardStep - 1} />
+      <PaperSteps current={wizardStep - 1} scene={scene} />
 
       <div className="flex-1 min-h-0 overflow-y-auto pr-1" style={{ scrollbarWidth: "thin" }}>
         {/* ===================== 第 1 屏：选择入口 ===================== */}
         {wizardStep === 1 && (
           <div className="space-y-4">
-            <StepTitle theme={theme} title="选择入口" hint="先确定这次是中学试讲还是大学专业课讲解" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6" role="radiogroup" aria-label="入口">
+            <StepTitle theme={theme} title="选择入口" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="入口">
               {(Object.keys(SCENES) as SceneId[]).map((id) => {
                 const cfg = SCENES[id];
                 const active = scene === id;
-                const ink = id === "middle" ? PAPER.rust : PAPER.sage;
+                const ink = id === "college" ? PAPER.sage : PAPER.rust;
                 return (
                   <button
                     key={id}
@@ -333,16 +338,19 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1" style={{ color: ink }}>
                           <SceneIcon scene={id} color="currentColor" size={22} />
                           <span className="text-[21px] font-bold" style={{ fontFamily: PAPER.serif, color: active ? ink : PAPER.ink }}>{cfg.name}</span>
-                          <span aria-hidden="true" className="ml-auto whitespace-nowrap font-serif text-xs italic">{id === "middle" ? "a² + b² = c²" : "∫₀¹ f(x) dx"}</span>
+                          <span aria-hidden="true" className="ml-auto whitespace-nowrap font-serif text-xs italic">{id === "primary" ? "½ + ½ = 1" : id === "middle" ? "a² + b² = c²" : "∫₀¹ f(x) dx"}</span>
                         </span>
                         <span className="block text-[13px] mt-2 leading-relaxed" style={{ color: PAPER.body }}>{cfg.description}</span>
                         <span className="block text-xs mt-1.5 leading-relaxed" style={{ color: PAPER.muted }}>{cfg.focus}</span>
                       </span>
                       <span
                         className="math-grid flex items-center justify-center gap-3 px-2.5 py-3 transition-colors @min-[23rem]:order-first @min-[23rem]:w-40 @min-[23rem]:shrink-0"
-                        style={{ backgroundColor: active ? ink : id === "middle" ? PAPER.spine : PAPER.sageSoft, color: active ? "#fff" : ink }}
+                        style={{ backgroundColor: active ? ink : id === "college" ? PAPER.sageSoft : PAPER.spine, color: active ? "#fff" : ink }}
                       >
-                        {ENTRY_COVERS[id].map((cover) => (
+                        {id === "primary" ? (
+                          <Image src="/classroom-primary-preview.webp" alt="小学数学课堂" width={360} height={202}
+                            unoptimized draggable={false} className="h-24 max-w-full rounded-sm object-cover shadow-sm" />
+                        ) : ENTRY_COVERS[id].map((cover) => (
                           <span key={cover.id} className="flex min-w-0 flex-col items-center gap-1.5">
                             <Image src={`/textbook-covers/${cover.id}.webp`} alt={`${cover.label}封面`} width={208} height={294} unoptimized draggable={false} className="h-20 w-auto rounded-[2px] object-contain shadow-sm @min-[23rem]:h-[90px]" />
                             <span aria-hidden="true" className="text-center text-[11px] leading-tight">{cover.label}</span>
@@ -426,26 +434,28 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
           </div>
         )}
 
-        {wizardStep === 2 && scene === "college" && (
+        {wizardStep === 2 && scene !== "middle" && (
           <div className="space-y-3">
             <div className="flex items-end justify-between gap-3 flex-wrap">
               <StepTitle
                 theme={theme}
-                title="选择讲解内容"
-                hint={collegeEntry === "catalog" ? "可以讲整节，也可以选一个知识点直接试讲或继续细分。" : "输入一个想讲的知识点"}
+                title={scene === "primary" ? "填写小学试讲课题" : "选择讲解内容"}
+                hint={usingCollegeCatalog ? "可以讲整节，也可以选一个知识点直接试讲或继续细分。" : undefined}
               />
-              <Segmented
-                theme={theme}
-                ariaLabel="讲解入口"
-                value={collegeEntry}
-                options={[
-                  { value: "catalog", label: "教材目录" },
-                  { value: "topic", label: "自拟知识点" },
-                ]}
-                onChange={(v) => setCollegeEntry(v as "catalog" | "topic")}
-              />
+              {scene === "college" && (
+                <Segmented
+                  theme={theme}
+                  ariaLabel="讲解入口"
+                  value={collegeEntry}
+                  options={[
+                    { value: "catalog", label: "教材目录" },
+                    { value: "topic", label: "自拟知识点" },
+                  ]}
+                  onChange={(v) => setCollegeEntry(v as "catalog" | "topic")}
+                />
+              )}
             </div>
-            {collegeEntry === "catalog" ? (
+            {usingCollegeCatalog ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="flex min-w-0 items-center gap-2 text-xs font-semibold" style={{ color: theme.mutedText }}>
@@ -526,13 +536,14 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                   id="setup-topic"
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
-                  placeholder="输入一个想讲的知识点，如「极限」"
+                  aria-label={scene === "primary" ? "小学试讲课题" : "自拟知识点"}
+                  placeholder={scene === "primary" ? "输入想试讲的课题，如「认识分数」" : "输入一个想讲的知识点，如「极限」"}
                   maxLength={60}
                   className="w-full rounded-xl border px-4 py-3 text-sm"
                   style={inputStyle}
                 />
                 <div className="flex flex-wrap gap-1.5">
-                  {TOPIC_EXAMPLES.map((t) => (
+                  {(scene === "primary" ? PRIMARY_TOPIC_EXAMPLES : TOPIC_EXAMPLES).map((t) => (
                     <button
                       key={t}
                       type="button"
@@ -544,9 +555,9 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                     </button>
                   ))}
                 </div>
-                <p className="text-[11px]" style={{ color: theme.mutedText }}>
+                {scene === "college" && <p className="text-[11px]" style={{ color: theme.mutedText }}>
                   不需要先上传讲稿。虚拟同学会根据你讲的内容，在讲完一个片段后追问。
-                </p>
+                </p>}
               </div>
             )}
           </div>
@@ -648,11 +659,11 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
                   </div>
                 )}
               </div>
-            ) : (
+            ) : scene === "college" ? (
               <p className="text-sm leading-relaxed" style={{ color: theme.bodyText }}>
                 讲解时，虚拟同学会在你讲完一个片段后，从概念、辨析、改错、应用等角度追问。下一步可以先认识他们。
               </p>
-            )}
+            ) : null}
 
             {notesOpen ? (
               <div className="space-y-2">
@@ -730,9 +741,9 @@ export function LessonSetup({ theme, isStarting, onStart }: LessonSetupProps) {
             {wizardStep === 2 && !contentReady
               ? scene === "middle"
                 ? "请先选择课时"
-                : collegeEntry === "catalog"
+                : usingCollegeCatalog
                   ? missingCatalogContent
-                  : "请先输入知识点"
+                  : scene === "primary" ? "请先填写课题" : "请先输入知识点"
               : "下一步"}
           </button>
         ) : (

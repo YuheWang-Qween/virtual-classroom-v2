@@ -27,8 +27,8 @@ function asAnalysis(value: unknown): PracticeAnalysis | null {
   };
 }
 
-/** 平台只提供中学数学 / 大学数学两个学科，历史遗留的其他学科记录一律不查不展示。 */
-export const TEACHING_SUBJECT_IDS = ['math-middle', 'math-college'] as const;
+/** 学情查询仅包含数学试讲场景的记录。 */
+export const TEACHING_SUBJECT_IDS = ['math-primary', 'math-middle', 'math-college'] as const;
 
 /** 拉取练习记录（轻量字段）。userId 提供时只查该用户。 */
 export async function fetchPracticeRows(userId?: string): Promise<PracticeSessionRow[]> {
