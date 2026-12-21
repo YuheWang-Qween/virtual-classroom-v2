@@ -363,3 +363,33 @@ test("flags a failed symbol font only on the affected slide", async () => {
   assert.equal(show(2).simplified, true);
   assert.equal(show(1).simplified, false);
 });
+
+test("keeps binary PPT text wrapping, insets and ink position for equations stored as pictures", async () => {
+  // LibreOffice .ppt fixture: the same EMF formula appears twice. The first picture
+  // has extra blank space on the right, where a separate text box starts at x=336.
+  const file = "factor-layout.ppt";
+  const show = await openPresentation(asFile(await readFile("scripts/fixtures/courseware/" + file), file));
+  const slide = show(1);
+  assert.equal(slide.simplified, false);
+  const svg = await slide.image.text();
+  const doc = parseXml(svg);
+  const lines = Array.from(doc.getElementsByTagName("text"));
+  assert.deepEqual(lines.map((line) => line.textContent), ["积分因子的意义", "允许换行的长", "标题", "乘以积分因子前的方程"]);
+  assert.ok(lines.every((line) => Number(line.getAttribute("x")) === 0));
+
+  const { data, info } = await sharp(Buffer.from(svg)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const rightmostGlyph = (top: number) => {
+    let right = -1;
+    for (let y = top; y < top + 40; y++) {
+      for (let x = 96; x < 336; x++) {
+        if (data[(y * info.width + x) * info.channels] < 160) right = Math.max(right, x);
+      }
+    }
+    return right;
+  };
+  const padded = rightmostGlyph(90);
+  const tight = rightmostGlyph(182);
+  // The office PDF shows both lines ending near x=311 on the 960-pixel slide.
+  assert.ok(Math.abs(tight - 311) <= 5);
+  assert.ok(Math.abs(padded - tight) <= 2);
+});

@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   ooxml-core@2.21.0:
-    hash: tqmvyvqb4heypo4tgojgyp7g5m
+    hash: 2kriefiv5idx6eepvjhxexyvmm
     path: patches/ooxml-core@2.21.0.patch
 
 importers:
@@ -171,7 +171,7 @@ importers:
         version: 0.4.6(react-dom@19.2.3(react@19.2.3))(react@19.2.3)
       ooxml-core:
         specifier: 2.21.0
-        version: 2.21.0(patch_hash=tqmvyvqb4heypo4tgojgyp7g5m)(@napi-rs/canvas@1.2.1)
+        version: 2.21.0(patch_hash=2kriefiv5idx6eepvjhxexyvmm)(@napi-rs/canvas@1.2.1)
       pdf-lib:
         specifier: ^1.17.1
         version: 1.17.1
@@ -11953,7 +11953,7 @@ snapshots:
     dependencies:
       which-pm-runs: 1.1.0
 
-  ooxml-core@2.21.0(patch_hash=tqmvyvqb4heypo4tgojgyp7g5m)(@napi-rs/canvas@1.2.1):
+  ooxml-core@2.21.0(patch_hash=2kriefiv5idx6eepvjhxexyvmm)(@napi-rs/canvas@1.2.1):
     dependencies:
       '@xmldom/xmldom': 0.9.12
       emf-converter: 5.0.17(@napi-rs/canvas@1.2.1)

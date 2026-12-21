@@ -15,7 +15,7 @@ async function loadSymbolFont(): Promise<string> {
   return "data:font/woff;base64," + bytesToBase64(new Uint8Array(await response.arrayBuffer()));
 }
 
-/** An OLE frame includes the document's whitespace, even where the EMF drew no ink. */
+/** Retain the physical frame and origin, including the area where the EMF drew no ink. */
 function restoreObjectFrame(svg: Element, info: MetafileInfo): void {
   const { bounds, frame, device, deviceMm } = info;
   if (info.format === "wmf" || !frame || !device || !deviceMm) return;
@@ -80,7 +80,7 @@ async function formulaPreview(bytes: ArrayBuffer, useFrame: boolean, font: () =>
 }
 
 export async function preparePresentationMetafiles(
-  handler: PptxHandler, slides: PptxSlide[], readSymbolFont = loadSymbolFont,
+  handler: PptxHandler, slides: PptxSlide[], readSymbolFont = loadSymbolFont, legacyPpt = false,
 ): Promise<Set<PptxSlide>> {
   const simplifiedSlides = new Set<PptxSlide>();
   const previews = new Map<string, string | undefined>();
@@ -95,8 +95,10 @@ export async function preparePresentationMetafiles(
     if (element.type !== "ole" && element.type !== "picture" && element.type !== "image") return;
     const path = element.type === "ole" ? element.previewImagePath : element.imagePath;
     if (!path || !/\.(?:wmf|emf)$/iu.test(path)) return;
-    const useFrame = element.type === "ole" && /\.emf$/iu.test(path);
-    const key = useFrame ? "ole:" + path : path;
+    // Binary PPT picture records may be equation previews too. Their EMF frame
+    // is the whole picture, even if only a narrow part of it contains glyphs.
+    const useFrame = /\.emf$/iu.test(path) && (legacyPpt || element.type === "ole");
+    const key = useFrame ? "frame:" + path : path;
     if (!previews.has(key)) {
       const bytes = await handler.getMediaArrayBuffer(path);
       const preview = bytes && await formulaPreview(bytes, useFrame, symbolFont).catch(() => undefined);

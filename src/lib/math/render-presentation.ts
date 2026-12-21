@@ -29,7 +29,7 @@ export async function openPresentation(file: File, readSymbolFont?: () => Promis
   if (deck.slides.length > LIMITS.maxSlides) throw new Error("课件超过 200 页，请拆分后重试。");
   const slides = deck.slides.filter((slide) => !slide.hidden);
   if (!slides.length) throw new Error("课件中没有可放映的幻灯片，请确认页面没有全部隐藏。");
-  const simplifiedSlides = await preparePresentationMetafiles(handler, slides, readSymbolFont);
+  const simplifiedSlides = await preparePresentationMetafiles(handler, slides, readSymbolFont, isOfficeBinary);
   return (page) => {
     if (!Number.isInteger(page) || page < 1 || page > slides.length) throw new Error("这页幻灯片不存在。");
     const slide = slides[page - 1];
