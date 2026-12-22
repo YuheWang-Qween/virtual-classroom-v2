@@ -4,7 +4,7 @@ import LoginButton from '@/components/login-button';
 import VirtualClassroom from '@/components/virtual-classroom';
 import { getChaoxingLoginOptions } from '@/lib/chaoxing-client';
 import { COURSE_SUBTITLE, COURSE_TITLE } from '@/lib/math/course-identity';
-import { getSessionUser } from '@/lib/supabase-auth';
+import { getSessionUser, isLocalDevAuthEnabled } from '@/lib/supabase-auth';
 
 function LoginScreen() {
   return (
@@ -20,6 +20,25 @@ function LoginScreen() {
         <h1 className="mt-2 font-serif text-2xl font-bold text-[#3d2218] sm:text-4xl">{COURSE_TITLE}</h1>
         <p className="mb-8 mt-2 text-sm tracking-[0.06em] text-[#76503f] sm:text-base">{COURSE_SUBTITLE}</p>
         <LoginButton {...getChaoxingLoginOptions()} />
+        {isLocalDevAuthEnabled() && (
+          <div className="mt-5 flex w-full max-w-sm flex-col gap-2 border-t border-stone-200 pt-4">
+            <p className="text-xs text-stone-500">本地开发调试入口（免超星登录）</p>
+            <div className="flex gap-2">
+              <a
+                href="/api/auth/local-dev?role=student"
+                className="flex-1 rounded-lg bg-stone-800 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-stone-700"
+              >
+                以学生身份进入课堂
+              </a>
+              <a
+                href="/api/auth/local-dev?role=teacher"
+                className="flex-1 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-50"
+              >
+                以教师身份查看学情
+              </a>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

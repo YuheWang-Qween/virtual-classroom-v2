@@ -1,4 +1,4 @@
-import { getSupabaseAdminClient } from '@/lib/supabase-client';
+import { getSupabaseAdminClient, isSupabaseConfigured } from '@/lib/supabase-client';
 import type { PracticeAnalysis, PracticeSessionRow, SubjectStat, PracticeAggregate, StudentOverview } from '@/lib/practice-types';
 
 export type {
@@ -35,6 +35,7 @@ const recordedSubjectIds = [...TEACHING_SUBJECT_IDS, 'math-primary'];
 
 /** 拉取练习记录（轻量字段）。userId 提供时只查该用户。 */
 export async function fetchPracticeRows(userId?: string): Promise<PracticeSessionRow[]> {
+  if (!isSupabaseConfigured()) return [];
   const admin = getSupabaseAdminClient();
   let query = admin
     .from('practice_sessions')
@@ -53,6 +54,7 @@ export async function fetchPracticeRows(userId?: string): Promise<PracticeSessio
 
 /** 按学生 ID 取单条完整记录（含报告 HTML）。 */
 export async function fetchPracticeRecordById(id: string): Promise<(PracticeSessionRow & { report_html: string | null }) | null> {
+  if (!isSupabaseConfigured()) return null;
   const admin = getSupabaseAdminClient();
   const { data, error } = await admin
     .from('practice_sessions')

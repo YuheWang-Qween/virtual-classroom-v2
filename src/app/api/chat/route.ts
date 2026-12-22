@@ -7,7 +7,7 @@ import {
   getSceneInteractionRules,
   getStudentIdentity,
 } from "@/lib/math/scenes";
-import { createLLMClient, extractJson, asRecord, asString, MATH_MODEL } from "@/lib/math/llm";
+import { createLLMClient, extractJson, repairJsonLatexEscapes, asRecord, asString, getLLMModel } from "@/lib/math/llm";
 import { materialReference } from "@/lib/math/lesson-materials";
 import { formatTextbookExercise, MISSING_EXERCISE_TEXT } from "@/lib/math/textbook-exercise-text";
 import { getTextbookExerciseCatalog, readTextbookExercise } from "@/lib/math/textbook-exercises";
@@ -161,7 +161,7 @@ function createReplyExtractor() {
   const tryEmit = (piece: string, nested: boolean, out: StreamReply[]): void => {
     let rec: Record<string, unknown>;
     try {
-      rec = JSON.parse(piece) as Record<string, unknown>;
+      rec = JSON.parse(repairJsonLatexEscapes(piece)) as Record<string, unknown>;
     } catch {
       return;
     }
@@ -347,7 +347,7 @@ export async function POST(req: NextRequest) {
           let attemptFullText = "";
           const extractor = canStream ? createReplyExtractor() : null;
           let firstChunk = false;
-          const llmStream = client.stream(messages, { model: MATH_MODEL, temperature: 0.7, caching: "enabled" });
+          const llmStream = client.stream(messages, { model: getLLMModel(), temperature: 0.7, caching: "enabled" });
           try {
             for await (const chunk of llmStream) {
               firstChunk = true;

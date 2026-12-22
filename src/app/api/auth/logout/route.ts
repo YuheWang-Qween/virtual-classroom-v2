@@ -1,8 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { LOCAL_DEV_LOGOUT_COOKIE, isLocalDevAuthEnabled } from '@/lib/supabase-auth';
+import { isSupabaseConfigured } from '@/lib/supabase-client';
 import { SUPABASE_AUTH_COOKIE_NAME } from '@/lib/supabase-cookie-config';
 import { createSupabaseRouteClient } from '@/lib/supabase-ssr';
 
 export async function POST(request: NextRequest) {
+  if (isLocalDevAuthEnabled() || !isSupabaseConfigured()) {
+    const response = NextResponse.json({ success: true });
+    response.cookies.set(LOCAL_DEV_LOGOUT_COOKIE, '1', { path: '/', httpOnly: true, sameSite: 'lax' });
+    response.cookies.set(SUPABASE_AUTH_COOKIE_NAME, '', { path: '/', maxAge: 0 });
+    return response;
+  }
+
   const { supabase, applyToResponse } = createSupabaseRouteClient(request);
   const response = NextResponse.json({ success: true });
 

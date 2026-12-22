@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
-import { LLMClient, Config, HeaderUtils } from "coze-coding-dev-sdk";
-import { STUDENTS, getAllStudentsSystemPrompt } from "@/lib/students";
 import { requireSession } from "@/lib/require-session";
+import { createLLMClient, getLLMModel } from "@/lib/math/llm";
 import { buildStandardContext } from "@/lib/math/standards";
 import { describeLessonScope } from "@/lib/math/scenes";
 import { materialReference } from "@/lib/math/lesson-materials";
@@ -36,9 +35,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
-    const config = new Config();
-    const client = new LLMClient(config, customHeaders);
+    const { client } = createLLMClient(request);
 
     // 构建系统提示词
     // 带教导师（功能清单第 9 项）：像带教老师一样给讲授者提建议，不替其讲课
@@ -95,7 +92,7 @@ ${classHistory || "(暂无对话记录)"}
       async start(controller) {
         try {
           const llmStream = client.stream(chatMessages, {
-            model: "doubao-seed-2-0-pro-260215",
+            model: getLLMModel(),
             temperature: 0.7,
             caching: "enabled",
           });

@@ -1,7 +1,73 @@
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { readFile, unlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { NextRequest } from "next/server";
 import { TTSClient, Config, HeaderUtils } from "coze-coding-dev-sdk";
 import { requireSession } from "@/lib/require-session";
 import { toSpokenText } from "@/lib/math/latex";
+
+const execFileAsync = promisify(execFile);
+
+const MACOS_VOICE_MAP: Record<string, string> = {
+  // 6 女生音色映射
+  zh_female_xiaohe_uranus_bigtts: "Tingting (中文（中国大陆）)",
+  saturn_zh_female_keainvsheng_tob: "Flo (中文（中国大陆）)",
+  zh_female_vv_uranus_bigtts: "Sandy (中文（中国大陆）)",
+  zh_female_xueayi_saturn_bigtts: "Shelley (中文（中国大陆）)",
+  zh_female_xueai_saturn_bigtts: "Shelley (中文（中国大陆）)",
+  saturn_zh_female_tiaopigongzhu_tob: "Meijia",
+  saturn_zh_female_cancan_tob: "Tingting (中文（中国大陆）)",
+  // 6 男生音色映射
+  saturn_zh_male_tiancaitongzhuo_tob: "Eddy (中文（中国大陆）)",
+  zh_male_taocheng_uranus_bigtts: "Reed (中文（中国大陆）)",
+  saturn_zh_male_shuanglangshaonian_tob: "Rocko (中文（中国大陆）)",
+  zh_male_ruyayichen_saturn_bigtts: "Eddy (中文（台湾）)",
+  zh_male_dayi_saturn_bigtts: "Grandpa (中文（中国大陆）)",
+  zh_male_m191_uranus_bigtts: "Reed (中文（台湾）)",
+};
+
+function hasCozeTtsAuth(config: Config): boolean {
+  return Boolean(
+    config.apiKey ||
+    process.env.COZE_API_TOKEN?.trim() ||
+    process.env.COZE_WORKLOAD_IDENTITY_API_KEY?.trim(),
+  );
+}
+
+async function synthesizeWithMacOS(
+  text: string,
+  voice: string,
+  speechRate: number,
+): Promise<{ audioUri: string; audioSize: number }> {
+  const macVoice =
+    MACOS_VOICE_MAP[voice] ??
+    (voice.includes("_male_") ? "Eddy (中文（中国大陆）)" : "Tingting (中文（中国大陆）)");
+  // speechRate (-50..+100) 映射到每分钟字数 (约 140..280, 基准 190)
+  const wpm = Math.round(190 * (1 + speechRate / 180));
+  const outPath = join(tmpdir(), `vc-tts-${randomUUID()}.m4a`);
+  try {
+    await execFileAsync("say", [
+      "-v",
+      macVoice,
+      "-r",
+      String(wpm),
+      "-o",
+      outPath,
+      "--data-format=aac",
+      text,
+    ]);
+    const buf = await readFile(outPath);
+    return {
+      audioUri: `data:audio/mp4;base64,${buf.toString("base64")}`,
+      audioSize: buf.byteLength,
+    };
+  } finally {
+    await unlink(outPath).catch(() => {});
+  }
+}
 
 export const runtime = "nodejs";
 
@@ -39,12 +105,15 @@ function cleanExpiredCache(): void {
  * 遇到"临时限流"错误时自动延迟重试（最多2次）
  */
 async function synthesizeWithVoice(
-  client: TTSClient,
+  client: TTSClient | null,
   text: string,
   voice: string,
   speechRate: number,
   loudnessRate: number,
 ): Promise<{ audioUri: string; audioSize: number }> {
+  if (!client) {
+    return synthesizeWithMacOS(text, voice, speechRate);
+  }
   const maxRetries = 2;
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -97,7 +166,8 @@ export async function POST(request: NextRequest) {
   try {
     const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
     const config = new Config();
-    const client = new TTSClient(config, customHeaders);
+    const useLocalMacTts = !hasCozeTtsAuth(config) && process.platform === "darwin";
+    const client = useLocalMacTts ? null : new TTSClient(config, customHeaders);
 
     // ★ 确定音色优先级：主音色 > 备用音色 > 默认女声
     const primaryVoice = speakerId || "zh_female_xiaohe_uranus_bigtts";

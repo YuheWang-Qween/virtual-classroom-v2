@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { requireSession } from "@/lib/require-session";
-import { createLLMClient, invokeText, LATEX_RULES } from "@/lib/math/llm";
+import { createLLMClient, getVisionLLMModel, invokeText, LATEX_RULES } from "@/lib/math/llm";
 
 export const runtime = "nodejs";
 
@@ -48,6 +48,7 @@ export async function POST(req: NextRequest) {
         },
       ],
       0.1,
+      getVisionLLMModel(),
     );
     const cleaned = text.replace(/^```[a-z]*\n?|```$/g, "").trim();
     if (!cleaned) return Response.json({ error: "没有识别出题面" }, { status: 502 });

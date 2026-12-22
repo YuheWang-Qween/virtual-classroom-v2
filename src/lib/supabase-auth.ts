@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js';
 import type { ChaoxingRole, ChaoxingUserInfo } from '@/lib/chaoxing-client';
+import { isSupabaseConfigured } from '@/lib/supabase-client';
 import { createReadOnlySupabaseClient } from '@/lib/supabase-ssr';
 import { normalizeAppRole, type AppRole } from '@/lib/app-role';
 
@@ -102,7 +103,59 @@ function normalizeUser(user: User): SessionUser {
   };
 }
 
+export const LOCAL_DEV_LOGOUT_COOKIE = 'local-dev-logged-out';
+
+export function isLocalDevAuthEnabled(): boolean {
+  return (
+    process.env.NODE_ENV !== 'production' &&
+    process.env.COZE_PROJECT_ENV !== 'PROD' &&
+    process.env.LOCAL_DEV_AUTH === 'true' &&
+    !isSupabaseConfigured()
+  );
+}
+
+function buildLocalDevSession(role: AppRole = 'student'): SessionContext {
+  const now = new Date().toISOString();
+  const displayName = role === 'teacher' ? '本地调试教师' : '本地体验学生';
+  return {
+    user: {
+      id: '00000000-0000-0000-0000-000000000001',
+      email: 'local-dev@localhost',
+      provider: 'local-dev',
+      createdAt: now,
+      lastSignInAt: now,
+      appRole: role,
+      chaoxing: {
+        openid: 'local-dev-openid',
+        uid: 'local-dev-uid',
+        name: displayName,
+        displayName,
+        fid: '1385',
+        orgName: '唐山师范学院（本地开发）',
+        role: [{ roleId: 'student', roleName: role === 'teacher' ? '教师' : '学生' }],
+        loginNames: ['20260001'],
+      },
+      profile: {
+        displayName,
+        avatar: '',
+      },
+    },
+  };
+}
+
 export async function getSessionUser(cookies: CookieReader): Promise<SessionContext | null> {
+  if (isLocalDevAuthEnabled()) {
+    const all = cookies.getAll();
+    const loggedOut = all.some((c) => c.name === LOCAL_DEV_LOGOUT_COOKIE && c.value === '1');
+    if (loggedOut) return null;
+    const roleCookie = all.find((c) => c.name === 'local-dev-role')?.value;
+    return buildLocalDevSession(roleCookie === 'teacher' ? 'teacher' : 'student');
+  }
+
+  if (!isSupabaseConfigured()) {
+    return null;
+  }
+
   try {
     const supabase = createReadOnlySupabaseClient(cookies);
     const { data, error } = await supabase.auth.getUser();

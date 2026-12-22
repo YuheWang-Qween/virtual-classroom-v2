@@ -933,6 +933,16 @@ export default function HomePage({ user }: VirtualClassroomProps) {
     const [currentTime, setCurrentTime] = useState(Date.now());
     const [volumeLevel, setVolumeLevel] = useState(0);
     const [isRecording, setIsRecording] = useState(false);
+    const isRecordingRef = useRef(isRecording);
+    const lastVolumeValueRef = useRef(0);
+    const lastVolumeAtRef = useRef(0);
+    useEffect(() => {
+        isRecordingRef.current = isRecording;
+        if (!isRecording && lastVolumeValueRef.current !== 0) {
+            lastVolumeValueRef.current = 0;
+            setVolumeLevel(0);
+        }
+    }, [isRecording]);
     const [isEndingClass, setIsEndingClass] = useState(false);
     // 学情分析保存结果提示（成功/失败文案，null=未保存）
     const [saveNotice, setSaveNotice] = useState<string | null>(null);
@@ -1661,14 +1671,25 @@ export default function HomePage({ user }: VirtualClassroomProps) {
 
     useEffect(() => {
         const win = window as unknown as Record<string, unknown>;
-        win.__sendTeacherMessage = (text: string) => sendMessage(text);
-        win.__setVolumeLevel = (level: number) => setVolumeLevel(level);
+        win.__sendTeacherMessage = (text: string) => sendMessageRef.current(text);
+        win.__setVolumeLevel = (level: number) => {
+            const normalized =
+                !isRecordingRef.current || !Number.isFinite(level) || level <= 5
+                    ? 0
+                    : Math.min(100, Math.round(level));
+            if (normalized === lastVolumeValueRef.current) return;
+            const now = performance.now();
+            if (normalized !== 0 && now - lastVolumeAtRef.current < 80) return;
+            lastVolumeValueRef.current = normalized;
+            lastVolumeAtRef.current = now;
+            setVolumeLevel((prev) => (prev === normalized ? prev : normalized));
+        };
 
         return () => {
             win.__sendTeacherMessage = undefined;
             win.__setVolumeLevel = undefined;
         };
-    }, [sendMessage]);
+    }, []);
 
     // ============================================================
     // API 预热：进入课堂后预热 ASR / Chat / TTS 接口
@@ -1829,7 +1850,7 @@ export default function HomePage({ user }: VirtualClassroomProps) {
             {session.lesson && (
                 <aside
                     id="classroom-right-panel"
-                    className={`${rightPanelOpen ? "flex" : "hidden"} w-[340px] max-w-full xl:w-[380px] shrink-0 flex-col border-l min-h-0 max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-[60] max-lg:shadow-xl max-lg:backdrop-blur-xl`}
+                    className={`${rightPanelOpen ? "flex" : "hidden"} relative w-[340px] max-w-full xl:w-[380px] shrink-0 flex-col border-l min-h-0 max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-[60] max-lg:shadow-xl`}
                     style={{
                         background: classroomTheme.cardBg,
                         borderLeftColor: classroomTheme.cardBorder,
@@ -1837,6 +1858,10 @@ export default function HomePage({ user }: VirtualClassroomProps) {
                     }}
                     aria-label="课件与发题"
                 >
+                    <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 -z-10 backdrop-blur-xl lg:hidden"
+                    />
                     <div className="flex shrink-0 justify-end px-2 pt-2 lg:hidden">
                         <button type="button" aria-label="收起课件与发题" title="收起课件与发题" onClick={() => {
                             setRightPanelOpen(false);

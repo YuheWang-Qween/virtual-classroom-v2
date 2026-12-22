@@ -1,4 +1,4 @@
-import { LLMClient, Config } from 'coze-coding-dev-sdk';
+import { createLLMClientFromHeaders, getLLMModel, repairJsonLatexEscapes } from '@/lib/math/llm';
 import { getSupabaseAdminClient } from '@/lib/supabase-client';
 import type { SessionUser } from '@/lib/supabase-auth';
 import type { ChaoxingUserInfo } from '@/lib/chaoxing-client';
@@ -49,7 +49,7 @@ export function parsePracticeAnalysis(raw: string): PracticeAnalysis | null {
   if (start < 0 || end <= start) return null;
 
   try {
-    const parsed = JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+    const parsed = JSON.parse(repairJsonLatexEscapes(text.slice(start, end + 1))) as Record<string, unknown>;
     const summary = typeof parsed.summary === 'string' ? parsed.summary.trim().slice(0, 300) : '';
     const strengths = toStringArray(parsed.strengths);
     const weaknesses = toStringArray(parsed.weaknesses);
@@ -99,14 +99,13 @@ ${classData.dialogueText}
 }
 评分标准：评分要客观克制，结合课堂互动质量、提问设计、对学情的回应综合判断，普通表现给 60-80 分。`;
 
-  const config = new Config();
-  const client = new LLMClient(config, customHeaders);
+  const client = createLLMClientFromHeaders(customHeaders);
   const response = await client.invoke(
     [
       { role: 'system', content: systemPrompt },
       { role: 'user', content: '请生成结构化教学分析 JSON' },
     ],
-    { model: 'doubao-seed-2-0-pro-260215', temperature: 0.3 },
+    { model: getLLMModel(), temperature: 0.3 },
   );
   return parsePracticeAnalysis(response.content);
 }

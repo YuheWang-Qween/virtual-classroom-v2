@@ -8,6 +8,14 @@ import sharp from "sharp";
 import { openPdf } from "ooxml-core/pdf";
 import { NS, parseXml } from "ooxml-core/xml";
 import { checkPresentationFile, PRESENTATION_MAX_BYTES } from "@/lib/math/classroom-presentation";
+import {
+  generateAliyunWebofficeToken,
+  getAliyunWebofficeConfig,
+  refreshAliyunWebofficeToken,
+  signAliyunOssPut,
+  signAliyunRpcParams,
+  uploadCoursewareToOss,
+} from "@/lib/math/aliyun-weboffice";
 import { openCourseware } from "@/lib/math/open-courseware";
 import { prepareMetafileSvg } from "@/lib/math/presentation-metafiles";
 import { openPresentation } from "@/lib/math/render-presentation";
@@ -392,4 +400,283 @@ test("keeps binary PPT text wrapping, insets and ink position for equations stor
   // The office PDF shows both lines ending near x=311 on the 960-pixel slide.
   assert.ok(Math.abs(tight - 311) <= 5);
   assert.ok(Math.abs(padded - tight) <= 2);
+});
+
+test("anchors text after multi-space formula gaps including Century Gothic and decodes GBK metafile font names", async () => {
+  const deck = await Presentation.create();
+  const slide = deck.addSlide("Blank");
+  slide.addText("将方程写成               的形式;", { x: 40, y: 60, width: 800, height: 80, fontFamily: "宋体", fontSize: 28, bold: true });
+  slide.addText("唯一解        ，满足初值条件", { x: 40, y: 180, width: 800, height: 80, fontFamily: "Century Gothic", fontSize: 28 });
+  const show = await openPresentation(asFile(await deck.save(), "空格留白.pptx"));
+  const svg = await show(1).image.text();
+  const doc = parseXml(svg);
+  for (const expected of ["将方程写成               的形式;", "唯一解        ，满足初值条件"]) {
+    const line = Array.from(doc.getElementsByTagName("text")).find((node) => node.textContent === expected);
+    assert.ok(line, expected);
+    const spans = Array.from(line.getElementsByTagName("tspan"));
+    const gapIndex = spans.findIndex((span) => /^ {2,}$/u.test(span.textContent ?? ""));
+    assert.ok(gapIndex >= 0);
+    const gapLength = Number(spans[gapIndex].getAttribute("textLength"));
+    assert.ok(gapLength > 60, `expected positive gap textLength, got ${gapLength}`);
+    const afterX = Number(spans[gapIndex + 1]?.getAttribute("x"));
+    const lineX = Number(line.getAttribute("x"));
+    assert.ok(afterX >= lineX + gapLength, `expected trailing run x (${afterX}) >= lineX (${lineX}) + gap (${gapLength})`);
+  }
+
+  // "ËÎÌå" is GBK bytes [0xCB, 0xCE, 0xCC, 0xE5] ("宋体") widened as Latin-1.
+  const mojibakeSvg = '<svg xmlns="http://www.w3.org/2000/svg"><text font-family="ËÎÌå">时</text></svg>';
+  const normalized = readSvgImage(await prepareMetafileSvg(mojibakeSvg, symbolFontUrl));
+  assert.equal(normalized.getElementsByTagName("text")[0]?.getAttribute("font-family"), "宋体");
+});
+
+test("preserves Wingdings p bullets, no-wrap headings, first-line indents, and WMFC OLE frames in legacy PPT", async () => {
+  // Build a 132-byte EMF (ink bounds 100×30 at (20,10) inside a 100×50 mm OLE document frame at 100 dpi)
+  // wrapped inside a standard WMF META_ESCAPE / MFCOMMENT ("WMFC") spool record.
+  const emf = Buffer.alloc(132);
+  emf.writeUInt32LE(1, 0);
+  emf.writeUInt32LE(88, 4);
+  [20, 10, 119, 39, 0, 0, 10000, 5000].forEach((value, i) => emf.writeInt32LE(value, 8 + i * 4));
+  emf.writeUInt32LE(0x464d4520, 40);
+  emf.writeUInt32LE(0x10000, 44);
+  emf.writeUInt32LE(emf.length, 48);
+  emf.writeUInt32LE(3, 52);
+  emf.writeUInt16LE(1, 56);
+  [1000, 1000, 254, 254].forEach((value, i) => emf.writeInt32LE(value, 72 + i * 4));
+  [43, 24, 20, 10, 119, 39, 14, 20, 0, 0, 20].forEach((value, i) => emf.writeInt32LE(value, 88 + i * 4));
+
+  const commentLen = 34 + emf.length;
+  const escBytes = 10 + commentLen;
+  const wmf = Buffer.alloc(18 + escBytes + 6);
+  wmf.writeUInt16LE(1, 0);
+  wmf.writeUInt16LE(9, 2);
+  wmf.writeUInt16LE(0x0300, 4);
+  wmf.writeUInt32LE(wmf.length / 2, 6);
+  wmf.writeUInt32LE(escBytes / 2, 12);
+  wmf.writeUInt32LE(escBytes / 2, 18);
+  wmf.writeUInt16LE(0x0626, 22);
+  wmf.writeUInt16LE(15, 24);
+  wmf.writeUInt16LE(commentLen, 26);
+  wmf.writeUInt32LE(0x43464d57, 28);
+  wmf.writeUInt32LE(1, 32);
+  wmf.writeUInt32LE(0x10000, 36);
+  wmf.writeUInt16LE(0, 40);
+  wmf.writeUInt32LE(0, 42);
+  wmf.writeUInt32LE(1, 46);
+  wmf.writeUInt32LE(emf.length, 50);
+  wmf.writeUInt32LE(0, 54);
+  wmf.writeUInt32LE(emf.length, 58);
+  emf.copy(wmf, 62);
+  wmf.writeUInt32LE(3, 18 + escBytes);
+  wmf.writeUInt16LE(0, 18 + escBytes + 4);
+
+  const sentinelDeg = 123.45;
+  const pptBytes = Buffer.from(await buildPptFile({
+    widthEmu: 9144000,
+    heightEmu: 6858000,
+    pictures: [
+      { extension: "wmf", bytes: wmf, metafile: { bounds: [0, 0, 400, 200], widthEmu: 3750000, heightEmu: 1875000 } },
+    ],
+    slides: [{
+      shapes: [
+        {
+          kind: "shape",
+          spt: 202,
+          isConnector: false,
+          rotationDeg: sentinelDeg,
+          // Deliberately narrower than 7 × 24pt CJK chars so it would wrap onto 2 lines without WrapText=2.
+          anchor: { x: 457200, y: 300000, w: 914400, h: 457200 },
+          text: {
+            textType: 4,
+            paragraphs: [{ indentLevel: 0, runs: [{ text: "积分因子的意义", fontName: "宋体", sizePt: 24, bold: true }] }],
+          },
+        },
+        {
+          kind: "shape",
+          spt: 202,
+          isConnector: false,
+          anchor: { x: 457200, y: 1000000, w: 7772400, h: 2743200 },
+          text: {
+            textType: 4,
+            paragraphs: [
+              {
+                indentLevel: 0,
+                runs: [
+                  { text: "p", fontName: "Wingdings", sizePt: 24 },
+                  { text: "定义：若          是恰当方程", fontName: "宋体", sizePt: 24 },
+                ],
+              },
+              {
+                indentLevel: 0,
+                marginLeftEmu: 0,
+                indentEmu: 457200,
+                runs: [{ text: "注：显然，求解非恰当方程的关键是求积分因子.", fontName: "宋体", sizePt: 20 }],
+              },
+            ],
+          },
+        },
+        {
+          kind: "picture",
+          anchor: { x: 1828800, y: 950000, w: 3750000, h: 1875000 },
+          pictureIndex: 0,
+        },
+      ],
+    }],
+  }));
+
+  // Replace the sentinel rotation FOPT entry (id=4) with WrapText=2 (msowrapNone, id=0x0085) in-place.
+  const sentinelEntry = Buffer.alloc(6);
+  sentinelEntry.writeUInt16LE(4, 0);
+  sentinelEntry.writeInt32LE(Math.round(sentinelDeg * 65536), 2);
+  const wrapPos = pptBytes.indexOf(sentinelEntry);
+  assert.ok(wrapPos >= 0, "expected sentinel FOPT entry");
+  pptBytes.writeUInt16LE(133, wrapPos);
+  pptBytes.writeUInt32LE(2, wrapPos + 2);
+
+  // Mark the picture's OfficeArtFSP (recVer=2, recInstance=75 -> 0x04B2, recType=0xF00A) with FSP_FLAG_OLE_SHAPE (0x10)
+  // to simulate a legacy Word.Document OLE shape whose preview metafile has no separate embed storage.
+  const fspHeader = Buffer.from([0xb2, 0x04, 0x0a, 0xf0, 0x08, 0x00, 0x00, 0x00]);
+  const fspPos = pptBytes.indexOf(fspHeader);
+  assert.ok(fspPos >= 0, "expected picture FSP record");
+  pptBytes.writeUInt32LE(pptBytes.readUInt32LE(fspPos + 12) | 0x10, fspPos + 12);
+
+  const show = await openPresentation(asFile(pptBytes, "2.3 恰当方程与积分因子.ppt"));
+  const doc = parseXml(await show(1).image.text());
+  const textLines = Array.from(doc.getElementsByTagName("text"));
+
+  // 1. No-wrap heading stays on a single line instead of breaking "义" onto line 2.
+  assert.ok(textLines.some((line) => line.textContent === "积分因子的意义"));
+
+  // 2. Wingdings 'p' (0x70 -> U+1F790 -> BMP "□") renders as a hollow square, not literal 'p', and preserves gap x.
+  const defLine = textLines.find((line) => (line.textContent ?? "").includes("定义："));
+  assert.ok(defLine);
+  assert.equal(defLine.textContent, "□定义：若          是恰当方程");
+  const defSpans = Array.from(defLine.getElementsByTagName("tspan"));
+  const gapIdx = defSpans.findIndex((span) => span.textContent === "          ");
+  assert.ok(gapIdx >= 0);
+  assert.ok(Number(defSpans[gapIdx + 1]?.getAttribute("x")) > Number(defLine.getAttribute("x")) + Number(defSpans[gapIdx].getAttribute("textLength")));
+
+  // 3. Positive first-line indent shifts the note line right rather than inverting to negative -Math.abs(indent).
+  const noteLine = textLines.find((line) => (line.textContent ?? "").startsWith("注：显然"));
+  assert.ok(noteLine);
+  assert.ok(Number(noteLine.getAttribute("x")) > Number(defLine.getAttribute("x")) + 35);
+
+  // 4. Embed-less OLE shape with WMF-wrapped WMFC EMF restores full physical OLE frame instead of stretching ink bounds.
+  const oleImage = Array.from(doc.getElementsByTagName("image")).find((img) => img.getAttribute("data-pptx-element") === "ole");
+  assert.ok(oleImage, "expected OLE graphicFrame image");
+  const innerSvg = readSvgImage(oleImage.getAttribute("href")!);
+  const viewBox = innerSvg.documentElement.getAttribute("viewBox")!.split(" ").map(Number);
+  assert.deepEqual(viewBox.slice(0, 2), [-20, -10]);
+  assert.ok(Math.abs(viewBox[2] - 10000 / 25.4) < 0.01);
+  assert.ok(Math.abs(viewBox[3] - 5000 / 25.4) < 0.01);
+});
+
+test("signs Aliyun OSS private upload and IMM GenerateWebofficeToken / RefreshWebofficeToken requests", async () => {
+  assert.equal(getAliyunWebofficeConfig({}), null);
+
+  const config = getAliyunWebofficeConfig({
+    ALIYUN_ACCESS_KEY_ID: "LTAI_TEST_KEY",
+    ALIYUN_ACCESS_KEY_SECRET: "SECRET_TEST_VALUE",
+    ALIYUN_REGION: "oss-cn-hangzhou.aliyuncs.com",
+    ALIYUN_OSS_BUCKET: "math-courseware",
+    ALIYUN_IMM_PROJECT: "classroom-imm",
+    ALIYUN_OSS_PREFIX: "/slides",
+  });
+  assert.ok(config);
+  assert.equal(config.region, "cn-hangzhou");
+  assert.equal(config.ossHost, "math-courseware.oss-cn-hangzhou.aliyuncs.com");
+  assert.equal(config.immEndpoint, "https://imm.cn-hangzhou.aliyuncs.com");
+  assert.equal(config.ossPrefix, "slides/");
+
+  const ossAuth = signAliyunOssPut({
+    accessKeyId: "LTAI_TEST_KEY",
+    accessKeySecret: "SECRET_TEST_VALUE",
+    bucket: "math-courseware",
+    objectKey: "slides/2026-12-21/demo.pptx",
+    contentType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    date: "Mon, 21 Dec 2026 07:00:00 GMT",
+    ossHeaders: { "x-oss-object-acl": "private" },
+  });
+  assert.match(ossAuth, /^OSS LTAI_TEST_KEY:[A-Za-z0-9+/=]+$/u);
+
+  const rpcSigned = signAliyunRpcParams(
+    {
+      Action: "GenerateWebofficeToken",
+      AccessKeyId: "LTAI_TEST_KEY",
+      Format: "JSON",
+      ProjectName: "classroom-imm",
+      SignatureMethod: "HMAC-SHA1",
+      SignatureNonce: "nonce-1",
+      SignatureVersion: "1.0",
+      SourceURI: "oss://math-courseware/slides/demo.ppt",
+      Timestamp: "2026-12-21T07:00:00Z",
+      Version: "2020-09-30",
+    },
+    "SECRET_TEST_VALUE",
+  );
+  assert.match(rpcSigned.body, /Signature=[A-Za-z0-9%]+$/u);
+
+  const calls: Array<{ url: string; method: string; headers: Headers; bodyText: string }> = [];
+  const fakeFetch: typeof fetch = async (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    const method = init?.method ?? "GET";
+    const headers = new Headers(init?.headers);
+    const bodyText = typeof init?.body === "string" ? init.body : "";
+    calls.push({ url, method, headers, bodyText });
+
+    if (method === "PUT") {
+      return new Response("", { status: 200 });
+    }
+    if (bodyText.includes("Action=GenerateWebofficeToken")) {
+      return Response.json({
+        WebofficeURL: "https://office-cn-hangzhou.imm.aliyuncs.com/office/p/demo",
+        AccessToken: "access-token-1",
+        RefreshToken: "refresh-token-1",
+        AccessTokenExpiredTime: "2026-12-21T07:30:00Z",
+        RefreshTokenExpiredTime: "2026-12-22T07:00:00Z",
+        RequestId: "req-1",
+      });
+    }
+    return Response.json({
+      AccessToken: "access-token-2",
+      RefreshToken: "refresh-token-2",
+      AccessTokenExpiredTime: "2026-12-21T08:00:00Z",
+      RefreshTokenExpiredTime: "2026-12-22T07:30:00Z",
+      RequestId: "req-2",
+    });
+  };
+
+  const uploaded = await uploadCoursewareToOss(
+    config,
+    "2.3 恰当方程与积分因子.ppt",
+    Uint8Array.of(1, 2, 3, 4),
+    fakeFetch,
+  );
+  assert.match(uploaded.sourceUri, /^oss:\/\/math-courseware\/slides\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]+\.ppt$/u);
+  assert.equal(calls[0].method, "PUT");
+  assert.equal(calls[0].headers.get("x-oss-object-acl"), "private");
+  assert.equal(calls[0].headers.get("content-type"), "application/vnd.ms-powerpoint");
+
+  const token = await generateAliyunWebofficeToken(
+    config,
+    {
+      sourceUri: uploaded.sourceUri,
+      fileName: "2.3 恰当方程与积分因子.ppt",
+      userId: "teacher-1",
+      userName: "王老师",
+    },
+    fakeFetch,
+  );
+  assert.equal(token.webofficeUrl, "https://office-cn-hangzhou.imm.aliyuncs.com/office/p/demo");
+  assert.equal(token.accessToken, "access-token-1");
+  assert.match(decodeURIComponent(calls[1].bodyText), /"Readonly":true/u);
+
+  const refreshed = await refreshAliyunWebofficeToken(
+    config,
+    { accessToken: token.accessToken, refreshToken: token.refreshToken },
+    fakeFetch,
+  );
+  assert.equal(refreshed.accessToken, "access-token-2");
+  assert.equal(refreshed.refreshToken, "refresh-token-2");
+  assert.match(calls[2].bodyText, /AccessToken=access-token-1/u);
+  assert.match(calls[2].bodyText, /RefreshToken=refresh-token-1/u);
 });

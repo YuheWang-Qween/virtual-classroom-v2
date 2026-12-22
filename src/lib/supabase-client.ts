@@ -3,14 +3,26 @@ import { execSync } from 'child_process';
 import { getReportBuffer, createWrappedFetch } from 'coze-coding-dev-sdk';
 
 let envLoaded = false;
+let workloadIdentityMissing = false;
 
 interface SupabaseCredentials {
   url: string;
   anonKey: string;
 }
 
+function hasValidSupabaseEnv(): boolean {
+  const url = process.env.COZE_SUPABASE_URL?.trim();
+  const anonKey = process.env.COZE_SUPABASE_ANON_KEY?.trim();
+  return Boolean(
+    url &&
+    anonKey &&
+    url !== 'your-supabase-url' &&
+    anonKey !== 'your-anon-key',
+  );
+}
+
 function loadEnv(): void {
-  if (envLoaded || (process.env.COZE_SUPABASE_URL && process.env.COZE_SUPABASE_ANON_KEY)) {
+  if (envLoaded || hasValidSupabaseEnv()) {
     return;
   }
 
@@ -18,8 +30,10 @@ function loadEnv(): void {
     try {
       // dotenv 为可选依赖，同步上下文下用 require 懒加载；未安装则走下方 fallback
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      require('dotenv').config();
-      if (process.env.COZE_SUPABASE_URL && process.env.COZE_SUPABASE_ANON_KEY) {
+      const dotenv = require('dotenv') as { config: (opts?: { path?: string; quiet?: boolean }) => void };
+      dotenv.config({ path: '.env.local', quiet: true });
+      dotenv.config({ path: '.env', quiet: true });
+      if (hasValidSupabaseEnv()) {
         envLoaded = true;
         return;
       }
@@ -27,11 +41,24 @@ function loadEnv(): void {
       // dotenv not available
     }
 
+    if (
+      workloadIdentityMissing ||
+      (process.env.LOCAL_DEV_AUTH === 'true' &&
+        process.env.NODE_ENV !== 'production' &&
+        process.env.COZE_PROJECT_ENV !== 'PROD')
+    ) {
+      return;
+    }
+
     const pythonCode = `
 import os
 import sys
 try:
     from coze_workload_identity import Client
+except ImportError:
+    print("# NO_WORKLOAD_IDENTITY")
+    sys.exit(0)
+try:
     client = Client()
     env_vars = client.get_project_env_vars()
     client.close()
@@ -48,6 +75,10 @@ except Exception as e:
     });
 
     const lines = output.trim().split('\n');
+    if (lines.some((line) => line.trim() === '# NO_WORKLOAD_IDENTITY')) {
+      workloadIdentityMissing = true;
+      return;
+    }
     for (const line of lines) {
       if (line.startsWith('#')) continue;
       const eqIndex = line.indexOf('=');
@@ -67,7 +98,7 @@ except Exception as e:
     // 只有凭据确实就位才缓存成功；否则保持未加载状态，下次调用自动重试 fallback
     // （修复：Python 脚本静默失败时（如网络抖动/超时输出为空），原实现仍会置
     //   envLoaded = true 导致凭据在进程生命周期内永远缺失，登录回调因此 500）
-    if (process.env.COZE_SUPABASE_URL && process.env.COZE_SUPABASE_ANON_KEY) {
+    if (hasValidSupabaseEnv()) {
       envLoaded = true;
     }
   } catch {
@@ -131,8 +162,14 @@ function getSupabaseAdminClient(): SupabaseClient {
   return createSupabaseClient(serviceRoleKey);
 }
 
+function isSupabaseConfigured(): boolean {
+  loadEnv();
+  return hasValidSupabaseEnv();
+}
+
 export {
   loadEnv,
+  isSupabaseConfigured,
   getSupabaseCredentials,
   getSupabaseAdminClient,
 };

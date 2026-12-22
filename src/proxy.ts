@@ -1,7 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { isSupabaseConfigured } from '@/lib/supabase-client';
 import { updateSupabaseSession } from '@/lib/supabase-ssr';
 
 export async function proxy(request: NextRequest) {
+  if (!isSupabaseConfigured()) {
+    return NextResponse.next();
+  }
   try {
     return await updateSupabaseSession(request);
   } catch (error) {

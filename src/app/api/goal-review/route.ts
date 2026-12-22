@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
-import { LLMClient, Config, HeaderUtils } from "coze-coding-dev-sdk";
 import { requireSession } from "@/lib/require-session";
+import { createLLMClient, getLLMModel } from "@/lib/math/llm";
 import { buildStandardContext } from "@/lib/math/standards";
 import { materialReference } from "@/lib/math/lesson-materials";
 import type { LessonContext } from "@/lib/math/types";
@@ -60,9 +60,7 @@ ${goal}
 - 语气是建议不是批评；全文 180 字以内；用短段落，条目用「一、二、三」或破折号，不用 Markdown 标记`;
 
   try {
-    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
-    const config = new Config();
-    const client = new LLMClient(config, customHeaders);
+    const { client } = createLLMClient(request);
 
     const chatMessages: Array<{ role: "system" | "user" | "assistant"; content: string }> = [
       { role: "system", content: systemPrompt },
@@ -75,7 +73,7 @@ ${goal}
       async start(controller) {
         try {
           const llmStream = client.stream(chatMessages, {
-            model: "doubao-seed-2-0-pro-260215",
+            model: getLLMModel(),
             temperature: 0.4,
             caching: "enabled",
           });

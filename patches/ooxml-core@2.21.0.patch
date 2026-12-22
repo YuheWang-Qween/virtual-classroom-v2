@@ -1,8 +1,171 @@
 diff --git a/dist/chunk-3D7Q6J2I.mjs b/dist/chunk-3D7Q6J2I.mjs
-index 4aa20c499068f25f9e4ecb54ad0e9aeb50f833fa..2b642e2d8786857ba2d66afc2d15244dfb6dc490 100644
+index 4aa20c499068f25f9e4ecb54ad0e9aeb50f833fa..753720e581f93426303fa8cf002f77cec74d9bf0 100644
 --- a/dist/chunk-3D7Q6J2I.mjs
 +++ b/dist/chunk-3D7Q6J2I.mjs
-@@ -1320,9 +1320,16 @@ function parseShape(ctx, container) {
+@@ -85,19 +85,19 @@ function parsePfException(c, scheme, out) {
+       out.align = ALIGN_MAP[c.u16()];
+     }
+     if (need(4096)) {
+-      c.i16();
++      out.lineSpacing = c.i16();
+     }
+     if (need(8192)) {
+-      c.i16();
++      out.spaceBefore = c.i16();
+     }
+     if (need(16384)) {
+-      c.i16();
++      out.spaceAfter = c.i16();
+     }
+     if (need(256)) {
+-      out.leftMarginMu = c.u16();
++      out.leftMarginMu = c.i16();
+     }
+     if (need(1024)) {
+-      out.indentMu = c.u16();
++      out.indentMu = c.i16();
+     }
+     if (need(32768)) {
+       c.u16();
+@@ -146,7 +146,7 @@ function parseCfException(c, scheme, out) {
+       out.fontRef = c.u16();
+     }
+     if (need(2097152)) {
+-      c.u16();
++      out.eaFontRef = c.u16();
+     }
+     if (need(4194304)) {
+       const ansiRef = c.u16();
+@@ -155,7 +155,7 @@ function parseCfException(c, scheme, out) {
+       }
+     }
+     if (need(8388608)) {
+-      c.u16();
++      out.symbolFontRef = c.u16();
+     }
+     if (need(131072)) {
+       out.sizePt = c.i16();
+@@ -569,7 +569,7 @@ async function resolveOleEmbedStorage(view, data, directory, ref) {
+ }
+ function collectOleExObjIds(shapes, into) {
+   for (const shape of shapes) {
+-    if (shape.kind === "ole") {
++    if (shape.kind === "ole" && shape.exObjId !== void 0) {
+       into.add(shape.exObjId);
+     } else if (shape.kind === "group") {
+       collectOleExObjIds(shape.children, into);
+@@ -798,9 +798,22 @@ function makeRun(text, props, fonts, hyperlink) {
+   if (props.fontRef !== void 0 && fonts[props.fontRef]) {
+     run.fontName = fonts[props.fontRef];
+   }
++  if (props.eaFontRef !== void 0 && fonts[props.eaFontRef]) {
++    run.eaFontName = fonts[props.eaFontRef];
++  }
++  if (props.symbolFontRef !== void 0 && fonts[props.symbolFontRef]) {
++    run.symbolFontName = fonts[props.symbolFontRef];
++  }
+   return run;
+ }
+-function applyParagraphProps(paragraph, props, fonts) {
++function masterLeftMarginMu(masterStyles, textType, indentLevel) {
++  if (!masterStyles) {
++    return void 0;
++  }
++  const levels = textType === 0 || textType === 5 ? masterStyles.titleStyles : textType === 4 ? masterStyles.otherStyles : masterStyles.bodyStyles;
++  return levels?.[indentLevel]?.leftMarginMu;
++}
++function applyParagraphProps(paragraph, props, fonts, inheritedLeftMu) {
+   if (!props) {
+     return;
+   }
+@@ -820,14 +833,24 @@ function applyParagraphProps(paragraph, props, fonts) {
+   if (props.bulletFontRef !== void 0 && fonts[props.bulletFontRef]) {
+     paragraph.bulletFontName = fonts[props.bulletFontRef];
+   }
++  if (props.lineSpacing !== void 0) {
++    paragraph.lineSpacing = props.lineSpacing;
++  }
++  if (props.spaceBefore !== void 0) {
++    paragraph.spaceBefore = props.spaceBefore;
++  }
++  if (props.spaceAfter !== void 0) {
++    paragraph.spaceAfter = props.spaceAfter;
++  }
+   if (props.leftMarginMu !== void 0) {
+     paragraph.marginLeftEmu = masterToEmu(props.leftMarginMu);
+   }
+   if (props.indentMu !== void 0) {
+-    paragraph.indentEmu = masterToEmu(props.indentMu);
++    const baseLeftMu = props.leftMarginMu ?? inheritedLeftMu ?? 0;
++    paragraph.indentEmu = masterToEmu(props.indentMu - baseLeftMu);
+   }
+ }
+-function buildTextBody(raw, fonts, hyperlinkRanges = []) {
++function buildTextBody(raw, fonts, hyperlinkRanges = [], masterStyles) {
+   const text = raw.text.replace(/\r\n/g, "\r").replace(/\n/g, "\r");
+   const paragraphTexts = text.split("\r");
+   const paragraphRuns = raw.styles?.paragraphRuns ?? [];
+@@ -836,7 +859,9 @@ function buildTextBody(raw, fonts, hyperlinkRanges = []) {
+   let offset = 0;
+   for (const paragraphText of paragraphTexts) {
+     const paragraph = { indentLevel: 0, runs: [] };
+-    applyParagraphProps(paragraph, runAt(paragraphRuns, offset), fonts);
++    const pf = runAt(paragraphRuns, offset);
++    const inheritedLeftMu = masterLeftMarginMu(masterStyles, raw.textType, pf?.indentLevel ?? 0);
++    applyParagraphProps(paragraph, pf, fonts, inheritedLeftMu);
+     const rawSegments = sliceCharRuns(charRuns, offset, offset + paragraphText.length);
+     for (const seg of splitByHyperlinks(rawSegments, hyperlinkRanges)) {
+       const segText = paragraphText.slice(seg.start - offset, seg.end - offset);
+@@ -876,7 +901,7 @@ function extractText(ctx, clientTextbox) {
+   if (outlineRef !== void 0 && ctx.rawOutlineText) {
+     const raw = ctx.rawOutlineText[outlineRef];
+     if (raw) {
+-      return buildTextBody(raw, ctx.fonts, hyperlinkRanges);
++      return buildTextBody(raw, ctx.fonts, hyperlinkRanges, ctx.masterStyles);
+     }
+   }
+   const bodies = collectTextBodies(ctx.view, start, end, ctx.scheme);
+@@ -884,7 +909,7 @@ function extractText(ctx, clientTextbox) {
+   if (!first) {
+     return void 0;
+   }
+-  return buildTextBody(first, ctx.fonts, hyperlinkRanges);
++  return buildTextBody(first, ctx.fonts, hyperlinkRanges, ctx.masterStyles);
+ }
+ function extractPlaceholder(ctx, clientData) {
+   const placeholder = findChild(ctx.view, clientData, RT.OEPlaceholderAtom);
+@@ -1066,6 +1091,13 @@ function isTextBoxType(spt) {
+ // pptx/core/ppt/escher/properties.ts
+ var OPT = {
+   rotation: 4,
++  dxTextLeft: 129,
++  dyTextTop: 130,
++  dxTextRight: 131,
++  dyTextBottom: 132,
++  wrapText: 133,
++  anchorText: 135,
++  fFitTextToShape: 191,
+   pib: 260,
+   fillType: 384,
+   fillColor: 385,
+@@ -1278,6 +1310,7 @@ function extractLine(props, scheme) {
+ // pptx/core/ppt/escher/sp-container.ts
+ var FSP_FLAG_GROUP = 1;
+ var FSP_FLAG_DELETED = 8;
++var FSP_FLAG_OLE_SHAPE = 16;
+ var FSP_FLAG_FLIPH = 64;
+ var FSP_FLAG_FLIPV = 128;
+ var FSP_FLAG_BACKGROUND = 1024;
+@@ -1307,7 +1340,7 @@ function parseShape(ctx, container) {
+   const pib = props.values.get(OPT.pib);
+   if (pib !== void 0 && pib > 0) {
+     const exObjId = clientData ? extractExObjId(ctx, clientData) : void 0;
+-    if (exObjId !== void 0 && ctx.oleExObjIds.has(exObjId)) {
++    if ((flags & FSP_FLAG_OLE_SHAPE) !== 0 || exObjId !== void 0) {
+       return {
+         kind: "ole",
+         pictureIndex: pib - 1,
+@@ -1320,9 +1353,16 @@ function parseShape(ctx, container) {
          actionClick
        };
      }
@@ -19,20 +182,142 @@ index 4aa20c499068f25f9e4ecb54ad0e9aeb50f833fa..2b642e2d8786857ba2d66afc2d15244d
        name,
        anchor,
        rotationDeg,
-@@ -1360,6 +1367,13 @@ function parseShape(ctx, container) {
+@@ -1360,6 +1400,24 @@ function parseShape(ctx, container) {
    if (clientTextbox) {
      const text = extractText(ctx, clientTextbox);
      if (text && text.paragraphs.some((p) => p.runs.length > 0)) {
-+      // OfficeArt wrapText and text insets belong to the shape, not to its text runs.
-+      text.noWrap = props.values.get(0x85) === 2;
-+      text.insets = {};
-+      for (const [index, side] of ["lIns", "tIns", "rIns", "bIns"].entries()) {
-+        const inset = props.values.get(0x81 + index);
-+        if (inset !== void 0) text.insets[side] = inset | 0;
-+      }
++      const signedOpt = (id) => {
++        const raw = props.values.get(id);
++        return raw === void 0 ? void 0 : raw | 0;
++      };
++      const wrapMode = props.values.get(OPT.wrapText);
++      const anchorMode = props.values.get(OPT.anchorText);
++      const fitShapeToText = boolProp(props.values.get(OPT.fFitTextToShape), 2, 131072);
++      const lIns = signedOpt(OPT.dxTextLeft);
++      const tIns = signedOpt(OPT.dyTextTop);
++      const rIns = signedOpt(OPT.dxTextRight);
++      const bIns = signedOpt(OPT.dyTextBottom);
++      if (wrapMode !== void 0) text.wrap = wrapMode === 2 ? "none" : "square";
++      if (anchorMode !== void 0) text.anchorText = anchorMode;
++      if (fitShapeToText !== void 0) text.fitShapeToText = fitShapeToText;
++      if (lIns !== void 0) text.insetLeftEmu = lIns;
++      if (tIns !== void 0) text.insetTopEmu = tIns;
++      if (rIns !== void 0) text.insetRightEmu = rIns;
++      if (bIns !== void 0) text.insetBottomEmu = bIns;
        shape.text = text;
      }
    }
+@@ -1490,7 +1548,8 @@ function parseSlideContainer(inputs, container) {
+         fonts,
+         rawOutlineText: inputs.outlineText,
+         hyperlinkStrings: inputs.hyperlinkStrings,
+-        oleExObjIds: inputs.oleExObjIds
++        oleExObjIds: inputs.oleExObjIds,
++        masterStyles: inputs.masterStyles
+       };
+       const parsed = parseDrawing(ctx, dgContainer);
+       slide.shapes = parsed.shapes;
+@@ -1566,6 +1625,12 @@ function parseMasterStyleAtom(view, rec, scheme, fonts) {
+     if (cf.props.fontRef !== void 0 && fonts[cf.props.fontRef]) {
+       level.fontName = fonts[cf.props.fontRef];
+     }
++    if (cf.props.eaFontRef !== void 0 && fonts[cf.props.eaFontRef]) {
++      level.eaFontName = fonts[cf.props.eaFontRef];
++    }
++    if (cf.props.symbolFontRef !== void 0 && fonts[cf.props.symbolFontRef]) {
++      level.symbolFontName = fonts[cf.props.symbolFontRef];
++    }
+     if (pf.props.align !== void 0) {
+       level.align = pf.props.align;
+     }
+@@ -1578,11 +1643,21 @@ function parseMasterStyleAtom(view, rec, scheme, fonts) {
+     if (pf.props.bulletFontRef !== void 0 && fonts[pf.props.bulletFontRef]) {
+       level.bulletFontName = fonts[pf.props.bulletFontRef];
+     }
++    if (pf.props.lineSpacing !== void 0) {
++      level.lineSpacing = pf.props.lineSpacing;
++    }
++    if (pf.props.spaceBefore !== void 0) {
++      level.spaceBefore = pf.props.spaceBefore;
++    }
++    if (pf.props.spaceAfter !== void 0) {
++      level.spaceAfter = pf.props.spaceAfter;
++    }
+     if (pf.props.leftMarginMu !== void 0) {
++      level.leftMarginMu = pf.props.leftMarginMu;
+       level.marginLeftEmu = masterToEmu(pf.props.leftMarginMu);
+     }
+     if (pf.props.indentMu !== void 0) {
+-      level.indentEmu = masterToEmu(pf.props.indentMu);
++      level.indentEmu = masterToEmu(pf.props.indentMu - (pf.props.leftMarginMu ?? 0));
+     }
+     levels.push(level);
+   }
+@@ -1591,6 +1666,7 @@ function parseMasterStyleAtom(view, rec, scheme, fonts) {
+ function collectMasterStyles(view, masterContainer, scheme, fonts) {
+   let titleStyles = [];
+   let bodyStyles = [];
++  let otherStyles = [];
+   for (const child of iterateChildren(view, masterContainer)) {
+     if (child.recType !== RT.TextMasterStyleAtom) {
+       continue;
+@@ -1599,9 +1675,11 @@ function collectMasterStyles(view, masterContainer, scheme, fonts) {
+       titleStyles = parseMasterStyleAtom(view, child, scheme, fonts);
+     } else if (child.recInstance === 1 && bodyStyles.length === 0) {
+       bodyStyles = parseMasterStyleAtom(view, child, scheme, fonts);
++    } else if (child.recInstance === 4 && otherStyles.length === 0) {
++      otherStyles = parseMasterStyleAtom(view, child, scheme, fonts);
+     }
+   }
+-  return { titleStyles, bodyStyles };
++  return { titleStyles, bodyStyles, otherStyles };
+ }
+ 
+ // pptx/core/ppt/document-parser.ts
+@@ -1699,6 +1777,7 @@ async function parseDeck(streams) {
+   let masterShapes = [];
+   let titleStyles = [];
+   let bodyStyles = [];
++  let otherStyles = [];
+   const masterOffset = masterPersistId !== void 0 ? directory.get(masterPersistId) : void 0;
+   if (masterOffset !== void 0) {
+     const masterRec = readRecordOrThrow(view, masterOffset);
+@@ -1720,8 +1799,17 @@ async function parseDeck(streams) {
+       const styles = collectMasterStyles(view, masterRec, scheme, fonts);
+       titleStyles = styles.titleStyles;
+       bodyStyles = styles.bodyStyles;
++      otherStyles = styles.otherStyles;
++    }
++  }
++  if (otherStyles.length === 0) {
++    const environment = findChild(view, docContainer, RT.Environment);
++    if (environment) {
++      const envStyles = collectMasterStyles(view, environment, scheme, fonts);
++      otherStyles = envStyles.otherStyles;
+     }
+   }
++  const masterStyles = { titleStyles, bodyStyles, otherStyles };
+   const { persistIds, outline } = resolveSlideOrder(view, docContainer, directory, scheme);
+   const slides = [];
+   for (const persistId of persistIds) {
+@@ -1742,7 +1830,8 @@ async function parseDeck(streams) {
+           masterScheme: scheme,
+           outlineText: outline.get(persistId),
+           hyperlinkStrings,
+-          oleExObjIds
++          oleExObjIds,
++          masterStyles
+         },
+         rec
+       )
+@@ -1782,6 +1871,7 @@ async function parseDeck(streams) {
+     fonts,
+     titleStyles,
+     bodyStyles,
++    otherStyles,
+     pictures: pictures.map((p) => p ?? { extension: "png", bytes: new Uint8Array(0) }),
+     oleEmbeds
+   };
 diff --git a/dist/chunk-6PZZA2PH.mjs b/dist/chunk-6PZZA2PH.mjs
 index 22cdac4d020f7935acffbe725febfeed86048178..ec90a6fe5a42dc165e00db54dde812a76c6bc662 100644
 --- a/dist/chunk-6PZZA2PH.mjs
@@ -62,23 +347,179 @@ index 22cdac4d020f7935acffbe725febfeed86048178..ec90a6fe5a42dc165e00db54dde812a7
          group = { kind, pieces: [] };
          groups.push(group);
        }
+diff --git a/dist/chunk-WT33DILY.cjs b/dist/chunk-WT33DILY.cjs
+index a3a9e8bafcea0dd45289f3c0851b154748875b06..a74bfca54839b2bbfb4b8ab25a62b74046420234 100644
+--- a/dist/chunk-WT33DILY.cjs
++++ b/dist/chunk-WT33DILY.cjs
+@@ -58026,7 +58026,7 @@ function symbolTextFallback(family, text, probe) {
+   let out = "";
+   for (const char of text) {
+     let mapped = char.trim() && true ? symbolCharToUnicode(family, char) : void 0;
+-    if (mapped?.length === char.length) changed = true;
++    if (mapped !== void 0) changed = true;
+     else mapped = char;
+     out += mapped;
+   }
+diff --git a/dist/index.cjs b/dist/index.cjs
+index bf19425f9a2fac98e2d021e8894abb2e27761e6a..bb844f6ebd4d6dd34fcbf79a6f15744c12e694d1 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -53164,7 +53164,7 @@ function symbolTextFallback(family, text7, probe) {
+   let out = "";
+   for (const char of text7) {
+     let mapped = char.trim() && !probe?.(family, char) ? symbolCharToUnicode(family, char) : void 0;
+-    if (mapped?.length === char.length) changed = true;
++    if (mapped !== void 0) changed = true;
+     else mapped = char;
+     out += mapped;
+   }
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 7b9ce869098bae23cee170c05072548f436dabfb..e94041ea891a9c3deb1e56413ebd87130238e760 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -32458,7 +32458,7 @@ function symbolTextFallback(family, text6, probe) {
+   let out = "";
+   for (const char of text6) {
+     let mapped = char.trim() && !probe?.(family, char) ? symbolCharToUnicode(family, char) : void 0;
+-    if (mapped?.length === char.length) changed = true;
++    if (mapped !== void 0) changed = true;
+     else mapped = char;
+     out += mapped;
+   }
 diff --git a/dist/package-writer-3WYMHY6D.mjs b/dist/package-writer-3WYMHY6D.mjs
-index 483ab4cd7e5f223996935ffcadbf8b5003fc0f5a..c9656e8c06c192ea88744202a4c8b2c192459118 100644
+index 483ab4cd7e5f223996935ffcadbf8b5003fc0f5a..743d5c736b3daea8376ec58c4b895db649106da6 100644
 --- a/dist/package-writer-3WYMHY6D.mjs
 +++ b/dist/package-writer-3WYMHY6D.mjs
-@@ -186,7 +186,10 @@ function paragraphXml(paragraph, ctx) {
+@@ -93,21 +93,22 @@ function fallbackPicXml(ole, ctx) {
+   return `<p:pic><p:nvPicPr>${cNvPrXml(id, name, ole.actionClick, ctx)}<p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${media.relId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(ole)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
  }
+ function oleXml(ole, ctx) {
+-  const embed = ctx.oleRel(ole.exObjId);
+-  if (!embed) {
+-    return fallbackPicXml(ole, ctx);
++  const embed = ole.exObjId !== void 0 ? ctx.oleRel(ole.exObjId) : void 0;
++  const media = ctx.mediaRel(ole.pictureIndex);
++  if (!embed && !media) {
++    return "";
+   }
+   const id = ctx.nextId();
+   const name = esc(ole.name ?? `Object ${id}`);
+   const anchor = ole.anchor ?? { x: 0, y: 0, w: 0, h: 0 };
+   const cx = Math.max(0, emu(anchor.w));
+   const cy = Math.max(0, emu(anchor.h));
+-  const media = ctx.mediaRel(ole.pictureIndex);
+   const blip = media ? `<a:blip r:embed="${media.relId}"/>` : "<a:blip/>";
+-  const progIdAttr = embed.progId ? ` progId="${esc(embed.progId)}"` : "";
+-  const clsIdAttr = embed.clsId ? ` classid="${esc(embed.clsId)}"` : "";
++  const progIdAttr = embed?.progId ? ` progId="${esc(embed.progId)}"` : "";
++  const clsIdAttr = embed?.clsId ? ` classid="${esc(embed.clsId)}"` : "";
++  const relIdAttr = embed ? ` r:id="${embed.relId}"` : "";
+   const pic = `<p:pic><p:nvPicPr><p:cNvPr id="0" name="${name}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill>${blip}<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(ole)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+-  const oleObj = `<p:oleObj showAsIcon="0"${progIdAttr}${clsIdAttr} r:id="${embed.relId}" imgW="${cx}" imgH="${cy}"><p:embed/>${pic}</p:oleObj>`;
++  const oleObj = `<p:oleObj showAsIcon="0"${progIdAttr}${clsIdAttr}${relIdAttr} imgW="${cx}" imgH="${cy}"><p:embed/>${pic}</p:oleObj>`;
+   return `<p:graphicFrame><p:nvGraphicFramePr>${cNvPrXml(id, name, ole.actionClick, ctx)}<p:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${emu(anchor.x)}" y="${emu(anchor.y)}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm><a:graphic><a:graphicData uri="${OLE_GRAPHIC_DATA_URI}">${oleObj}</a:graphicData></a:graphic></p:graphicFrame>`;
+ }
+ 
+@@ -134,6 +135,12 @@ function runPropsXml(run, ctx) {
+   if (run.fontName !== void 0) {
+     children += `<a:latin typeface="${esc(run.fontName)}"/>`;
+   }
++  if (run.eaFontName !== void 0) {
++    children += `<a:ea typeface="${esc(run.eaFontName)}"/>`;
++  }
++  if (run.symbolFontName !== void 0) {
++    children += `<a:sym typeface="${esc(run.symbolFontName)}"/>`;
++  }
+   children += hyperlinkClickXml(run.hyperlink, ctx.hyperlinkRels, ctx.slideCount);
+   return children.length > 0 ? `<a:rPr ${attrs.join(" ")}>${children}</a:rPr>` : `<a:rPr ${attrs.join(" ")}/>`;
+ }
+@@ -142,6 +149,15 @@ function runXml(run, ctx) {
+   const rPr = runPropsXml(run, ctx);
+   return segments.map((segment) => `<a:r>${rPr}<a:t>${esc(segment)}</a:t></a:r>`).join("<a:br/>");
+ }
++function spacingXml(tag, value, allowZero) {
++  if (value === void 0 || !allowZero && value === 0) {
++    return "";
++  }
++  if (value >= 0) {
++    return `<a:${tag}><a:spcPct val="${Math.round(value * 1e3)}"/></a:${tag}>`;
++  }
++  return `<a:${tag}><a:spcPts val="${Math.round(-value * 12.5)}"/></a:${tag}>`;
++}
+ function paragraphPropsXml(paragraph) {
+   const attrs = [];
+   if (paragraph.indentLevel > 0) {
+@@ -151,28 +167,28 @@ function paragraphPropsXml(paragraph) {
+     attrs.push(`marL="${emu(paragraph.marginLeftEmu)}"`);
+   }
+   if (paragraph.indentEmu !== void 0) {
+-    attrs.push(`indent="${-Math.abs(emu(paragraph.indentEmu))}"`);
++    attrs.push(`indent="${emu(paragraph.indentEmu)}"`);
+   }
+   if (paragraph.align !== void 0) {
+     attrs.push(`algn="${paragraph.align}"`);
+   }
+-  let bullet = "";
++  let inner = spacingXml("lnSpc", paragraph.lineSpacing, false) + spacingXml("spcBef", paragraph.spaceBefore, true) + spacingXml("spcAft", paragraph.spaceAfter, true);
+   if (paragraph.hasBullet === false) {
+-    bullet = "<a:buNone/>";
++    inner += "<a:buNone/>";
+   } else if (paragraph.hasBullet === true || paragraph.bulletChar !== void 0) {
+     if (paragraph.bulletColorRgb !== void 0) {
+-      bullet += `<a:buClr><a:srgbClr val="${paragraph.bulletColorRgb}"/></a:buClr>`;
++      inner += `<a:buClr><a:srgbClr val="${paragraph.bulletColorRgb}"/></a:buClr>`;
+     }
+     if (paragraph.bulletFontName !== void 0) {
+-      bullet += `<a:buFont typeface="${esc(paragraph.bulletFontName)}"/>`;
++      inner += `<a:buFont typeface="${esc(paragraph.bulletFontName)}"/>`;
+     }
+-    bullet += `<a:buChar char="${esc(paragraph.bulletChar ?? "\u2022")}"/>`;
++    inner += `<a:buChar char="${esc(paragraph.bulletChar ?? "\u2022")}"/>`;
+   }
+-  if (attrs.length === 0 && bullet.length === 0) {
++  if (attrs.length === 0 && inner.length === 0) {
+     return "";
+   }
+   const attrText = attrs.length > 0 ? ` ${attrs.join(" ")}` : "";
+-  return bullet.length > 0 ? `<a:pPr${attrText}>${bullet}</a:pPr>` : `<a:pPr${attrText}/>`;
++  return inner.length > 0 ? `<a:pPr${attrText}>${inner}</a:pPr>` : `<a:pPr${attrText}/>`;
+ }
+ function paragraphXml(paragraph, ctx) {
+   const parts = [paragraphPropsXml(paragraph)];
+@@ -184,9 +200,31 @@ function paragraphXml(paragraph, ctx) {
+   }
+   return `<a:p>${parts.join("")}</a:p>`;
+ }
++var ANCHOR_MAP = {
++  0: { anchor: "t" },
++  1: { anchor: "ctr" },
++  2: { anchor: "b" },
++  3: { anchor: "t", anchorCtr: true },
++  4: { anchor: "ctr", anchorCtr: true },
++  5: { anchor: "b", anchorCtr: true },
++  6: { anchor: "t" },
++  7: { anchor: "b" },
++  8: { anchor: "t", anchorCtr: true },
++  9: { anchor: "b", anchorCtr: true }
++};
  function txBodyXml(text, ctx) {
    const isTitleLike = text.textType === TEXT_TYPE.title || text.textType === TEXT_TYPE.centerTitle;
 -  const bodyPr = isTitleLike ? '<a:bodyPr wrap="square" anchor="ctr"><a:normAutofit/></a:bodyPr>' : '<a:bodyPr wrap="square"><a:normAutofit/></a:bodyPr>';
-+  const wrap = text.noWrap ? "none" : "square";
-+  const anchor = isTitleLike ? ' anchor="ctr"' : "";
-+  const insets = Object.entries(text.insets ?? {}).map(([side, value]) => ` ${side}="${value}"`).join("");
-+  const bodyPr = `<a:bodyPr wrap="${wrap}"${anchor}${insets}><a:normAutofit/></a:bodyPr>`;
++  const bodyAttrs = [`wrap="${text.wrap ?? "square"}"`];
++  if (text.insetLeftEmu !== void 0) bodyAttrs.push(`lIns="${Math.max(0, emu(text.insetLeftEmu))}"`);
++  if (text.insetTopEmu !== void 0) bodyAttrs.push(`tIns="${Math.max(0, emu(text.insetTopEmu))}"`);
++  if (text.insetRightEmu !== void 0) bodyAttrs.push(`rIns="${Math.max(0, emu(text.insetRightEmu))}"`);
++  if (text.insetBottomEmu !== void 0) bodyAttrs.push(`bIns="${Math.max(0, emu(text.insetBottomEmu))}"`);
++  const mappedAnchor = text.anchorText !== void 0 ? ANCHOR_MAP[text.anchorText] : void 0;
++  const anchor = mappedAnchor?.anchor ?? (isTitleLike ? "ctr" : void 0);
++  if (anchor) bodyAttrs.push(`anchor="${anchor}"`);
++  if (mappedAnchor?.anchorCtr) bodyAttrs.push('anchorCtr="1"');
++  const autofit = text.fitShapeToText ? "<a:spAutoFit/>" : "<a:normAutofit/>";
++  const bodyPr = `<a:bodyPr ${bodyAttrs.join(" ")}>${autofit}</a:bodyPr>`;
    const paragraphs = text.paragraphs.map((p) => paragraphXml(p, ctx)).join("");
    return `<p:txBody>${bodyPr}<a:lstStyle/>${paragraphs}</p:txBody>`;
  }
-@@ -255,7 +258,9 @@ function picXml(picture, ctx) {
+@@ -255,7 +293,9 @@ function picXml(picture, ctx) {
    }
    const id = ctx.nextId();
    const name = esc(picture.name ?? `Picture ${id}`);
@@ -89,6 +530,77 @@ index 483ab4cd7e5f223996935ffcadbf8b5003fc0f5a..c9656e8c06c192ea88744202a4c8b2c1
  }
  function grpXml(group, ctx) {
    const id = ctx.nextId();
+@@ -288,24 +328,26 @@ function levelXml(tag, level, fallbackSizePt) {
+     attrs.push(`marL="${emu(level.marginLeftEmu)}"`);
+   }
+   if (level.indentEmu !== void 0) {
+-    attrs.push(`indent="${-Math.abs(emu(level.indentEmu))}"`);
++    attrs.push(`indent="${emu(level.indentEmu)}"`);
+   }
+   attrs.push(`algn="${level.align ?? "l"}"`);
+-  let bullet = "";
++  let inner = spacingXml("lnSpc", level.lineSpacing, false) + spacingXml("spcBef", level.spaceBefore, true) + spacingXml("spcAft", level.spaceAfter, true);
+   if (level.hasBullet === false) {
+-    bullet = "<a:buNone/>";
++    inner += "<a:buNone/>";
+   } else if (level.hasBullet === true || level.bulletChar !== void 0) {
+     if (level.bulletFontName !== void 0) {
+-      bullet += `<a:buFont typeface="${esc(level.bulletFontName)}"/>`;
++      inner += `<a:buFont typeface="${esc(level.bulletFontName)}"/>`;
+     }
+-    bullet += `<a:buChar char="${esc(level.bulletChar ?? "\u2022")}"/>`;
++    inner += `<a:buChar char="${esc(level.bulletChar ?? "\u2022")}"/>`;
+   }
+   const size = Math.round((level.sizePt ?? fallbackSizePt) * 100);
+   const bold = level.bold ? ' b="1"' : "";
+   const color = level.colorRgb !== void 0 ? solidFill(level.colorRgb) : '<a:solidFill><a:schemeClr val="tx1"/></a:solidFill>';
+   const font = level.fontName !== void 0 ? `<a:latin typeface="${esc(level.fontName)}"/>` : '<a:latin typeface="+mn-lt"/>';
+-  const defRPr = `<a:defRPr sz="${size}" kern="1200"${bold}>${color}${font}</a:defRPr>`;
+-  return `<a:${tag} ${attrs.join(" ")}>${bullet}${defRPr}</a:${tag}>`;
++  const eaFont = level.eaFontName !== void 0 ? `<a:ea typeface="${esc(level.eaFontName)}"/>` : '<a:ea typeface="+mn-ea"/>';
++  const symFont = level.symbolFontName !== void 0 ? `<a:sym typeface="${esc(level.symbolFontName)}"/>` : "";
++  const defRPr = `<a:defRPr sz="${size}" kern="1200"${bold}>${color}${font}${eaFont}${symFont}</a:defRPr>`;
++  return `<a:${tag} ${attrs.join(" ")}>${inner}${defRPr}</a:${tag}>`;
+ }
+ function styleLevels(levels, fallbackSizePt) {
+   const result = [];
+@@ -335,7 +377,7 @@ function slideMasterXml(deck, ctx) {
+   <p:txStyles>
+     <p:titleStyle>${styleLevels(deck.titleStyles, 44)}</p:titleStyle>
+     <p:bodyStyle>${styleLevels(deck.bodyStyles, 32)}</p:bodyStyle>
+-    <p:otherStyle><a:defPPr><a:defRPr lang="en-US"/></a:defPPr></p:otherStyle>
++    <p:otherStyle><a:defPPr><a:defRPr lang="en-US"/></a:defPPr>${deck.otherStyles?.length ? styleLevels(deck.otherStyles, 18) : ""}</p:otherStyle>
+   </p:txStyles>
+ </p:sldMaster>`;
+ }
+@@ -355,6 +397,7 @@ function themeXml(deck) {
+   const s = (slot) => at(deck.scheme, slot);
+   const majorFont = deck.fonts[0] ?? "Arial";
+   const minorFont = deck.fonts[0] ?? "Arial";
++  const eaThemeFont = deck.fonts.find((f) => /[^\u0000-\u007f]|simsun|nsimsun|simhei|kaiti|fangsong|yahei|stzhongsong|dengxian/i.test(f)) ?? "";
+   const clr = (name, value) => `<a:${name}><a:srgbClr val="${value}"/></a:${name}>`;
+   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+ <a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Imported PPT Theme">
+@@ -374,8 +417,8 @@ function themeXml(deck) {
+       ${clr("folHlink", s(SCHEME.accent3))}
+     </a:clrScheme>
+     <a:fontScheme name="Imported PPT">
+-      <a:majorFont><a:latin typeface="${esc(majorFont)}"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
+-      <a:minorFont><a:latin typeface="${esc(minorFont)}"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
++      <a:majorFont><a:latin typeface="${esc(majorFont)}"/><a:ea typeface="${esc(eaThemeFont)}"/><a:cs typeface=""/></a:majorFont>
++      <a:minorFont><a:latin typeface="${esc(minorFont)}"/><a:ea typeface="${esc(eaThemeFont)}"/><a:cs typeface=""/></a:minorFont>
+     </a:fontScheme>
+     <a:fmtScheme name="Imported PPT">
+       <a:fillStyleLst>
+@@ -412,7 +455,7 @@ function collectOleExObjIds(slide) {
+   const ids = [];
+   const visit = (shapes) => {
+     for (const shape of shapes) {
+-      if (shape.kind === "ole") {
++      if (shape.kind === "ole" && shape.exObjId !== void 0) {
+         ids.push(shape.exObjId);
+       } else if (shape.kind === "group") {
+         visit(shape.children);
 diff --git a/dist/pptx/converter/index.cjs b/dist/pptx/converter/index.cjs
 index e103ee38b295dc12e134d8455f0b3c69b57cd4fa..d4e51be843c6912405e0e46d2b970ca0d52b205e 100644
 --- a/dist/pptx/converter/index.cjs
@@ -119,10 +631,165 @@ index e103ee38b295dc12e134d8455f0b3c69b57cd4fa..d4e51be843c6912405e0e46d2b970ca0
          groups.push(group);
        }
 diff --git a/dist/pptx/index.cjs b/dist/pptx/index.cjs
-index 218bf49d41b86655afd0bd9bdf6c060a710fc1c8..8b2db1c40222dc849a9675b33dd5ddae78f2856c 100644
+index 218bf49d41b86655afd0bd9bdf6c060a710fc1c8..2b9f330e862b686cd0af490de35399933a2bb20e 100644
 --- a/dist/pptx/index.cjs
 +++ b/dist/pptx/index.cjs
-@@ -210119,9 +210119,16 @@ function parseShape3(ctx, container2) {
+@@ -208791,19 +208791,19 @@ function parsePfException(c, scheme2, out) {
+       out.align = ALIGN_MAP4[c.u16()];
+     }
+     if (need(4096)) {
+-      c.i16();
++      out.lineSpacing = c.i16();
+     }
+     if (need(8192)) {
+-      c.i16();
++      out.spaceBefore = c.i16();
+     }
+     if (need(16384)) {
+-      c.i16();
++      out.spaceAfter = c.i16();
+     }
+     if (need(256)) {
+-      out.leftMarginMu = c.u16();
++      out.leftMarginMu = c.i16();
+     }
+     if (need(1024)) {
+-      out.indentMu = c.u16();
++      out.indentMu = c.i16();
+     }
+     if (need(32768)) {
+       c.u16();
+@@ -208852,7 +208852,7 @@ function parseCfException(c, scheme2, out) {
+       out.fontRef = c.u16();
+     }
+     if (need(2097152)) {
+-      c.u16();
++      out.eaFontRef = c.u16();
+     }
+     if (need(4194304)) {
+       const ansiRef = c.u16();
+@@ -208861,7 +208861,7 @@ function parseCfException(c, scheme2, out) {
+       }
+     }
+     if (need(8388608)) {
+-      c.u16();
++      out.symbolFontRef = c.u16();
+     }
+     if (need(131072)) {
+       out.sizePt = c.i16();
+@@ -209308,7 +209308,7 @@ async function resolveOleEmbedStorage(view, data, directory, ref) {
+ }
+ function collectOleExObjIds(shapes, into) {
+   for (const shape3 of shapes) {
+-    if (shape3.kind === "ole") {
++    if (shape3.kind === "ole" && shape3.exObjId !== void 0) {
+       into.add(shape3.exObjId);
+     } else if (shape3.kind === "group") {
+       collectOleExObjIds(shape3.children, into);
+@@ -209557,9 +209557,22 @@ function makeRun(text5, props, fonts, hyperlink) {
+   if (props.fontRef !== void 0 && fonts[props.fontRef]) {
+     run2.fontName = fonts[props.fontRef];
+   }
++  if (props.eaFontRef !== void 0 && fonts[props.eaFontRef]) {
++    run2.eaFontName = fonts[props.eaFontRef];
++  }
++  if (props.symbolFontRef !== void 0 && fonts[props.symbolFontRef]) {
++    run2.symbolFontName = fonts[props.symbolFontRef];
++  }
+   return run2;
+ }
+-function applyParagraphProps(paragraph2, props, fonts) {
++function masterLeftMarginMu(masterStyles, textType, indentLevel) {
++  if (!masterStyles) {
++    return void 0;
++  }
++  const levels = textType === 0 || textType === 5 ? masterStyles.titleStyles : textType === 4 ? masterStyles.otherStyles : masterStyles.bodyStyles;
++  return levels?.[indentLevel]?.leftMarginMu;
++}
++function applyParagraphProps(paragraph2, props, fonts, inheritedLeftMu) {
+   if (!props) {
+     return;
+   }
+@@ -209579,14 +209592,24 @@ function applyParagraphProps(paragraph2, props, fonts) {
+   if (props.bulletFontRef !== void 0 && fonts[props.bulletFontRef]) {
+     paragraph2.bulletFontName = fonts[props.bulletFontRef];
+   }
++  if (props.lineSpacing !== void 0) {
++    paragraph2.lineSpacing = props.lineSpacing;
++  }
++  if (props.spaceBefore !== void 0) {
++    paragraph2.spaceBefore = props.spaceBefore;
++  }
++  if (props.spaceAfter !== void 0) {
++    paragraph2.spaceAfter = props.spaceAfter;
++  }
+   if (props.leftMarginMu !== void 0) {
+     paragraph2.marginLeftEmu = masterToEmu(props.leftMarginMu);
+   }
+   if (props.indentMu !== void 0) {
+-    paragraph2.indentEmu = masterToEmu(props.indentMu);
++    const baseLeftMu = props.leftMarginMu ?? inheritedLeftMu ?? 0;
++    paragraph2.indentEmu = masterToEmu(props.indentMu - baseLeftMu);
+   }
+ }
+-function buildTextBody2(raw2, fonts, hyperlinkRanges = []) {
++function buildTextBody2(raw2, fonts, hyperlinkRanges = [], masterStyles) {
+   const text5 = raw2.text.replace(/\r\n/g, "\r").replace(/\n/g, "\r");
+   const paragraphTexts = text5.split("\r");
+   const paragraphRuns = raw2.styles?.paragraphRuns ?? [];
+@@ -209595,7 +209618,9 @@ function buildTextBody2(raw2, fonts, hyperlinkRanges = []) {
+   let offset = 0;
+   for (const paragraphText2 of paragraphTexts) {
+     const paragraph2 = { indentLevel: 0, runs: [] };
+-    applyParagraphProps(paragraph2, runAt(paragraphRuns, offset), fonts);
++    const pf = runAt(paragraphRuns, offset);
++    const inheritedLeftMu = masterLeftMarginMu(masterStyles, raw2.textType, pf?.indentLevel ?? 0);
++    applyParagraphProps(paragraph2, pf, fonts, inheritedLeftMu);
+     const rawSegments = sliceCharRuns(charRuns, offset, offset + paragraphText2.length);
+     for (const seg of splitByHyperlinks(rawSegments, hyperlinkRanges)) {
+       const segText = paragraphText2.slice(seg.start - offset, seg.end - offset);
+@@ -209629,7 +209654,7 @@ function extractText(ctx, clientTextbox2) {
+   if (outlineRef !== void 0 && ctx.rawOutlineText) {
+     const raw2 = ctx.rawOutlineText[outlineRef];
+     if (raw2) {
+-      return buildTextBody2(raw2, ctx.fonts, hyperlinkRanges);
++      return buildTextBody2(raw2, ctx.fonts, hyperlinkRanges, ctx.masterStyles);
+     }
+   }
+   const bodies = collectTextBodies(ctx.view, start, end, ctx.scheme);
+@@ -209637,7 +209662,7 @@ function extractText(ctx, clientTextbox2) {
+   if (!first2) {
+     return void 0;
+   }
+-  return buildTextBody2(first2, ctx.fonts, hyperlinkRanges);
++  return buildTextBody2(first2, ctx.fonts, hyperlinkRanges, ctx.masterStyles);
+ }
+ function extractPlaceholder(ctx, clientData) {
+   const placeholder = findChild4(ctx.view, clientData, RT.OEPlaceholderAtom);
+@@ -209919,6 +209944,13 @@ var init_properties2 = __esm({
+     OPT2 = {
+       rotation: 4,
+       lTxid: 128,
++      dxTextLeft: 129,
++      dyTextTop: 130,
++      dxTextRight: 131,
++      dyTextBottom: 132,
++      wrapText: 133,
++      anchorText: 135,
++      fFitTextToShape: 191,
+       pib: 260,
+       fillType: 384,
+       fillColor: 385,
+@@ -210106,7 +210138,7 @@ function parseShape3(ctx, container2) {
+   const pib = props.values.get(OPT2.pib);
+   if (pib !== void 0 && pib > 0) {
+     const exObjId = clientData ? extractExObjId(ctx, clientData) : void 0;
+-    if (exObjId !== void 0 && ctx.oleExObjIds.has(exObjId)) {
++    if ((flags3 & FSP_FLAG_OLE_SHAPE2) !== 0 || exObjId !== void 0) {
+       return {
+         kind: "ole",
+         pictureIndex: pib - 1,
+@@ -210119,9 +210151,16 @@ function parseShape3(ctx, container2) {
          actionClick
        };
      }
@@ -139,33 +806,289 @@ index 218bf49d41b86655afd0bd9bdf6c060a710fc1c8..8b2db1c40222dc849a9675b33dd5ddae
        name,
        anchor,
        rotationDeg,
-@@ -210159,6 +210166,13 @@ function parseShape3(ctx, container2) {
+@@ -210159,6 +210198,24 @@ function parseShape3(ctx, container2) {
    if (clientTextbox2) {
      const text5 = extractText(ctx, clientTextbox2);
      if (text5 && text5.paragraphs.some((p2) => p2.runs.length > 0)) {
-+      // OfficeArt wrapText and text insets belong to the shape, not to its text runs.
-+      text5.noWrap = props.values.get(0x85) === 2;
-+      text5.insets = {};
-+      for (const [index, side] of ["lIns", "tIns", "rIns", "bIns"].entries()) {
-+        const inset = props.values.get(0x81 + index);
-+        if (inset !== void 0) text5.insets[side] = inset | 0;
-+      }
++      const signedOpt = (id) => {
++        const raw2 = props.values.get(id);
++        return raw2 === void 0 ? void 0 : raw2 | 0;
++      };
++      const wrapMode = props.values.get(OPT2.wrapText);
++      const anchorMode = props.values.get(OPT2.anchorText);
++      const fitShapeToText = boolProp(props.values.get(OPT2.fFitTextToShape), 2, 131072);
++      const lIns = signedOpt(OPT2.dxTextLeft);
++      const tIns = signedOpt(OPT2.dyTextTop);
++      const rIns = signedOpt(OPT2.dxTextRight);
++      const bIns = signedOpt(OPT2.dyTextBottom);
++      if (wrapMode !== void 0) text5.wrap = wrapMode === 2 ? "none" : "square";
++      if (anchorMode !== void 0) text5.anchorText = anchorMode;
++      if (fitShapeToText !== void 0) text5.fitShapeToText = fitShapeToText;
++      if (lIns !== void 0) text5.insetLeftEmu = lIns;
++      if (tIns !== void 0) text5.insetTopEmu = tIns;
++      if (rIns !== void 0) text5.insetRightEmu = rIns;
++      if (bIns !== void 0) text5.insetBottomEmu = bIns;
        shape3.text = text5;
      }
    }
-@@ -210836,7 +210850,10 @@ function paragraphXml2(paragraph2, ctx) {
+@@ -210258,7 +210315,7 @@ function extractBackground(ctx, container2) {
+   const fillColor = props.values.get(OPT2.fillColor);
+   return fillColor !== void 0 ? resolveEscherColor(fillColor, ctx.scheme) : ctx.scheme[0];
  }
+-var FSP_FLAG_GROUP2, FSP_FLAG_DELETED, FSP_FLAG_FLIPH2, FSP_FLAG_FLIPV2, FSP_FLAG_BACKGROUND2;
++var FSP_FLAG_GROUP2, FSP_FLAG_DELETED, FSP_FLAG_OLE_SHAPE2, FSP_FLAG_FLIPH2, FSP_FLAG_FLIPV2, FSP_FLAG_BACKGROUND2;
+ var init_sp_container = __esm({
+   "pptx/core/ppt/escher/sp-container.ts"() {
+     init_color_scheme2();
+@@ -210271,6 +210328,7 @@ var init_sp_container = __esm({
+     init_shape_props();
+     FSP_FLAG_GROUP2 = 1;
+     FSP_FLAG_DELETED = 8;
++    FSP_FLAG_OLE_SHAPE2 = 16;
+     FSP_FLAG_FLIPH2 = 64;
+     FSP_FLAG_FLIPV2 = 128;
+     FSP_FLAG_BACKGROUND2 = 1024;
+@@ -210304,7 +210362,8 @@ function parseSlideContainer(inputs, container2) {
+         fonts,
+         rawOutlineText: inputs.outlineText,
+         hyperlinkStrings: inputs.hyperlinkStrings,
+-        oleExObjIds: inputs.oleExObjIds
++        oleExObjIds: inputs.oleExObjIds,
++        masterStyles: inputs.masterStyles
+       };
+       const parsed = parseDrawing(ctx, dgContainer);
+       slide.shapes = parsed.shapes;
+@@ -210392,6 +210451,12 @@ function parseMasterStyleAtom(view, rec, scheme2, fonts) {
+     if (cf.props.fontRef !== void 0 && fonts[cf.props.fontRef]) {
+       level2.fontName = fonts[cf.props.fontRef];
+     }
++    if (cf.props.eaFontRef !== void 0 && fonts[cf.props.eaFontRef]) {
++      level2.eaFontName = fonts[cf.props.eaFontRef];
++    }
++    if (cf.props.symbolFontRef !== void 0 && fonts[cf.props.symbolFontRef]) {
++      level2.symbolFontName = fonts[cf.props.symbolFontRef];
++    }
+     if (pf.props.align !== void 0) {
+       level2.align = pf.props.align;
+     }
+@@ -210404,11 +210469,21 @@ function parseMasterStyleAtom(view, rec, scheme2, fonts) {
+     if (pf.props.bulletFontRef !== void 0 && fonts[pf.props.bulletFontRef]) {
+       level2.bulletFontName = fonts[pf.props.bulletFontRef];
+     }
++    if (pf.props.lineSpacing !== void 0) {
++      level2.lineSpacing = pf.props.lineSpacing;
++    }
++    if (pf.props.spaceBefore !== void 0) {
++      level2.spaceBefore = pf.props.spaceBefore;
++    }
++    if (pf.props.spaceAfter !== void 0) {
++      level2.spaceAfter = pf.props.spaceAfter;
++    }
+     if (pf.props.leftMarginMu !== void 0) {
++      level2.leftMarginMu = pf.props.leftMarginMu;
+       level2.marginLeftEmu = masterToEmu(pf.props.leftMarginMu);
+     }
+     if (pf.props.indentMu !== void 0) {
+-      level2.indentEmu = masterToEmu(pf.props.indentMu);
++      level2.indentEmu = masterToEmu(pf.props.indentMu - (pf.props.leftMarginMu ?? 0));
+     }
+     levels.push(level2);
+   }
+@@ -210417,6 +210492,7 @@ function parseMasterStyleAtom(view, rec, scheme2, fonts) {
+ function collectMasterStyles(view, masterContainer, scheme2, fonts) {
+   let titleStyles = [];
+   let bodyStyles = [];
++  let otherStyles = [];
+   for (const child35 of iterateChildren(view, masterContainer)) {
+     if (child35.recType !== RT.TextMasterStyleAtom) {
+       continue;
+@@ -210425,9 +210501,11 @@ function collectMasterStyles(view, masterContainer, scheme2, fonts) {
+       titleStyles = parseMasterStyleAtom(view, child35, scheme2, fonts);
+     } else if (child35.recInstance === 1 && bodyStyles.length === 0) {
+       bodyStyles = parseMasterStyleAtom(view, child35, scheme2, fonts);
++    } else if (child35.recInstance === 4 && otherStyles.length === 0) {
++      otherStyles = parseMasterStyleAtom(view, child35, scheme2, fonts);
+     }
+   }
+-  return { titleStyles, bodyStyles };
++  return { titleStyles, bodyStyles, otherStyles };
+ }
+ var init_master_styles = __esm({
+   "pptx/core/ppt/text/master-styles.ts"() {
+@@ -210536,6 +210614,7 @@ async function parseDeck(streams2) {
+   let masterShapes = [];
+   let titleStyles = [];
+   let bodyStyles = [];
++  let otherStyles = [];
+   const masterOffset = masterPersistId !== void 0 ? directory.get(masterPersistId) : void 0;
+   if (masterOffset !== void 0) {
+     const masterRec = readRecordOrThrow(view, masterOffset);
+@@ -210557,8 +210636,17 @@ async function parseDeck(streams2) {
+       const styles3 = collectMasterStyles(view, masterRec, scheme2, fonts);
+       titleStyles = styles3.titleStyles;
+       bodyStyles = styles3.bodyStyles;
++      otherStyles = styles3.otherStyles;
++    }
++  }
++  if (otherStyles.length === 0) {
++    const environment = findChild4(view, docContainer, RT.Environment);
++    if (environment) {
++      const envStyles = collectMasterStyles(view, environment, scheme2, fonts);
++      otherStyles = envStyles.otherStyles;
+     }
+   }
++  const masterStyles = { titleStyles, bodyStyles, otherStyles };
+   const { persistIds, outline } = resolveSlideOrder(view, docContainer, directory, scheme2);
+   const slides = [];
+   for (const persistId of persistIds) {
+@@ -210579,7 +210667,8 @@ async function parseDeck(streams2) {
+           masterScheme: scheme2,
+           outlineText: outline.get(persistId),
+           hyperlinkStrings,
+-          oleExObjIds
++          oleExObjIds,
++          masterStyles
+         },
+         rec
+       )
+@@ -210619,6 +210708,7 @@ async function parseDeck(streams2) {
+     fonts,
+     titleStyles,
+     bodyStyles,
++    otherStyles,
+     pictures: pictures.map((p2) => p2 ?? { extension: "png", bytes: new Uint8Array(0) }),
+     oleEmbeds
+   };
+@@ -210735,21 +210825,22 @@ function fallbackPicXml(ole, ctx) {
+   return `<p:pic><p:nvPicPr>${cNvPrXml(id, name, ole.actionClick, ctx)}<p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${media.relId}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(ole)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+ }
+ function oleXml(ole, ctx) {
+-  const embed = ctx.oleRel(ole.exObjId);
+-  if (!embed) {
+-    return fallbackPicXml(ole, ctx);
++  const embed = ole.exObjId !== void 0 ? ctx.oleRel(ole.exObjId) : void 0;
++  const media = ctx.mediaRel(ole.pictureIndex);
++  if (!embed && !media) {
++    return "";
+   }
+   const id = ctx.nextId();
+   const name = esc(ole.name ?? `Object ${id}`);
+   const anchor = ole.anchor ?? { x: 0, y: 0, w: 0, h: 0 };
+   const cx = Math.max(0, emu(anchor.w));
+   const cy = Math.max(0, emu(anchor.h));
+-  const media = ctx.mediaRel(ole.pictureIndex);
+   const blip2 = media ? `<a:blip r:embed="${media.relId}"/>` : "<a:blip/>";
+-  const progIdAttr = embed.progId ? ` progId="${esc(embed.progId)}"` : "";
+-  const clsIdAttr = embed.clsId ? ` classid="${esc(embed.clsId)}"` : "";
++  const progIdAttr = embed?.progId ? ` progId="${esc(embed.progId)}"` : "";
++  const clsIdAttr = embed?.clsId ? ` classid="${esc(embed.clsId)}"` : "";
++  const relIdAttr = embed ? ` r:id="${embed.relId}"` : "";
+   const pic = `<p:pic><p:nvPicPr><p:cNvPr id="0" name="${name}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill>${blip2}<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${xfrmXml(ole)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`;
+-  const oleObj = `<p:oleObj showAsIcon="0"${progIdAttr}${clsIdAttr} r:id="${embed.relId}" imgW="${cx}" imgH="${cy}"><p:embed/>${pic}</p:oleObj>`;
++  const oleObj = `<p:oleObj showAsIcon="0"${progIdAttr}${clsIdAttr}${relIdAttr} imgW="${cx}" imgH="${cy}"><p:embed/>${pic}</p:oleObj>`;
+   return `<p:graphicFrame><p:nvGraphicFramePr>${cNvPrXml(id, name, ole.actionClick, ctx)}<p:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="${emu(anchor.x)}" y="${emu(anchor.y)}"/><a:ext cx="${cx}" cy="${cy}"/></p:xfrm><a:graphic><a:graphicData uri="${OLE_GRAPHIC_DATA_URI2}">${oleObj}</a:graphicData></a:graphic></p:graphicFrame>`;
+ }
+ var OLE_GRAPHIC_DATA_URI2;
+@@ -210784,6 +210875,12 @@ function runPropsXml(run2, ctx) {
+   if (run2.fontName !== void 0) {
+     children20 += `<a:latin typeface="${esc(run2.fontName)}"/>`;
+   }
++  if (run2.eaFontName !== void 0) {
++    children20 += `<a:ea typeface="${esc(run2.eaFontName)}"/>`;
++  }
++  if (run2.symbolFontName !== void 0) {
++    children20 += `<a:sym typeface="${esc(run2.symbolFontName)}"/>`;
++  }
+   children20 += hyperlinkClickXml(run2.hyperlink, ctx.hyperlinkRels, ctx.slideCount);
+   return children20.length > 0 ? `<a:rPr ${attrs3.join(" ")}>${children20}</a:rPr>` : `<a:rPr ${attrs3.join(" ")}/>`;
+ }
+@@ -210792,6 +210889,15 @@ function runXml(run2, ctx) {
+   const rPr = runPropsXml(run2, ctx);
+   return segments.map((segment2) => `<a:r>${rPr}<a:t>${esc(segment2)}</a:t></a:r>`).join("<a:br/>");
+ }
++function spacingXml(tag2, value, allowZero) {
++  if (value === void 0 || !allowZero && value === 0) {
++    return "";
++  }
++  if (value >= 0) {
++    return `<a:${tag2}><a:spcPct val="${Math.round(value * 1e3)}"/></a:${tag2}>`;
++  }
++  return `<a:${tag2}><a:spcPts val="${Math.round(-value * 12.5)}"/></a:${tag2}>`;
++}
+ function paragraphPropsXml(paragraph2) {
+   const attrs3 = [];
+   if (paragraph2.indentLevel > 0) {
+@@ -210801,28 +210907,28 @@ function paragraphPropsXml(paragraph2) {
+     attrs3.push(`marL="${emu(paragraph2.marginLeftEmu)}"`);
+   }
+   if (paragraph2.indentEmu !== void 0) {
+-    attrs3.push(`indent="${-Math.abs(emu(paragraph2.indentEmu))}"`);
++    attrs3.push(`indent="${emu(paragraph2.indentEmu)}"`);
+   }
+   if (paragraph2.align !== void 0) {
+     attrs3.push(`algn="${paragraph2.align}"`);
+   }
+-  let bullet = "";
++  let inner = spacingXml("lnSpc", paragraph2.lineSpacing, false) + spacingXml("spcBef", paragraph2.spaceBefore, true) + spacingXml("spcAft", paragraph2.spaceAfter, true);
+   if (paragraph2.hasBullet === false) {
+-    bullet = "<a:buNone/>";
++    inner += "<a:buNone/>";
+   } else if (paragraph2.hasBullet === true || paragraph2.bulletChar !== void 0) {
+     if (paragraph2.bulletColorRgb !== void 0) {
+-      bullet += `<a:buClr><a:srgbClr val="${paragraph2.bulletColorRgb}"/></a:buClr>`;
++      inner += `<a:buClr><a:srgbClr val="${paragraph2.bulletColorRgb}"/></a:buClr>`;
+     }
+     if (paragraph2.bulletFontName !== void 0) {
+-      bullet += `<a:buFont typeface="${esc(paragraph2.bulletFontName)}"/>`;
++      inner += `<a:buFont typeface="${esc(paragraph2.bulletFontName)}"/>`;
+     }
+-    bullet += `<a:buChar char="${esc(paragraph2.bulletChar ?? "\u2022")}"/>`;
++    inner += `<a:buChar char="${esc(paragraph2.bulletChar ?? "\u2022")}"/>`;
+   }
+-  if (attrs3.length === 0 && bullet.length === 0) {
++  if (attrs3.length === 0 && inner.length === 0) {
+     return "";
+   }
+   const attrText2 = attrs3.length > 0 ? ` ${attrs3.join(" ")}` : "";
+-  return bullet.length > 0 ? `<a:pPr${attrText2}>${bullet}</a:pPr>` : `<a:pPr${attrText2}/>`;
++  return inner.length > 0 ? `<a:pPr${attrText2}>${inner}</a:pPr>` : `<a:pPr${attrText2}/>`;
+ }
+ function paragraphXml2(paragraph2, ctx) {
+   const parts = [paragraphPropsXml(paragraph2)];
+@@ -210834,9 +210940,31 @@ function paragraphXml2(paragraph2, ctx) {
+   }
+   return `<a:p>${parts.join("")}</a:p>`;
+ }
++var ANCHOR_MAP2 = {
++  0: { anchor: "t" },
++  1: { anchor: "ctr" },
++  2: { anchor: "b" },
++  3: { anchor: "t", anchorCtr: true },
++  4: { anchor: "ctr", anchorCtr: true },
++  5: { anchor: "b", anchorCtr: true },
++  6: { anchor: "t" },
++  7: { anchor: "b" },
++  8: { anchor: "t", anchorCtr: true },
++  9: { anchor: "b", anchorCtr: true }
++};
  function txBodyXml(text5, ctx) {
    const isTitleLike = text5.textType === TEXT_TYPE.title || text5.textType === TEXT_TYPE.centerTitle;
 -  const bodyPr = isTitleLike ? '<a:bodyPr wrap="square" anchor="ctr"><a:normAutofit/></a:bodyPr>' : '<a:bodyPr wrap="square"><a:normAutofit/></a:bodyPr>';
-+  const wrap = text5.noWrap ? "none" : "square";
-+  const anchor = isTitleLike ? ' anchor="ctr"' : "";
-+  const insets = Object.entries(text5.insets ?? {}).map(([side, value]) => ` ${side}="${value}"`).join("");
-+  const bodyPr = `<a:bodyPr wrap="${wrap}"${anchor}${insets}><a:normAutofit/></a:bodyPr>`;
++  const bodyAttrs = [`wrap="${text5.wrap ?? "square"}"`];
++  if (text5.insetLeftEmu !== void 0) bodyAttrs.push(`lIns="${Math.max(0, emu(text5.insetLeftEmu))}"`);
++  if (text5.insetTopEmu !== void 0) bodyAttrs.push(`tIns="${Math.max(0, emu(text5.insetTopEmu))}"`);
++  if (text5.insetRightEmu !== void 0) bodyAttrs.push(`rIns="${Math.max(0, emu(text5.insetRightEmu))}"`);
++  if (text5.insetBottomEmu !== void 0) bodyAttrs.push(`bIns="${Math.max(0, emu(text5.insetBottomEmu))}"`);
++  const mappedAnchor = text5.anchorText !== void 0 ? ANCHOR_MAP2[text5.anchorText] : void 0;
++  const anchor = mappedAnchor?.anchor ?? (isTitleLike ? "ctr" : void 0);
++  if (anchor) bodyAttrs.push(`anchor="${anchor}"`);
++  if (mappedAnchor?.anchorCtr) bodyAttrs.push('anchorCtr="1"');
++  const autofit = text5.fitShapeToText ? "<a:spAutoFit/>" : "<a:normAutofit/>";
++  const bodyPr = `<a:bodyPr ${bodyAttrs.join(" ")}>${autofit}</a:bodyPr>`;
    const paragraphs = text5.paragraphs.map((p2) => paragraphXml2(p2, ctx)).join("");
    return `<p:txBody>${bodyPr}<a:lstStyle/>${paragraphs}</p:txBody>`;
  }
-@@ -210912,7 +210929,9 @@ function picXml(picture, ctx) {
+@@ -210912,7 +211040,9 @@ function picXml(picture, ctx) {
    }
    const id = ctx.nextId();
    const name = esc(picture.name ?? `Picture ${id}`);
@@ -176,3 +1099,100 @@ index 218bf49d41b86655afd0bd9bdf6c060a710fc1c8..8b2db1c40222dc849a9675b33dd5ddae
  }
  function grpXml(group2, ctx) {
    const id = ctx.nextId();
+@@ -210952,24 +211082,26 @@ function levelXml(tag2, level2, fallbackSizePt) {
+     attrs3.push(`marL="${emu(level2.marginLeftEmu)}"`);
+   }
+   if (level2.indentEmu !== void 0) {
+-    attrs3.push(`indent="${-Math.abs(emu(level2.indentEmu))}"`);
++    attrs3.push(`indent="${emu(level2.indentEmu)}"`);
+   }
+   attrs3.push(`algn="${level2.align ?? "l"}"`);
+-  let bullet = "";
++  let inner = spacingXml("lnSpc", level2.lineSpacing, false) + spacingXml("spcBef", level2.spaceBefore, true) + spacingXml("spcAft", level2.spaceAfter, true);
+   if (level2.hasBullet === false) {
+-    bullet = "<a:buNone/>";
++    inner += "<a:buNone/>";
+   } else if (level2.hasBullet === true || level2.bulletChar !== void 0) {
+     if (level2.bulletFontName !== void 0) {
+-      bullet += `<a:buFont typeface="${esc(level2.bulletFontName)}"/>`;
++      inner += `<a:buFont typeface="${esc(level2.bulletFontName)}"/>`;
+     }
+-    bullet += `<a:buChar char="${esc(level2.bulletChar ?? "\u2022")}"/>`;
++    inner += `<a:buChar char="${esc(level2.bulletChar ?? "\u2022")}"/>`;
+   }
+   const size = Math.round((level2.sizePt ?? fallbackSizePt) * 100);
+   const bold = level2.bold ? ' b="1"' : "";
+   const color4 = level2.colorRgb !== void 0 ? solidFill(level2.colorRgb) : '<a:solidFill><a:schemeClr val="tx1"/></a:solidFill>';
+   const font = level2.fontName !== void 0 ? `<a:latin typeface="${esc(level2.fontName)}"/>` : '<a:latin typeface="+mn-lt"/>';
+-  const defRPr = `<a:defRPr sz="${size}" kern="1200"${bold}>${color4}${font}</a:defRPr>`;
+-  return `<a:${tag2} ${attrs3.join(" ")}>${bullet}${defRPr}</a:${tag2}>`;
++  const eaFont = level2.eaFontName !== void 0 ? `<a:ea typeface="${esc(level2.eaFontName)}"/>` : '<a:ea typeface="+mn-ea"/>';
++  const symFont = level2.symbolFontName !== void 0 ? `<a:sym typeface="${esc(level2.symbolFontName)}"/>` : "";
++  const defRPr = `<a:defRPr sz="${size}" kern="1200"${bold}>${color4}${font}${eaFont}${symFont}</a:defRPr>`;
++  return `<a:${tag2} ${attrs3.join(" ")}>${inner}${defRPr}</a:${tag2}>`;
+ }
+ function styleLevels(levels, fallbackSizePt) {
+   const result = [];
+@@ -210999,7 +211131,7 @@ function slideMasterXml2(deck, ctx) {
+   <p:txStyles>
+     <p:titleStyle>${styleLevels(deck.titleStyles, 44)}</p:titleStyle>
+     <p:bodyStyle>${styleLevels(deck.bodyStyles, 32)}</p:bodyStyle>
+-    <p:otherStyle><a:defPPr><a:defRPr lang="en-US"/></a:defPPr></p:otherStyle>
++    <p:otherStyle><a:defPPr><a:defRPr lang="en-US"/></a:defPPr>${deck.otherStyles?.length ? styleLevels(deck.otherStyles, 18) : ""}</p:otherStyle>
+   </p:txStyles>
+ </p:sldMaster>`;
+ }
+@@ -211019,6 +211151,7 @@ function themeXml2(deck) {
+   const s = (slot2) => at(deck.scheme, slot2);
+   const majorFont = deck.fonts[0] ?? "Arial";
+   const minorFont = deck.fonts[0] ?? "Arial";
++  const eaThemeFont = deck.fonts.find((f) => /[^\u0000-\u007f]|simsun|nsimsun|simhei|kaiti|fangsong|yahei|stzhongsong|dengxian/i.test(f)) ?? "";
+   const clr = (name, value) => `<a:${name}><a:srgbClr val="${value}"/></a:${name}>`;
+   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+ <a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Imported PPT Theme">
+@@ -211038,8 +211171,8 @@ function themeXml2(deck) {
+       ${clr("folHlink", s(SCHEME.accent3))}
+     </a:clrScheme>
+     <a:fontScheme name="Imported PPT">
+-      <a:majorFont><a:latin typeface="${esc(majorFont)}"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>
+-      <a:minorFont><a:latin typeface="${esc(minorFont)}"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont>
++      <a:majorFont><a:latin typeface="${esc(majorFont)}"/><a:ea typeface="${esc(eaThemeFont)}"/><a:cs typeface=""/></a:majorFont>
++      <a:minorFont><a:latin typeface="${esc(minorFont)}"/><a:ea typeface="${esc(eaThemeFont)}"/><a:cs typeface=""/></a:minorFont>
+     </a:fontScheme>
+     <a:fmtScheme name="Imported PPT">
+       <a:fillStyleLst>
+@@ -211084,7 +211217,7 @@ function collectOleExObjIds2(slide) {
+   const ids = [];
+   const visit = (shapes) => {
+     for (const shape3 of shapes) {
+-      if (shape3.kind === "ole") {
++      if (shape3.kind === "ole" && shape3.exObjId !== void 0) {
+         ids.push(shape3.exObjId);
+       } else if (shape3.kind === "group") {
+         visit(shape3.children);
+diff --git a/dist/text/index.cjs b/dist/text/index.cjs
+index 4c31a1a8a647b3637adb65a1216d77eb60289cba..45ee6dea57a83a96e95929dd8692cffdc4ef4266 100644
+--- a/dist/text/index.cjs
++++ b/dist/text/index.cjs
+@@ -3418,7 +3418,7 @@ function symbolTextFallback(family, text, probe) {
+   let out = "";
+   for (const char of text) {
+     let mapped = char.trim() && !probe?.(family, char) ? symbolCharToUnicode(family, char) : void 0;
+-    if (mapped?.length === char.length) changed = true;
++    if (mapped !== void 0) changed = true;
+     else mapped = char;
+     out += mapped;
+   }
+diff --git a/dist/text/index.mjs b/dist/text/index.mjs
+index 35f109f21435c79762222486682430f20afec702..f841c2b583c1440a567fcdf0a4e414d3befd9c96 100644
+--- a/dist/text/index.mjs
++++ b/dist/text/index.mjs
+@@ -3416,7 +3416,7 @@ function symbolTextFallback(family, text, probe) {
+   let out = "";
+   for (const char of text) {
+     let mapped = char.trim() && !probe?.(family, char) ? symbolCharToUnicode(family, char) : void 0;
+-    if (mapped?.length === char.length) changed = true;
++    if (mapped !== void 0) changed = true;
+     else mapped = char;
+     out += mapped;
+   }

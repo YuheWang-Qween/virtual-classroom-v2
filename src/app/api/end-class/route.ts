@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
-import { LLMClient, Config, HeaderUtils } from "coze-coding-dev-sdk";
 import { STUDENTS } from "@/lib/students";
 import { getSessionUser } from "@/lib/supabase-auth";
+import { isSupabaseConfigured } from "@/lib/supabase-client";
+import { createLLMClient, getLLMModel } from "@/lib/math/llm";
 import {
   generatePracticeAnalysis,
   savePracticeRecord,
@@ -107,9 +108,7 @@ export async function POST(request: NextRequest) {
   const endTime = Date.now();
 
   try {
-    const customHeaders = HeaderUtils.extractForwardHeaders(request.headers);
-    const config = new Config();
-    const client = new LLMClient(config, customHeaders);
+    const { client, headers: customHeaders } = createLLMClient(request);
 
     // 计算课堂时长
     const durationMs = endTime - startTime;
@@ -253,7 +252,7 @@ HTML要求：
 
         try {
           const llmStream = client.stream(chatMessages, {
-            model: "doubao-seed-2-0-pro-260215",
+            model: getLLMModel(),
             temperature: 0.7,
           });
 
@@ -272,8 +271,8 @@ HTML要求：
           // 报告先交付给前端，再异步补学情分析入库，前端无需等待
           send({ type: "done", html: reportHtml });
 
-          // 学生身份的练习才计入学情记录（教师演示课不入库）
-          if (session.user.appRole === "student") {
+          // 学生身份的练习才计入学情记录（教师演示课及未配置数据库的本地调试不入库）
+          if (session.user.appRole === "student" && isSupabaseConfigured()) {
             try {
               const analysis = await generatePracticeAnalysis(customHeaders, classData);
               const recordId = await savePracticeRecord(session.user, classData, reportHtml, analysis);

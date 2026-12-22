@@ -8,7 +8,7 @@ import { EXERCISES_PER_BATCH, type LessonPlanEvent } from "@/lib/math/lesson-pla
 import { buildStandardContext } from "@/lib/math/standards";
 import {
   createLLMClient,
-  MATH_MODEL,
+  getLLMModel,
   extractJson,
   asRecord,
   asString,
@@ -91,7 +91,7 @@ ${describeLessonScope(lesson)}
 ${standard ? `\n${standard}\n` : ""}
 
 ## 输出格式
-首行用 JSON 给出课时信息，各项用中文短句：
+首行用严格合法的 JSON 给出课时信息，各项用中文短句（JSON 字符串中尽量不写 LaTeX，若包含反斜杠必须写成双反斜杠 \\\\）：
 {"keyPoints":["要点"],"requirements":["学业要求"],"competencies":["能力素养"]}
 - keyPoints 4-8 条，每条不超过 40 字
 - requirements 2-5 条；competencies 2-4 条
@@ -107,12 +107,10 @@ function buildExcludeRule(exclude: string[]): string {
 ${exclude.slice(-EXERCISES_PER_BATCH * 3).map((text, index) => `${index + 1}. ${text.slice(0, 160)}`).join("\n")}`;
 }
 
-function parseBlueprint(raw: string, plan: LessonBlueprint | null): LessonBlueprint | null {
+function parseBlueprint(raw: string, plan: LessonBlueprint | null, fallbackTitle?: string): LessonBlueprint | null {
   const [header, ...sections] = raw.split("<exercise>");
   const json = extractJson(header);
   const data = asRecord(json);
-  const keyPoints = plan?.keyPoints ?? asStringArray(data.keyPoints, 10, 120);
-  if (keyPoints.length === 0) return null;
 
   const items = Array.isArray(json) ? json : data.exercises;
   const records = Array.isArray(items) ? items.map(asRecord) : [];
@@ -132,6 +130,12 @@ function parseBlueprint(raw: string, plan: LessonBlueprint | null): LessonBluepr
     const answer = asString(record.answer, 800);
     if (text && answer) exercises.push({ id: exerciseId(text), text, answer, keyPoint: asString(record.keyPoint, 120) || undefined });
   }
+  let keyPoints = plan?.keyPoints ?? asStringArray(data.keyPoints, 10, 120);
+  if (keyPoints.length === 0 && exercises.length > 0) {
+    const derived = [...new Set(exercises.map((e) => e.keyPoint).filter((k): k is string => Boolean(k)))];
+    keyPoints = derived.length > 0 ? derived : (fallbackTitle ? [fallbackTitle] : []);
+  }
+  if (keyPoints.length === 0) return null;
   return {
     keyPoints,
     requirements: plan?.requirements ?? asStringArray(data.requirements, 6, 160),
@@ -170,8 +174,8 @@ async function generateBatch(
   onProgress: BatchListener,
 ): Promise<LessonBlueprint | null> {
   let blueprint: LessonBlueprint | null = plan ? { ...plan, exercises: [] } : null;
-  const collect = (raw: string, previous: LessonBlueprint | null): LessonBlueprint | null => {
-    const parsed = parseBlueprint(raw, previous);
+  const collect = (raw: string, previous: LessonBlueprint | null, allowFallbackKeyPoints = false): LessonBlueprint | null => {
+    const parsed = parseBlueprint(raw, previous, allowFallbackKeyPoints ? lesson.title : undefined);
     if (!parsed) return previous;
     const exercises = [...(previous?.exercises ?? [])];
     for (const exercise of parsed.exercises) {
@@ -193,18 +197,18 @@ async function generateBatch(
         { role: "system", content: buildPrompt(lesson, exclude, angleIndex + attempt, count, blueprint) },
         ...materialReference(lesson.notes),
         { role: "user", content: blueprint ? "请逐题输出新的练习区块。" : "请先输出本课要点，再逐题输出练习区块。" },
-      ], { model: MATH_MODEL, temperature: 0.3 });
+      ], { model: getLLMModel(), temperature: 0.3 });
       let buffer = "";
       for await (const chunk of stream) {
         const searchFrom = Math.max(0, buffer.length - endTag.length + 1);
         buffer += chunk.content?.toString() ?? "";
         if (buffer.indexOf(endTag, searchFrom) < 0) continue;
         const end = buffer.lastIndexOf(endTag) + endTag.length;
-        blueprint = collect(buffer.slice(0, end), blueprint);
+        blueprint = collect(buffer.slice(0, end), blueprint, false);
         if (blueprint?.exercises.length === EXERCISES_PER_BATCH) return blueprint;
-        buffer = buffer.slice(end);
+        if (blueprint) buffer = buffer.slice(end);
       }
-      if (buffer.trim()) blueprint = collect(buffer, blueprint);
+      if (buffer.trim()) blueprint = collect(buffer, blueprint, true);
       if (blueprint?.exercises.length === EXERCISES_PER_BATCH) return blueprint;
     } catch (error) {
       if (blueprint?.exercises.length) return blueprint;
