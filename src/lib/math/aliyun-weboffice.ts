@@ -21,6 +21,14 @@ export interface WebofficeTokenBundle {
   requestId: string;
 }
 
+export interface PresignedOssUpload {
+  uploadUrl: string;
+  objectKey: string;
+  sourceUri: string;
+  contentType: string;
+  expiresAt: number;
+}
+
 const EXTENSION_MIME: Readonly<Record<string, string>> = {
   ".ppt": "application/vnd.ms-powerpoint",
   ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
@@ -140,6 +148,75 @@ function extractExtension(fileName: string): string {
   return dot >= 0 ? fileName.slice(dot).toLowerCase() : "";
 }
 
+export function getCoursewareContentType(fileName: string): string {
+  const ext = extractExtension(fileName);
+  return EXTENSION_MIME[ext] ?? "application/octet-stream";
+}
+
+export function createCoursewareObjectKey(
+  config: AliyunWebofficeConfig,
+  fileName: string,
+  nowMs = Date.now(),
+): string {
+  const ext = extractExtension(fileName);
+  const day = new Date(nowMs).toISOString().slice(0, 10);
+  return `${config.ossPrefix}${day}/${randomUUID()}${ext}`;
+}
+
+export function isValidCoursewareObjectKey(
+  config: AliyunWebofficeConfig,
+  objectKey: string,
+): boolean {
+  if (!objectKey || objectKey.startsWith("/") || objectKey.length > 512) {
+    return false;
+  }
+  if (config.ossPrefix && !objectKey.startsWith(config.ossPrefix)) {
+    return false;
+  }
+  if (/(?:\.\.|\\|\?|#|[\u0000-\u001f])/u.test(objectKey)) {
+    return false;
+  }
+  const ext = extractExtension(objectKey);
+  return Object.prototype.hasOwnProperty.call(EXTENSION_MIME, ext);
+}
+
+/** Generate an Alibaba Cloud OSS V1 presigned PUT URL for direct browser upload. */
+export function createPresignedOssPutUrl(
+  config: AliyunWebofficeConfig,
+  fileName: string,
+  ttlSeconds = 600,
+  nowMs = Date.now(),
+): PresignedOssUpload {
+  const expiresAt = Math.floor(nowMs / 1000) + ttlSeconds;
+  const objectKey = createCoursewareObjectKey(config, fileName, nowMs);
+  const contentType = getCoursewareContentType(fileName);
+  const canonicalResource = config.securityToken
+    ? `/${config.ossBucket}/${objectKey}?security-token=${config.securityToken}`
+    : `/${config.ossBucket}/${objectKey}`;
+  const stringToSign = `PUT\n\n${contentType}\n${expiresAt}\n${canonicalResource}`;
+  const signature = createHmac("sha1", config.accessKeySecret)
+    .update(stringToSign, "utf8")
+    .digest("base64");
+
+  const encodedPath = objectKey.split("/").map(encodeURIComponent).join("/");
+  const queryParts = [
+    `OSSAccessKeyId=${encodeURIComponent(config.accessKeyId)}`,
+    `Expires=${expiresAt}`,
+    `Signature=${encodeURIComponent(signature)}`,
+  ];
+  if (config.securityToken) {
+    queryParts.push(`security-token=${encodeURIComponent(config.securityToken)}`);
+  }
+
+  return {
+    uploadUrl: `https://${config.ossHost}/${encodedPath}?${queryParts.join("&")}`,
+    objectKey,
+    sourceUri: `oss://${config.ossBucket}/${objectKey}`,
+    contentType,
+    expiresAt,
+  };
+}
+
 function parseOssErrorXml(xml: string, status: number): string {
   const code = xml.match(/<Code>([^<]+)<\/Code>/u)?.[1];
   const message = xml.match(/<Message>([^<]+)<\/Message>/u)?.[1];
@@ -187,6 +264,7 @@ export async function uploadCoursewareToOss(
       ...ossHeaders,
     },
     body: Buffer.from(bytes),
+    signal: AbortSignal.timeout(25_000),
   });
 
   if (!response.ok) {
@@ -240,6 +318,7 @@ async function callImmRpc(
       Accept: "application/json",
     },
     body,
+    signal: AbortSignal.timeout(15_000),
   });
 
   const payload = (await response.json().catch(() => ({}))) as ImmWebofficeApiResponse;

@@ -9,8 +9,10 @@ import { openPdf } from "ooxml-core/pdf";
 import { NS, parseXml } from "ooxml-core/xml";
 import { checkPresentationFile, PRESENTATION_MAX_BYTES } from "@/lib/math/classroom-presentation";
 import {
+  createPresignedOssPutUrl,
   generateAliyunWebofficeToken,
   getAliyunWebofficeConfig,
+  isValidCoursewareObjectKey,
   refreshAliyunWebofficeToken,
   signAliyunOssPut,
   signAliyunRpcParams,
@@ -679,4 +681,42 @@ test("signs Aliyun OSS private upload and IMM GenerateWebofficeToken / RefreshWe
   assert.equal(refreshed.refreshToken, "refresh-token-2");
   assert.match(calls[2].bodyText, /AccessToken=access-token-1/u);
   assert.match(calls[2].bodyText, /RefreshToken=refresh-token-1/u);
+});
+
+test("creates presigned Aliyun OSS PUT URLs and validates courseware object keys", () => {
+  const config = getAliyunWebofficeConfig({
+    ALIYUN_ACCESS_KEY_ID: "LTAI_TEST_KEY",
+    ALIYUN_ACCESS_KEY_SECRET: "secret-key-value",
+    ALIYUN_REGION: "cn-hangzhou",
+    ALIYUN_OSS_BUCKET: "math-courseware",
+    ALIYUN_IMM_PROJECT: "math-imm",
+    ALIYUN_OSS_PREFIX: "courseware/",
+  });
+  assert.ok(config);
+
+  const presigned = createPresignedOssPutUrl(
+    config,
+    "2.1.2 可化为变量分离方程的方程.pptx",
+    600,
+    Date.UTC(2026, 11, 23, 5, 0, 0),
+  );
+  assert.equal(
+    presigned.contentType,
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  );
+  assert.match(
+    presigned.objectKey,
+    /^courseware\/2026-12-23\/[0-9a-f-]+\.pptx$/u,
+  );
+  const parsed = new URL(presigned.uploadUrl);
+  assert.equal(parsed.origin, "https://math-courseware.oss-cn-hangzhou.aliyuncs.com");
+  assert.equal(parsed.searchParams.get("OSSAccessKeyId"), "LTAI_TEST_KEY");
+  assert.equal(parsed.searchParams.get("Expires"), String(presigned.expiresAt));
+  assert.ok((parsed.searchParams.get("Signature") ?? "").length > 16);
+
+  assert.equal(isValidCoursewareObjectKey(config, presigned.objectKey), true);
+  assert.equal(isValidCoursewareObjectKey(config, "courseware/../secret.pptx"), false);
+  assert.equal(isValidCoursewareObjectKey(config, "other/2026-12-23/a.pptx"), false);
+  assert.equal(isValidCoursewareObjectKey(config, "courseware/2026-12-23/a.exe"), false);
+  assert.equal(isValidCoursewareObjectKey(config, "/courseware/2026-12-23/a.pptx"), false);
 });

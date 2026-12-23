@@ -151,10 +151,102 @@ interface WebofficeApiResponse {
   error?: string;
 }
 
+interface PresignApiResponse {
+  enabled?: boolean;
+  format?: CoursewareFormat;
+  uploadUrl?: string;
+  objectKey?: string;
+  contentType?: string;
+  error?: string;
+}
+
 interface RefreshApiResponse {
   accessToken?: string;
   refreshToken?: string;
   error?: string;
+}
+
+function createTimedSignal(outerSignal: AbortSignal, timeoutMs: number): {
+  signal: AbortSignal;
+  cleanup: () => void;
+} {
+  const controller = new AbortController();
+  const onOuterAbort = () => controller.abort(outerSignal.reason);
+  if (outerSignal.aborted) {
+    controller.abort(outerSignal.reason);
+  } else {
+    outerSignal.addEventListener("abort", onOuterAbort, { once: true });
+  }
+  const timer = setTimeout(
+    () => controller.abort(new Error("请求超时")),
+    timeoutMs,
+  );
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      outerSignal.removeEventListener("abort", onOuterAbort);
+    },
+  };
+}
+
+function uploadFileDirectToOss(
+  uploadUrl: string,
+  file: File,
+  contentType: string,
+  outerSignal: AbortSignal,
+  onProgress: (percent: number) => void,
+): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    if (outerSignal.aborted) {
+      reject(outerSignal.reason instanceof Error ? outerSignal.reason : new Error("已取消上传"));
+      return;
+    }
+    const xhr = new XMLHttpRequest();
+    let settled = false;
+
+    const cleanup = () => {
+      outerSignal.removeEventListener("abort", onOuterAbort);
+    };
+    const finishOk = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve();
+    };
+    const finishErr = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(err);
+    };
+    const onOuterAbort = () => {
+      xhr.abort();
+      finishErr(outerSignal.reason instanceof Error ? outerSignal.reason : new Error("已取消上传"));
+    };
+
+    outerSignal.addEventListener("abort", onOuterAbort, { once: true });
+    xhr.open("PUT", uploadUrl, true);
+    xhr.timeout = 45_000;
+    xhr.setRequestHeader("Content-Type", contentType);
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(100);
+        finishOk();
+      } else {
+        finishErr(new Error(`直传阿里云 OSS 失败（HTTP ${xhr.status}）`));
+      }
+    };
+    xhr.onerror = () => finishErr(new Error("直传阿里云 OSS 网络连接失败"));
+    xhr.ontimeout = () => finishErr(new Error("直传阿里云 OSS 超时"));
+    xhr.onabort = () => finishErr(new Error("已取消上传"));
+    xhr.send(file);
+  });
 }
 
 function SlideScreen({
@@ -575,6 +667,7 @@ export function PresentationPanel({ theme }: { theme: ThemePreset }) {
   const [cloudExpanded, setCloudExpanded] = useState(false);
   const [slide, setSlide] = useState<SlideView | null>(null);
   const [loading, setLoading] = useState("");
+  const [loadingStage, setLoadingStage] = useState("");
   const [turning, setTurning] = useState(false);
   const [error, setError] = useState("");
   const [fallbackHint, setFallbackHint] = useState("");
@@ -640,6 +733,91 @@ export function PresentationPanel({ theme }: { theme: ThemePreset }) {
     setTurning(false);
   }
 
+  async function openCloudCourseware(
+    file: File,
+    outerSignal: AbortSignal,
+  ): Promise<"opened" | "disabled" | "fallback"> {
+    try {
+      setLoadingStage(`正在准备上传「${file.name}」…`);
+      const presignTimed = createTimedSignal(outerSignal, 10_000);
+      let presignRes: Response;
+      try {
+        presignRes = await fetch("/api/courseware/weboffice/presign", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fileName: file.name, fileSize: file.size }),
+          signal: presignTimed.signal,
+        });
+      } finally {
+        presignTimed.cleanup();
+      }
+      outerSignal.throwIfAborted();
+
+      if (presignRes.status === 503) {
+        cloudEnabledRef.current = false;
+        setCloudEnabled(false);
+        return "disabled";
+      }
+
+      const presign = (await presignRes.json().catch(() => ({}))) as PresignApiResponse;
+      if (!presignRes.ok || !presign.uploadUrl || !presign.objectKey || !presign.contentType) {
+        console.warn("[AliyunWebOffice] 获取直传签名失败，回退本地预览:", presign.error);
+        return "fallback";
+      }
+
+      setLoadingStage(`正在上传「${file.name}」（0%）…`);
+      await uploadFileDirectToOss(
+        presign.uploadUrl,
+        file,
+        presign.contentType,
+        outerSignal,
+        (percent) => {
+          if (!outerSignal.aborted) {
+            setLoadingStage(`正在上传「${file.name}」（${percent}%）…`);
+          }
+        },
+      );
+      outerSignal.throwIfAborted();
+
+      setLoadingStage(`正在初始化「${file.name}」动态预览…`);
+      const tokenTimed = createTimedSignal(outerSignal, 15_000);
+      let tokenRes: Response;
+      try {
+        tokenRes = await fetch("/api/courseware/weboffice/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ objectKey: presign.objectKey, fileName: file.name }),
+          signal: tokenTimed.signal,
+        });
+      } finally {
+        tokenTimed.cleanup();
+      }
+      outerSignal.throwIfAborted();
+
+      const data = (await tokenRes.json().catch(() => ({}))) as WebofficeApiResponse;
+      if (tokenRes.ok && data.webofficeUrl && data.accessToken && data.refreshToken && data.format) {
+        clearLocalSlide();
+        setCloudSlide({
+          id: ++sessionSeqRef.current,
+          name: file.name,
+          format: data.format,
+          webofficeUrl: data.webofficeUrl,
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken,
+        });
+        setTurning(false);
+        return "opened";
+      }
+
+      console.warn("[AliyunWebOffice] 获取动态预览凭证失败，回退本地预览:", data.error);
+      return "fallback";
+    } catch (cause) {
+      if (outerSignal.aborted) throw cause;
+      console.warn("[AliyunWebOffice] 云端直传或初始化失败，自动切换本地预览:", cause);
+      return "fallback";
+    }
+  }
+
   async function upload(event: ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
@@ -657,77 +835,61 @@ export function PresentationPanel({ theme }: { theme: ThemePreset }) {
     const controller = new AbortController();
     opening.current = controller;
     setLoading(file.name);
+    setLoadingStage(`正在打开「${file.name}」…`);
     setError("");
     setFallbackHint("");
-    const timer = setTimeout(
-      () => controller.abort(new Error("课件打开超时，请拆分课件后重试。")),
-      60000,
-    );
 
     try {
       let useCloud = cloudEnabledRef.current;
       if (useCloud === null) {
-        const capRes = await fetch("/api/courseware/weboffice", {
-          signal: controller.signal,
-        }).catch(() => null);
-        const capJson = capRes?.ok ? ((await capRes.json()) as WebofficeApiResponse) : null;
-        useCloud = Boolean(capJson?.enabled);
-        cloudEnabledRef.current = useCloud;
-        setCloudEnabled(useCloud);
+        const capTimed = createTimedSignal(controller.signal, 8_000);
+        try {
+          const capRes = await fetch("/api/courseware/weboffice", {
+            signal: capTimed.signal,
+          }).catch(() => null);
+          const capJson = capRes?.ok ? ((await capRes.json()) as WebofficeApiResponse) : null;
+          useCloud = Boolean(capJson?.enabled);
+          cloudEnabledRef.current = useCloud;
+          setCloudEnabled(useCloud);
+        } finally {
+          capTimed.cleanup();
+        }
       }
 
+      let fallbackMessage = "";
       if (useCloud) {
-        const formData = new FormData();
-        formData.append("file", file);
-        const res = await fetch("/api/courseware/weboffice", {
-          method: "POST",
-          body: formData,
-          signal: controller.signal,
-        });
-        const data = (await res.json().catch(() => ({}))) as WebofficeApiResponse;
-        controller.signal.throwIfAborted();
-
-        if (res.ok && data.webofficeUrl && data.accessToken && data.refreshToken && data.format) {
-          clearLocalSlide();
-          setCloudSlide({
-            id: ++sessionSeqRef.current,
-            name: file.name,
-            format: data.format,
-            webofficeUrl: data.webofficeUrl,
-            accessToken: data.accessToken,
-            refreshToken: data.refreshToken,
-          });
-          setTurning(false);
-          return;
+        const cloudResult = await openCloudCourseware(file, controller.signal);
+        if (cloudResult === "opened") return;
+        if (cloudResult === "fallback") {
+          fallbackMessage = "云端动态预览连接较慢或暂不可用，已自动切换为本地预览。";
         }
-
-        if (res.status === 503) {
-          cloudEnabledRef.current = false;
-          setCloudEnabled(false);
-          await openWithLocalFallback(file, controller);
-          return;
-        }
-
-        console.warn("[AliyunWebOffice] 回退本地预览:", data.error);
-        await openWithLocalFallback(
-          file,
-          controller,
-          "云端动态预览暂不可用，已自动切换为本地预览。",
-        );
-        return;
       }
 
-      await openWithLocalFallback(file, controller);
+      controller.signal.throwIfAborted();
+      setLoadingStage(`正在本地解析「${file.name}」…`);
+      const localController = new AbortController();
+      const onOuterAbort = () => localController.abort(controller.signal.reason);
+      controller.signal.addEventListener("abort", onOuterAbort, { once: true });
+      const localTimer = setTimeout(
+        () => localController.abort(new Error("课件打开超时，请拆分课件后重试。")),
+        60_000,
+      );
+      try {
+        await openWithLocalFallback(file, localController, fallbackMessage);
+      } finally {
+        clearTimeout(localTimer);
+        controller.signal.removeEventListener("abort", onOuterAbort);
+      }
     } catch (cause) {
       controller.abort();
       if (opening.current === controller) {
         setError(cause instanceof Error ? cause.message : "无法打开课件，请重新选择。");
       }
     } finally {
-      clearTimeout(timer);
       if (opening.current === controller) {
         opening.current = null;
         setLoading("");
+        setLoadingStage("");
       }
     }
   }
@@ -804,7 +966,7 @@ export function PresentationPanel({ theme }: { theme: ThemePreset }) {
   const notice =
     error ||
     (loading
-      ? "正在打开「" + loading + "」…"
+      ? loadingStage || "正在打开「" + loading + "」…"
       : fallbackHint ||
         (slide?.simplified
           ? "第 " +
